@@ -23,5 +23,6 @@ npm run dev
 - `src/time.ts` works out when a phone is open or locked.
 - `src/state.ts` holds the family's data and the changes a parent can make.
 - `src/live.ts` keeps the WebSocket open while the app is visible.
+- `src/screens/landing.tsx` is the page for visitors without a family.
 - `src/sw.ts` is the service worker. It shows pushes and keeps a copy of the app.
 - After changing `public/icon.svg`, run `node scripts/icons.mjs`.

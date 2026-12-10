@@ -4,12 +4,13 @@ import { useEffect, useRef } from "preact/hooks";
 import * as db from "./db";
 import { listening, stopListening } from "./listen";
 import * as live from "./live";
-import { restorePush } from "./push";
+import { isInstalled, restorePush } from "./push";
 import { loadIdentity } from "./rpc";
 import { AppsPage } from "./screens/apps";
 import { DevicePage } from "./screens/device";
 import { FamilyPage } from "./screens/family";
 import { Home } from "./screens/home";
+import { Landing } from "./screens/landing";
 import { NotificationsPage } from "./screens/notifications";
 import { SchedulePage } from "./screens/schedule";
 import { CreateFamily, JoinFamily, Recover, Removed, SaveRecoveryCode, Welcome } from "./screens/start";
@@ -46,7 +47,7 @@ function ListeningBar() {
 function App() {
   const [first, token] = page.value;
   if (!identity.value) {
-    return first === "create" ? <CreateFamily /> : first === "join" ? <JoinFamily key={token} token={token} /> : first === "recover" ? <Recover /> : <Welcome />;
+    return first === "create" ? <CreateFamily /> : first === "join" ? <JoinFamily key={token} token={token} /> : first === "recover" ? <Recover /> : isInstalled ? <Welcome /> : <Landing />;
   }
   if (live.link.value === "removed") return <Removed />;
   if (recoveryCode.value) return <SaveRecoveryCode code={recoveryCode.value} />;

@@ -26,12 +26,12 @@ const IosHint = () => isIos && !isInstalled ? (
   <p class="note">On an iPhone or iPad, first add gzook to the Home Screen: tap Share, then "Add to Home Screen". Then open it from there and continue. An app opened in Safari can't send you notifications.</p>
 ) : null;
 
+/** The first page of the installed app. Browsers show the landing page. */
 export function Welcome() {
   return (
     <main class="start">
       <div class="start-mark" aria-hidden="true"><span /><span /><span /></div>
       <h1>Decide together when phones are open and when they rest</h1>
-      <IosHint />
       <div class="stack">
         <a class="button main" href="#/create">Set up a new family</a>
         <a class="button" href="#/join">Join my family</a>
@@ -49,6 +49,7 @@ export function CreateFamily() {
   return (
     <main class="start">
       <h1>Set up a new family</h1>
+      <IosHint />
       <Form label="Set up family" submit={async () => enter(await join("family.create",
         { invite_code: invite.trim().toUpperCase(), family_name: familyName, member_name: name, device_name: deviceName }))}>
         <Field label="Invite code" hint="You get it from the person who runs this server." value={invite} set={setInvite} required autocomplete="off" autocapitalize="characters" />
@@ -86,6 +87,7 @@ export function Recover() {
   return (
     <main class="start">
       <h1>Use your recovery code</h1>
+      <IosHint />
       <Form label="Get back in" submit={async () => enter(await join("recovery.use", { recovery_code: code.trim().toUpperCase(), device_name: deviceName }))}>
         <Field label="Recovery code" hint="It works once. You get a new one right after." value={code} set={setCode} required autocomplete="off" autocapitalize="characters" />
         <Field label="Name of this device" value={deviceName} set={setDeviceName} required maxLength={100} autocomplete="off" />

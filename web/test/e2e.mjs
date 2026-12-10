@@ -143,7 +143,15 @@ test("a family from setup to removal", { timeout: 180_000 }, async () => {
   // Set up the family.
   const alex = await newParent();
   await alex.goto(url);
-  await screenshot(alex, "welcome");
+  // The landing page's demo follows the visitor.
+  const time = alex.getByRole("slider", { name: "Time of day" });
+  await time.fill("1200");
+  await alex.getByText("20:00. Open until 21:00.").waitFor();
+  await button(alex, "30 min bonus").click();
+  await alex.getByText("20:00. Open until 21:30.").waitFor();
+  await time.fill("1290");
+  await alex.getByText("21:30. Locked until 7:00.").waitFor();
+  await screenshot(alex, "landing");
   await alex.getByRole("link", { name: "Set up a new family" }).click();
   await alex.getByLabel("Invite code").fill("AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AA");
   await alex.getByLabel("Your name").fill("Alex");
