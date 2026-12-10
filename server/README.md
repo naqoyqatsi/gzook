@@ -21,6 +21,20 @@ Listening needs the audio relay when two devices can't connect directly. Turn it
 on with `-turn-ip <public IPv4 address>` and open port 3478 (UDP and TCP) and the
 UDP ports 49160-49999 in the firewall.
 
+## The live server
+
+`../live` manages the server at gzook.am. Run it without arguments to see its
+commands. Set `GZOOK_HOST` and `GZOOK_DOMAIN` to use another machine.
+
+- `./live setup` prepares the machine with the files in `../deploy`: a `gzook`
+  user, a systemd service, the firewall and nginx. Run it again after changing
+  those files. The certificate must already be in `/etc/ssl/<domain>`.
+- `./live deploy` runs the tests first. If the new version doesn't work, the
+  version before comes back.
+- The last 5 versions stay in `/opt/gzook/releases`. The data is in
+  `/var/lib/gzook`.
+- `./live rollback server` doesn't undo changes to the database's structure.
+
 ## License
 
 AGPL-3.0-or-later. See [LICENSE](LICENSE).

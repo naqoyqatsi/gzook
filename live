@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# Manages the live gzook server. Run it without arguments to see the commands.
+set -euo pipefail
+
+host=${GZOOK_HOST:-myserver}
+domain=${GZOOK_DOMAIN:-gzook.am}
+root=$(cd "$(dirname "$0")" && pwd)
+keep=5
+
+usage() {
+  cat <<END
+Usage:
+  ./live setup                                      prepare the machine (once; asks for the sudo password)
+  ./live deploy server|childapp|parentapp|all       test, build and put online
+  ./live rollback server|parentapp                  go back to the version before
+  ./live status                                     show what is running
+  ./live logs                                       show the server's last 200 log lines
+  ./live invite                                     create an invite code for a new family
+  ./live traffic                                    show the data volume of each family
+
+It connects to the SSH host "$host" (GZOOK_HOST) for $domain (GZOOK_DOMAIN).
+END
+  exit 2
+}
+
+say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+fail() { printf '\n%s\n' "$*" >&2; exit 1; }
+
+version() {
+  local v
+  v=$(date -u +%Y%m%d-%H%M%S)-$(git -C "$root" rev-parse --short HEAD)
+  [[ -z $(git -C "$root" status --porcelain) ]] || v+=-changed
+  echo "$v"
+}
+
+require_setup() {
+  ssh "$host" 'test -w /opt/gzook/releases && test -e /etc/systemd/system/gzook.service' ||
+    fail "The machine isn't ready. Run ./live setup first."
+}
+
+setup() {
+  local ip dir user
+  ip=$(getent ahostsv4 "$domain" | awk 'NR == 1 { print $1 }')
+  [[ -n $ip ]] || fail "$domain has no IPv4 address."
+  ssh "$host" "ip -4 -br addr | grep -qF ' $ip/'" || fail "$domain points to $ip, which isn't an address of $host."
+  user=$(ssh "$host" id -un)
+  dir=$(ssh "$host" mktemp -d)
+  scp -q "$root"/deploy/* "$host:$dir/"
+  ssh -t "$host" "sudo bash $dir/setup.sh $domain $ip $user; code=\$?; rm -rf $dir; exit \$code"
+}
+
+# upload <part> <local directory> prints the version that it uploaded.
+upload() {
+  local part=$1 from=$2 v
+  v=$(version)
+  ssh "$host" "mkdir -p /opt/gzook/releases/$part/$v"
+  rsync -rlpt --chmod=D755,Fu=rwX,Fgo=rX --exclude=.gitkeep "$from/" "$host:/opt/gzook/releases/$part/$v/" >&2
+  echo "$v"
+}
+
+# activate <part> <version> switches to a version and prints the one before.
+activate() {
+  ssh "$host" "cd /opt/gzook && (readlink $1 || true) && test -d releases/$1/$2 &&
+    ln -sfn releases/$1/$2 $1.new && mv -T $1.new $1"
+}
+
+# Deletes old versions, but never the current one.
+clean() {
+  ssh "$host" "cd /opt/gzook/releases/$1 && current=\$(basename \"\$(readlink /opt/gzook/$1)\") &&
+    ls -1 | sort -r | tail -n +$((keep + 1)) | grep -vxF \"\$current\" | xargs -r rm -rf --"
+}
+
+restart() { ssh "$host" sudo -n systemctl restart gzook.service; }
+
+# The server answers a call without a login with status 401.
+server_works() {
+  local i
+  for i in {1..20}; do
+    [[ $(curl -s -m 5 -o /dev/null -w '%{http_code}' -X POST -d '{}' "https://$domain/rpc/family.get") == 401 ]] && return
+    sleep 0.5
+  done
+  return 1
+}
+
+app_works() { curl -fsS -m 10 "https://$domain/" | grep -q 'id="app"'; }
+
+# switch <part> <version> goes online with a version, or back if it fails.
+switch() {
+  local part=$1 v=$2 before works=app_works
+  before=$(basename "$(activate "$part" "$v")")
+  if [[ $part == server ]]; then
+    works=server_works
+    restart || true
+  fi
+  if $works; then
+    echo "$part $v is online."
+    return
+  fi
+  if [[ -n $before ]]; then
+    activate "$part" "$before" >/dev/null
+    [[ $part != server ]] || restart || true
+    fail "$part $v doesn't work, so $before is back. See ./live logs"
+  fi
+  fail "$part $v doesn't work. See ./live logs"
+}
+
+deploy_server() {
+  local out v
+  say "Testing the server"
+  (cd "$root/server" && go vet ./... && go test ./...)
+  say "Deploying the server"
+  out=$(mktemp -d)
+  (cd "$root/server" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o "$out/gzook-server" ./cmd/gzook-server)
+  v=$(upload server "$out")
+  rm -rf "$out"
+  switch server "$v"
+  clean server
+}
+
+deploy_parentapp() {
+  local v
+  say "Testing and building the parent app"
+  (cd "$root/web" && npm ci --silent && npm test --silent && npm run build --silent)
+  say "Deploying the parent app"
+  v=$(upload app "$root/server/internal/web/dist")
+  switch app "$v"
+  clean app
+}
+
+rollback() {
+  local part=$1 before
+  before=$(ssh "$host" "cd /opt/gzook/releases/$part && current=\$(basename \"\$(readlink /opt/gzook/$part)\") &&
+    ls -1 | sort | awk -v c=\"\$current\" '\$0 == c { print last } { last = \$0 }'")
+  [[ -n $before ]] || fail "There is no older version of $part."
+  switch "$part" "$before"
+}
+
+status() {
+  ssh "$host" 'for part in server app; do echo "$part: $(basename "$(readlink /opt/gzook/$part || echo "not deployed")")"; done
+    systemctl show gzook.service -p ActiveState,SubState,NRestarts,ActiveEnterTimestamp'
+  if server_works; then echo "https://$domain answers."; else echo "https://$domain doesn't answer."; fi
+  echo "Certificate: $(echo | openssl s_client -connect "$domain:443" -servername "$domain" 2>/dev/null | openssl x509 -noout -enddate)"
+}
+
+case "${1:-} ${2:-}" in
+  "setup ") setup ;;
+  "deploy server") require_setup; deploy_server ;;
+  "deploy parentapp") require_setup; deploy_parentapp ;;
+  "deploy childapp") fail "The child app doesn't exist yet, so there is nothing to deploy." ;;
+  "deploy all") require_setup; deploy_server; deploy_parentapp; say "Skipped the child app, which doesn't exist yet" ;;
+  "rollback server") rollback server ;;
+  "rollback parentapp") rollback app ;;
+  "status ") status ;;
+  "logs ") ssh "$host" sudo -n journalctl -u gzook.service -n 200 --no-pager ;;
+  "invite ") ssh "$host" sudo -n -u gzook /opt/gzook/server/gzook-server invite create -data /var/lib/gzook ;;
+  "traffic ") ssh "$host" sudo -n -u gzook /opt/gzook/server/gzook-server traffic -data /var/lib/gzook ;;
+  *) usage ;;
+esac

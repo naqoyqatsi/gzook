@@ -6,6 +6,7 @@ import (
 	"embed"
 	"io/fs"
 	"net/http"
+	"os"
 	"strings"
 )
 
@@ -16,8 +17,12 @@ const policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src
 	"connect-src 'self'; manifest-src 'self'; media-src 'self' blob: mediastream:; worker-src 'self'; " +
 	"base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
-// Handler serves the app's files.
-func Handler() http.Handler {
+// Handler serves the app's files from dir, or the ones in the binary if dir is
+// empty. It notices at once when the files in dir change.
+func Handler(dir string) http.Handler {
+	if dir != "" {
+		return handler(os.DirFS(dir))
+	}
 	files, err := fs.Sub(embedded, "dist")
 	if err != nil {
 		panic(err)

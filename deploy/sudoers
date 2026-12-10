@@ -1,0 +1,5 @@
+# What @DEPLOYER@ can do for gzook without a password.
+@DEPLOYER@ ALL=(root) NOPASSWD: /usr/bin/systemctl restart gzook.service
+@DEPLOYER@ ALL=(root) NOPASSWD: /usr/bin/journalctl -u gzook.service -n 200 --no-pager
+@DEPLOYER@ ALL=(gzook) NOPASSWD: /opt/gzook/server/gzook-server invite create -data /var/lib/gzook
+@DEPLOYER@ ALL=(gzook) NOPASSWD: /opt/gzook/server/gzook-server traffic -data /var/lib/gzook

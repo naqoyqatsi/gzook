@@ -2,6 +2,8 @@ package web
 
 import (
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 	"testing/fstest"
 )
@@ -34,5 +36,29 @@ func TestHandler(t *testing.T) {
 	handler(fstest.MapFS{}).ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
 	if w.Code != 404 {
 		t.Errorf("without the app: got %d", w.Code)
+	}
+}
+
+func TestAppDir(t *testing.T) {
+	root := t.TempDir()
+	link := filepath.Join(root, "app")
+	served := Handler(link)
+	for _, version := range []string{"one", "two"} {
+		dir := filepath.Join(root, version)
+		if err := os.Mkdir(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte(version), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		os.Remove(link)
+		if err := os.Symlink(dir, link); err != nil {
+			t.Fatal(err)
+		}
+		w := httptest.NewRecorder()
+		served.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+		if w.Code != 200 || w.Body.String() != version {
+			t.Errorf("got %d %q, want %q", w.Code, w.Body, version)
+		}
 	}
 }

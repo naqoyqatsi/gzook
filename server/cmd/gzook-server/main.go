@@ -157,6 +157,7 @@ func serve(args []string) error {
 	turnListen := flags.String("turn-listen", ":3478", "address of the audio relay, over UDP and TCP")
 	turnIP := flags.String("turn-ip", "", "public IPv4 address of this machine; the audio relay is off without it")
 	turnPorts := flags.String("turn-ports", "49160-49999", "UDP ports for relayed audio")
+	appDir := flags.String("app-dir", "", "directory with the parent app, instead of the one in this program")
 	ping := flags.Duration("ws-ping", 5*time.Minute, "time between WebSocket pings")
 	if err := parse(flags, args); err != nil {
 		return err
@@ -201,7 +202,7 @@ func serve(args []string) error {
 	handler := http.NewServeMux()
 	handler.Handle("/rpc/", server.Handler())
 	handler.Handle("/ws", server.Handler())
-	handler.Handle("/", web.Handler())
+	handler.Handle("/", web.Handler(*appDir))
 	listener := &http.Server{
 		Addr:              *listen,
 		Handler:           handler,
