@@ -1,0 +1,166 @@
+package api
+
+import (
+	"context"
+	"regexp"
+	"slices"
+	"time"
+
+	"gzook/server/internal/store"
+)
+
+const (
+	partSchedule = "schedule"
+	partAppModes = "app_modes"
+	partOverride = "override"
+
+	maxWindows     = 50
+	maxCopyTargets = 50
+	maxOverride    = 366 * 24 * time.Hour
+)
+
+var (
+	clockTime   = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
+	packageName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)*$`)
+)
+
+type rulesEvent struct {
+	Event      string   `json:"event"`
+	DeviceID   string   `json:"device_id"`
+	Version    int64    `json:"rules_version"`
+	Parts      []string `json:"parts"`
+	ByMemberID string   `json:"by_member_id"`
+}
+
+// rulesChanged tells the child device and all parents about a change.
+func (s *Server) rulesChanged(c *store.Caller, device string, version int64, parts ...string) {
+	s.hub.send(c.FamilyID, rulesEvent{"rules.changed", device, version, parts, c.MemberID},
+		func(to *store.Caller) bool { return isParent(to) || to.DeviceID == device })
+}
+
+// rulesTarget is the part that all changes to one device have in common.
+type rulesTarget struct {
+	DeviceID string `json:"device_id"`
+	Version  int64  `json:"rules_version"`
+}
+
+func (s *Server) changeRules(ctx context.Context, c *store.Caller, t rulesTarget, part string, change func(*store.Rules)) (any, error) {
+	version, err := s.store.ChangeRules(ctx, c.FamilyID, t.DeviceID, t.Version, change)
+	if err != nil {
+		return nil, err
+	}
+	s.rulesChanged(c, t.DeviceID, version, part)
+	return map[string]int64{"rules_version": version}, nil
+}
+
+// rulesGet lets a child device read only its own rules.
+func (s *Server) rulesGet(ctx context.Context, c *store.Caller, p struct {
+	DeviceID string `json:"device_id"`
+}) (any, error) {
+	if c.Role == store.RoleChild && p.DeviceID != c.DeviceID {
+		return nil, store.ErrNotFound
+	}
+	return result(s.store.Rules(ctx, c.FamilyID, p.DeviceID))
+}
+
+func checkSchedule(windows []store.Window) error {
+	if windows == nil {
+		return invalid("schedule is missing")
+	}
+	if len(windows) > maxWindows {
+		return invalid("schedule has too many windows")
+	}
+	for _, w := range windows {
+		days := slices.Clone(w.Weekdays)
+		slices.Sort(days)
+		if len(days) == 0 || days[0] < 1 || days[len(days)-1] > 7 || len(slices.Compact(days)) != len(w.Weekdays) {
+			return invalid("weekdays must be different numbers from 1 to 7")
+		}
+		if !clockTime.MatchString(w.From) || !clockTime.MatchString(w.To) || w.From == w.To {
+			return invalid("from and to must be different times such as 21:00")
+		}
+	}
+	return nil
+}
+
+func (s *Server) rulesSetSchedule(ctx context.Context, c *store.Caller, p struct {
+	rulesTarget
+	Schedule []store.Window `json:"schedule"`
+}) (any, error) {
+	if err := checkSchedule(p.Schedule); err != nil {
+		return nil, err
+	}
+	return s.changeRules(ctx, c, p.rulesTarget, partSchedule, func(r *store.Rules) { r.Schedule = p.Schedule })
+}
+
+func (s *Server) rulesSetAppMode(ctx context.Context, c *store.Caller, p struct {
+	rulesTarget
+	Package string `json:"package"`
+	Mode    string `json:"mode"`
+}) (any, error) {
+	if len(p.Package) > 255 || !packageName.MatchString(p.Package) {
+		return nil, invalid("package isn't a valid package name")
+	}
+	if !slices.Contains([]string{store.ModeAllowed, store.ModeFollow, store.ModeBlocked}, p.Mode) {
+		return nil, invalid("mode must be allowed, follow or blocked")
+	}
+	return s.changeRules(ctx, c, p.rulesTarget, partAppModes, func(r *store.Rules) {
+		if p.Mode == store.ModeFollow {
+			delete(r.AppModes, p.Package)
+		} else {
+			r.AppModes[p.Package] = p.Mode
+		}
+	})
+}
+
+func (s *Server) rulesSetOverride(ctx context.Context, c *store.Caller, p struct {
+	rulesTarget
+	store.Override
+}) (any, error) {
+	if p.Mode != "locked" && p.Mode != "unlocked" {
+		return nil, invalid("mode must be locked or unlocked")
+	}
+	now := s.store.Now()
+	if p.Until <= now.Unix() || p.Until > now.Add(maxOverride).Unix() {
+		return nil, invalid("until must be a Unix time in seconds, in the future and at most a year away")
+	}
+	return s.changeRules(ctx, c, p.rulesTarget, partOverride, func(r *store.Rules) { r.Override = &p.Override })
+}
+
+func (s *Server) rulesClearOverride(ctx context.Context, c *store.Caller, p rulesTarget) (any, error) {
+	return s.changeRules(ctx, c, p, partOverride, func(r *store.Rules) { r.Override = nil })
+}
+
+func (s *Server) rulesCopy(ctx context.Context, c *store.Caller, p struct {
+	From    string             `json:"from_device_id"`
+	Parts   []string           `json:"parts"`
+	Targets []store.CopyTarget `json:"targets"`
+}) (any, error) {
+	schedule, appModes := slices.Contains(p.Parts, partSchedule), slices.Contains(p.Parts, partAppModes)
+	for _, part := range p.Parts {
+		if part != partSchedule && part != partAppModes {
+			return nil, invalid("parts may contain schedule and app_modes")
+		}
+	}
+	if !schedule && !appModes {
+		return nil, invalid("parts is empty")
+	}
+	if len(p.Targets) == 0 || len(p.Targets) > maxCopyTargets {
+		return nil, invalid("targets must have 1 to 50 devices")
+	}
+	seen := map[string]bool{p.From: true}
+	for _, t := range p.Targets {
+		if seen[t.DeviceID] {
+			return nil, invalid("targets must be different devices, without the source")
+		}
+		seen[t.DeviceID] = true
+	}
+	done, err := s.store.CopyRules(ctx, c.FamilyID, p.From, schedule, appModes, p.Targets)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range done {
+		s.rulesChanged(c, t.DeviceID, t.Version, p.Parts...)
+	}
+	return map[string]any{"targets": done}, nil
+}

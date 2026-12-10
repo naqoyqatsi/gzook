@@ -1,0 +1,279 @@
+# gzook server: API
+
+Status: draft. Follows `requirements.md` and `db.md`.
+
+## 1. Conventions
+
+- Every call is `POST /rpc/<method>` with a JSON body, over HTTPS. The body is
+  `{}` when a method takes no parameters.
+- Calls need a session token (`Authorization: Bearer <token>`), except for the
+  methods marked **public**.
+- The server takes the family and the caller's role from the session, never from
+  the body. An ID that belongs to another family gives `not_found`.
+- Times are Unix seconds in UTC.
+- A body can have at most 1 MiB.
+- Each client address can make 30 public calls at once and one more every 2
+  seconds. Opening a WebSocket counts as a public call.
+
+Success is HTTP 200, and the body is the result. A failed call returns:
+
+```json
+{ "error": { "code": "not_found", "message": "Device not found" } }
+```
+
+| HTTP status | Codes |
+|---|---|
+| 400 | `invalid_params`, `invalid_token`, `key_in_use`, `last_admin` |
+| 401 | `unauthenticated` |
+| 403 | `forbidden` |
+| 404 | `not_found`, `unknown_method` |
+| 409 | `version_conflict`, `device_offline` |
+| 429 | `rate_limited` |
+| 500 | `internal` |
+
+Three things use GET because the client requires it: opening the WebSocket,
+loading the PWA's files, and downloading an APK.
+
+## 2. Methods
+
+"Who" is the lowest role that may call the method. **parent** includes admins.
+**child** means a child device, and only for itself.
+
+### Login
+
+| Method | Who | Parameters | Result |
+|---|---|---|---|
+| `auth.challenge` | public | `device_id` | `challenge` |
+| `auth.login` | public | `device_id`, `challenge`, `signature` | `token`, `expires_at` |
+| `auth.logout` | any | | |
+
+- `public_key` in the joining methods is a P-256 key in SPKI format, in base64.
+- The device signs this text with ECDSA and SHA-256, with line breaks and no
+  final line break. `<server URL>` is the server's public URL without a trailing
+  slash:
+
+  ```
+  gzook-login-v1
+  <server URL>
+  <device_id>
+  <challenge>
+  ```
+
+- `signature` is the 64-byte `r || s` form in base64, which WebCrypto produces.
+  Android produces the DER form, so the child app has to convert it.
+- A challenge works once and expires after a minute. A session lasts 24 hours.
+- `auth.logout` ends all sessions of the device.
+
+### Joining
+
+| Method | Who | Parameters | Result |
+|---|---|---|---|
+| `family.create` | public | `invite_code` or `proof_of_work`, `family_name`, `member_name`, `device_name`, `public_key` | `family_id`, `member_id`, `device_id`, `recovery_code` |
+| `enrollment.create` | admin | `member_id` | `token`, `expires_at` |
+| `enrollment.use` | public | `token`, `device_name`, `public_key` | `family_id`, `member_id`, `device_id` |
+| `recovery.use` | public | `recovery_code`, `device_name`, `public_key` | `family_id`, `member_id`, `device_id`, `recovery_code` |
+| `recovery.renew` | admin | | `recovery_code` |
+
+`recovery_code` in a result is a new code and is shown only once. An enrollment
+token works once and expires after an hour. An invite code works once and expires
+after 7 days.
+
+### Family
+
+| Method | Who | Parameters | Result |
+|---|---|---|---|
+| `family.get` | parent | | family, members, devices with their `last_status` |
+| `family.rename` | admin | `name` | |
+| `family.export` | admin | | all of the family's data |
+| `family.delete` | admin | `family_name`, as confirmation | |
+| `member.add` | admin | `name`, `role` | `member_id` |
+| `member.update` | admin | `member_id`, `name`, `role` | |
+| `member.remove` | admin | `member_id` | |
+| `device.rename` | admin | `device_id`, `name` | |
+| `device.remove` | admin | `device_id` | |
+
+Removing a member also removes their devices. The last admin can't be removed or
+given another role (`last_admin`). A child can't become a parent, or the reverse.
+Names have 1 to 100 characters.
+
+### Rules
+
+| Method | Who | Parameters | Result |
+|---|---|---|---|
+| `rules.get` | parent, child | `device_id` | rules |
+| `rules.setSchedule` | parent | `device_id`, `rules_version`, `schedule` | `rules_version` |
+| `rules.setAppMode` | parent | `device_id`, `rules_version`, `package`, `mode` | `rules_version` |
+| `rules.setOverride` | parent | `device_id`, `rules_version`, `mode`, `until` | `rules_version` |
+| `rules.clearOverride` | parent | `device_id`, `rules_version` | `rules_version` |
+| `rules.copy` | parent | `from_device_id`, `parts`, `targets` | `targets` |
+
+Rules look like this:
+
+```json
+{
+  "device_id": "d2",
+  "rules_version": 7,
+  "schedule": [{ "weekdays": [1, 2, 3, 4, 5], "from": "21:00", "to": "07:00" }],
+  "app_modes": { "com.example.game": "blocked" },
+  "override": { "mode": "unlocked", "until": 1796929200 }
+}
+```
+
+- `override` is `null` when there is none.
+- `rules.setAppMode` with the mode `follow` removes the app from `app_modes`.
+- `rules.setOverride` takes an end time, so repeating the call adds no extra
+  time. The end time can be at most a year away.
+- A schedule has at most 50 windows.
+- If `rules_version` is out of date, the call fails with `version_conflict`. The
+  error includes the current rules:
+
+```json
+{
+  "error": {
+    "code": "version_conflict",
+    "message": "The rules have changed",
+    "rules": [{ "device_id": "d2", "rules_version": 8, "schedule": [], "app_modes": {}, "override": null }]
+  }
+}
+```
+
+After a conflict, the parent app repeats app mode and override changes by itself
+with the new version. For a schedule, it shows the current one to the parent
+first.
+
+`rules.copy` copies `schedule`, `app_modes` or both. Either every target is
+updated or none is:
+
+```json
+{
+  "from_device_id": "d2",
+  "parts": ["schedule", "app_modes"],
+  "targets": [
+    { "device_id": "d3", "rules_version": 4 },
+    { "device_id": "d5", "rules_version": 11 }
+  ]
+}
+```
+
+### Reports
+
+| Method | Who | Parameters | Result |
+|---|---|---|---|
+| `report.status` | child | `status` | |
+| `report.apps` | child | `apps` | |
+| `report.usage` | child | `day`, `seconds` per package | |
+| `report.notifications` | child | `notifications` | |
+| `apps.get` | parent | `device_id` | `apps`, `reported_at` |
+| `usage.get` | parent | `device_id`, `from_day`, `to_day` | usage per day and package |
+| `notifications.list` | parent | `after_id`, `limit` | `notifications` |
+
+`report.usage` replaces the totals for that day. Each reported notification has a
+`client_id` chosen by the child device, so sending one twice stores it once.
+
+### Commands
+
+| Method | Who | Parameters | Result |
+|---|---|---|---|
+| `command.send` | parent | `command_id`, `device_id`, `type`, `package` | |
+| `command.list` | parent | `device_id` | commands with their status |
+| `command.pending` | child | | pending commands |
+| `command.finish` | child | `command_id`, `status`, `error` | |
+
+The parent app chooses `command_id`, so sending a command twice creates it once.
+
+### Listening
+
+| Method | Who | Parameters | Result |
+|---|---|---|---|
+| `listen.start` | parent | `listen_id`, `device_id` | `ice_servers` |
+| `listen.signal` | parent, child | `listen_id`, `data` | |
+| `listen.stop` | parent, child | `listen_id`, `reason` | |
+
+1. The parent app chooses a `listen_id` and calls `listen.start`. If the child
+   device isn't connected, the call fails with `device_offline`.
+2. The child device gets `listen.requested`, shows its notification, and only
+   then turns on the microphone.
+3. Both sides exchange WebRTC connection data with `listen.signal`. The server
+   passes `data` to the other side without storing it.
+4. Either side ends the session with `listen.stop`. The child device uses it with
+   the reason `mic_unavailable` if it can't use the microphone.
+
+Only the parent device that started a session and its child device can use its
+`listen_id`. Sessions exist only in the server's memory. `ice_servers` includes
+TURN credentials that are valid for 24 hours.
+
+### Push and releases
+
+| Method | Who | Parameters | Result |
+|---|---|---|---|
+| `push.getKey` | any | | the server's Web Push public key |
+| `push.subscribe` | any | `type`, `endpoint`, `p256dh`, `auth`, `relayed_notifications` | |
+| `push.unsubscribe` | any | | |
+| `release.latest` | public | `app`, `channel` | `version_code`, `version_name`, `sha256`, `size`, `url` |
+
+## 3. WebSocket
+
+A device opens `GET /ws` and sends its token as the first message:
+
+```json
+{ "token": "..." }
+```
+
+The server answers with `{ "event": "ready" }`. The device then loads the current
+state, so it misses nothing that changed before. If the token isn't valid, or the
+device is removed or logged out later, the server closes the WebSocket with code
+4401.
+
+After that, the server sends events. Apart from the
+`listen.*` events, an event only says that something changed; the device loads the
+data with a call. After reconnecting, a device loads the current
+state, so a lost event does no harm.
+
+| Event | Sent to | Fields |
+|---|---|---|
+| `rules.changed` | that child device, parents | `device_id`, `rules_version`, `parts`, `by_member_id` |
+| `family.changed` | parents | `change`, `by_member_id`, `member_id`, `device_id` |
+| `status.changed` | parents | `device_id` |
+| `apps.changed` | parents | `device_id` |
+| `notifications.added` | parents | `device_id` |
+| `command.added` | that child device | |
+| `command.finished` | parents | `command_id`, `status` |
+| `listen.requested` | that child device | `listen_id`, `by_member_id`, `by_name`, `ice_servers` |
+| `listen.signal` | the other side | `listen_id`, `data` |
+| `listen.started` | other parents | `device_id`, `by_member_id` |
+| `listen.ended` | both sides, other parents | `listen_id`, `device_id`, `reason` |
+
+```json
+{ "event": "rules.changed", "device_id": "d2", "rules_version": 8, "parts": ["schedule"], "by_member_id": "m1" }
+```
+
+`change` is one of `device_added`, `device_renamed`, `device_removed`,
+`member_added`, `member_updated`, `member_removed`, `recovery_used`,
+`family_renamed`, `family_deleted` and `family_exported`. `member_id` and
+`device_id` are present when the change is about a member or a device.
+
+Removing a device closes its WebSocket and ends its sessions.
+
+## 4. Push to parents
+
+When a parent device has no open WebSocket, the server sends these events as Web
+Push:
+
+| Event | Push |
+|---|---|
+| `rules.changed`, `family.changed`, `listen.started` | yes |
+| `command.finished` | only if the command failed |
+| `notifications.added` | only if `relayed_notifications` is on (default: off) |
+| `status.changed`, `apps.changed`, `listen.ended` | no |
+
+- `relayed_notifications` is set per parent device. Calling `push.subscribe`
+  again replaces the device's subscription and setting.
+- A push contains the event and the names needed to show it, such as the member
+  and the device. Web Push encrypts it for the receiving browser, so the push
+  service can't read it.
+
+## 5. Open points
+
+- **Key type:** P-256 keys need a test with Android 9's key store.
+- **S14:** the keepalive interval, after the battery test.
+- **C13:** whether Gzook Child can turn on the microphone from the background.
