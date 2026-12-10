@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"text/tabwriter"
 	"time"
 
 	"gzook/server/internal/api"
@@ -23,6 +24,7 @@ import (
 const usage = `Usage:
   gzook-server serve [flags]          run the server
   gzook-server invite create [flags]  print an invite code for a new family
+  gzook-server traffic [flags]        show the data volume of each family
 
 Run a command with -h to see its flags. Each flag can also be set with an
 environment variable, for example GZOOK_PUBLIC_URL for -public-url.
@@ -36,6 +38,8 @@ func main() {
 		err = serve(args[1:])
 	case len(args) >= 2 && args[0] == "invite" && args[1] == "create":
 		err = createInvite(args[2:])
+	case len(args) >= 1 && args[0] == "traffic":
+		err = showTraffic(args[1:])
 	default:
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
@@ -100,6 +104,31 @@ func createInvite(args []string) error {
 	return nil
 }
 
+func showTraffic(args []string) error {
+	flags := flag.NewFlagSet("traffic", flag.ExitOnError)
+	data := dataFlag(flags)
+	days := flags.Int("days", 30, "number of days to add up, including today")
+	if err := parse(flags, args); err != nil {
+		return err
+	}
+	st, err := openStore(*data)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	list, err := st.TrafficSince(context.Background(), time.Now().AddDate(0, 0, 1-*days))
+	if err != nil {
+		return err
+	}
+	out := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', tabwriter.AlignRight)
+	fmt.Fprintln(out, "FAMILY\tDEVICES\tIN MB\tOUT MB\tAUDIO RELAY MB\t")
+	mb := func(n int64) float64 { return float64(n) / 1e6 }
+	for _, f := range list {
+		fmt.Fprintf(out, "%s\t%d\t%.2f\t%.2f\t%.2f\t\n", f.FamilyID, f.Devices, mb(f.In), mb(f.Out), mb(f.Relay))
+	}
+	return out.Flush()
+}
+
 func serve(args []string) error {
 	flags := flag.NewFlagSet("serve", flag.ExitOnError)
 	data := dataFlag(flags)
@@ -127,7 +156,7 @@ func serve(args []string) error {
 	defer stop()
 
 	server := api.New(api.Config{PublicURL: origin, TrustProxy: *trustProxy, PingInterval: *ping}, st)
-	go cleanUp(ctx, server)
+	go maintain(ctx, server, st)
 
 	web := &http.Server{
 		Addr:              *listen,
@@ -150,15 +179,26 @@ func serve(args []string) error {
 	server.Close()
 	stopCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	return web.Shutdown(stopCtx)
+	return errors.Join(web.Shutdown(stopCtx), server.SaveTraffic(stopCtx))
 }
 
-func cleanUp(ctx context.Context, server *api.Server) {
+// maintain saves traffic counters and deletes expired logins every minute, and
+// deletes old family data at the start and once a day.
+func maintain(ctx context.Context, server *api.Server, st *store.Store) {
+	report := func(task string, err error) {
+		if err != nil && ctx.Err() == nil {
+			slog.Error(task, "error", err)
+		}
+	}
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
+	var cleaned time.Time
 	for {
-		if err := server.DeleteExpired(ctx); err != nil && ctx.Err() == nil {
-			slog.Error("delete expired data", "error", err)
+		report("save traffic", server.SaveTraffic(ctx))
+		report("delete expired logins", server.DeleteExpired(ctx))
+		if time.Since(cleaned) >= 24*time.Hour {
+			cleaned = time.Now()
+			report("delete old data", st.DeleteOld(ctx))
 		}
 		select {
 		case <-ctx.Done():

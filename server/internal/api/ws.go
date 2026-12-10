@@ -27,6 +27,8 @@ const (
 type hub struct {
 	mu       sync.Mutex
 	families map[string]map[*conn]struct{}
+	closed   bool
+	active   sync.WaitGroup
 }
 
 // conn is one WebSocket. Closing done ends it with the code in reason.
@@ -47,18 +49,25 @@ func (c *conn) end(reason websocket.StatusCode) {
 
 func newHub() *hub { return &hub{families: map[string]map[*conn]struct{}{}} }
 
-func (h *hub) add(c *conn) {
+// add reports false if the server is stopping.
+func (h *hub) add(c *conn) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.closed {
+		return false
+	}
+	h.active.Add(1)
 	family := h.families[c.caller.FamilyID]
 	if family == nil {
 		family = map[*conn]struct{}{}
 		h.families[c.caller.FamilyID] = family
 	}
 	family[c] = struct{}{}
+	return true
 }
 
 func (h *hub) remove(c *conn) {
+	defer h.active.Done()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	delete(h.families[c.caller.FamilyID], c)
@@ -113,14 +122,17 @@ func (h *hub) kickFamily(family string) {
 	}
 }
 
+// closeAll ends all connections and waits for them.
 func (h *hub) closeAll() {
 	h.mu.Lock()
-	defer h.mu.Unlock()
+	h.closed = true
 	for _, family := range h.families {
 		for c := range family {
 			c.end(websocket.StatusGoingAway)
 		}
 	}
+	h.mu.Unlock()
+	h.active.Wait()
 }
 
 func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
@@ -149,7 +161,10 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := &conn{caller: caller, queue: make(chan []byte, queueSize), done: make(chan struct{})}
-	s.hub.add(c)
+	if !s.hub.add(c) {
+		ws.Close(websocket.StatusGoingAway, "")
+		return
+	}
 	defer s.hub.remove(c)
 	// The device may have been removed before it was added to the hub, so its
 	// session is checked once more.
@@ -178,6 +193,7 @@ func (s *Server) writeEvents(ws *websocket.Conn, c *conn) {
 	write := func(message []byte) bool {
 		ctx, cancel := context.WithTimeout(ctx, writeTimeout)
 		defer cancel()
+		s.meter.add(c.caller.FamilyID, store.Traffic{Out: int64(len(message))})
 		return ws.Write(ctx, websocket.MessageText, message) == nil
 	}
 	if !write([]byte(`{"event":"ready"}`)) {

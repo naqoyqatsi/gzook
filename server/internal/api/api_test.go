@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -45,6 +46,10 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return newFixtureWith(t, st)
+}
+
+func newFixtureWith(t *testing.T, st *store.Store) *fixture {
 	f := &fixture{T: t, store: st}
 	st.Now = func() time.Time {
 		f.mu.Lock()
@@ -120,6 +125,12 @@ func (d *device) call(method string, params obj) (int, obj) {
 	var out obj
 	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
 		d.f.Fatalf("%s: %v", method, err)
+	}
+	if res.StatusCode == 200 {
+		loadContract().check(d.f.T, "/methods/"+method+"/params", params)
+		loadContract().check(d.f.T, "/methods/"+method+"/result", out)
+	} else {
+		loadContract().check(d.f.T, "/$defs/error", out)
 	}
 	return res.StatusCode, out
 }
@@ -229,6 +240,7 @@ func (s *socket) next() obj {
 	if err := wsjson.Read(ctx, s.ws, &e); err != nil {
 		s.f.Fatal(err)
 	}
+	loadContract().check(s.f.T, "/events/"+e["event"].(string)+"/schema", e)
 	return e
 }
 
@@ -306,6 +318,9 @@ func TestRoles(t *testing.T) {
 			none.fails(name, obj{}, 401, "unauthenticated")
 		}
 		if m.access == admin {
+			p.fails(name, obj{}, 403, "forbidden")
+		}
+		if m.access == child {
 			p.fails(name, obj{}, 403, "forbidden")
 		}
 		if m.access == admin || m.access == parent {
@@ -524,7 +539,7 @@ func TestEvents(t *testing.T) {
 	child.closed(closeLoggedOut)
 	a.fails("family.get", obj{}, 401, "unauthenticated")
 
-	f.server.Close()
+	go f.server.Close()
 	stranger.closed(websocket.StatusGoingAway)
 }
 
@@ -533,9 +548,9 @@ func TestRateLimit(t *testing.T) {
 	delete(f.server.limiter.clients, "127.0.0.1")
 	d := f.newDevice()
 	for range publicBurst {
-		d.ok("auth.challenge", obj{"device_id": "x"})
+		d.ok("auth.challenge", obj{"device_id": strings.Repeat("0", 32)})
 	}
-	d.fails("auth.challenge", obj{"device_id": "x"}, 429, "rate_limited")
+	d.fails("auth.challenge", obj{"device_id": strings.Repeat("0", 32)}, 429, "rate_limited")
 }
 
 func TestClientAddr(t *testing.T) {

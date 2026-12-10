@@ -368,19 +368,29 @@ func (s *Store) RenameDevice(ctx context.Context, family, device, name string) e
 		"UPDATE devices SET name = ? WHERE id = ? AND family_id = ? AND revoked_at IS NULL", name, device, family))
 }
 
-// RemoveDevice rejects the device's key from now on, ends its sessions and
-// deletes the enrollment tokens it created.
+// RemoveDevice rejects the device's key from now on and deletes everything else
+// that belongs to the device, including the enrollment tokens it created.
 func (s *Store) RemoveDevice(ctx context.Context, family, device string) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
-		if err := mustAffect(tx.ExecContext(ctx,
-			"UPDATE devices SET revoked_at = ? WHERE id = ? AND family_id = ? AND revoked_at IS NULL",
-			s.now(), device, family)); err != nil {
+		if err := mustAffect(tx.ExecContext(ctx, `
+			UPDATE devices SET revoked_at = ?, last_status = NULL, schedule = '[]', app_modes = '{}',
+				override_mode = NULL, override_until = NULL
+			WHERE id = ? AND family_id = ? AND revoked_at IS NULL`, s.now(), device, family)); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE device_id = ?", device); err != nil {
-			return err
+		for _, q := range []string{
+			"DELETE FROM sessions WHERE device_id = ?",
+			"DELETE FROM enrollment_tokens WHERE created_by_device_id = ?",
+			"DELETE FROM push_subscriptions WHERE device_id = ?",
+			"DELETE FROM installed_apps WHERE device_id = ?",
+			"DELETE FROM app_usage WHERE device_id = ?",
+			"DELETE FROM notifications WHERE device_id = ?",
+			"DELETE FROM commands WHERE target_device_id = ?",
+		} {
+			if _, err := tx.ExecContext(ctx, q, device); err != nil {
+				return err
+			}
 		}
-		_, err := tx.ExecContext(ctx, "DELETE FROM enrollment_tokens WHERE created_by_device_id = ?", device)
-		return err
+		return nil
 	})
 }

@@ -98,8 +98,8 @@ func (s *Server) rulesSetAppMode(ctx context.Context, c *store.Caller, p struct 
 	Package string `json:"package"`
 	Mode    string `json:"mode"`
 }) (any, error) {
-	if len(p.Package) > 255 || !packageName.MatchString(p.Package) {
-		return nil, invalid("package isn't a valid package name")
+	if err := checkPackage(p.Package); err != nil {
+		return nil, err
 	}
 	if !slices.Contains([]string{store.ModeAllowed, store.ModeFollow, store.ModeBlocked}, p.Mode) {
 		return nil, invalid("mode must be allowed, follow or blocked")

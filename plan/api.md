@@ -1,6 +1,7 @@
 # gzook server: API
 
-Status: draft. Follows `requirements.md` and `db.md`.
+Follows `requirements.md` and `db.md`. `../contract/api.json` defines the exact
+messages.
 
 ## 1. Conventions
 
@@ -164,11 +165,16 @@ updated or none is:
 | `report.usage` | child | `day`, `seconds` per package | |
 | `report.notifications` | child | `notifications` | |
 | `apps.get` | parent | `device_id` | `apps`, `reported_at` |
-| `usage.get` | parent | `device_id`, `from_day`, `to_day` | usage per day and package |
+| `usage.get` | parent | `device_id`, `from_day`, `to_day` | `days` |
 | `notifications.list` | parent | `after_id`, `limit` | `notifications` |
 
-`report.usage` replaces the totals for that day. Each reported notification has a
-`client_id` chosen by the child device, so sending one twice stores it once.
+- `report.usage` replaces the totals for that day.
+- Each reported notification has a `client_id` chosen by the child device, so
+  sending one twice stores it once. One call takes at most 100 notifications.
+- The server cuts titles after 500 characters and texts after 5,000. It ignores
+  notifications that are more than 7 days old.
+- `notifications.list` returns the oldest first, at most 500 at a time. The app
+  passes the last ID it has as `after_id`.
 
 ### Commands
 
@@ -180,6 +186,7 @@ updated or none is:
 | `command.finish` | child | `command_id`, `status`, `error` | |
 
 The parent app chooses `command_id`, so sending a command twice creates it once.
+If `command.finish` is called twice, the first result stays.
 
 ### Listening
 
@@ -237,7 +244,7 @@ state, so a lost event does no harm.
 | `apps.changed` | parents | `device_id` |
 | `notifications.added` | parents | `device_id` |
 | `command.added` | that child device | |
-| `command.finished` | parents | `command_id`, `status` |
+| `command.finished` | parents | `command_id`, `device_id`, `status` |
 | `listen.requested` | that child device | `listen_id`, `by_member_id`, `by_name`, `ice_servers` |
 | `listen.signal` | the other side | `listen_id`, `data` |
 | `listen.started` | other parents | `device_id`, `by_member_id` |

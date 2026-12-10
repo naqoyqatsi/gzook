@@ -33,11 +33,12 @@ type Server struct {
 	hub        *hub
 	challenges *challenges
 	limiter    *limiter
+	meter      *meter
 	methods    map[string]method
 }
 
 func New(cfg Config, st *store.Store) *Server {
-	s := &Server{cfg: cfg, store: st, hub: newHub(), challenges: newChallenges(st), limiter: newLimiter()}
+	s := &Server{cfg: cfg, store: st, hub: newHub(), challenges: newChallenges(st), limiter: newLimiter(), meter: newMeter()}
 	s.methods = map[string]method{
 		"auth.challenge": rpc(public, s.authChallenge),
 		"auth.login":     rpc(public, s.authLogin),
@@ -52,6 +53,7 @@ func New(cfg Config, st *store.Store) *Server {
 		"family.get":    rpc(parent, s.familyGet),
 		"family.rename": rpc(admin, s.familyRename),
 		"family.delete": rpc(admin, s.familyDelete),
+		"family.export": rpc(admin, s.familyExport),
 		"member.add":    rpc(admin, s.memberAdd),
 		"member.update": rpc(admin, s.memberUpdate),
 		"member.remove": rpc(admin, s.memberRemove),
@@ -64,6 +66,19 @@ func New(cfg Config, st *store.Store) *Server {
 		"rules.setOverride":   rpc(parent, s.rulesSetOverride),
 		"rules.clearOverride": rpc(parent, s.rulesClearOverride),
 		"rules.copy":          rpc(parent, s.rulesCopy),
+
+		"report.status":        rpc(child, s.reportStatus),
+		"report.apps":          rpc(child, s.reportApps),
+		"report.usage":         rpc(child, s.reportUsage),
+		"report.notifications": rpc(child, s.reportNotifications),
+		"apps.get":             rpc(parent, s.appsGet),
+		"usage.get":            rpc(parent, s.usageGet),
+		"notifications.list":   rpc(parent, s.notificationsList),
+
+		"command.send":    rpc(parent, s.commandSend),
+		"command.list":    rpc(parent, s.commandList),
+		"command.pending": rpc(child, s.commandPending),
+		"command.finish":  rpc(child, s.commandFinish),
 	}
 	return s
 }
@@ -75,7 +90,7 @@ func (s *Server) Handler() http.Handler {
 	return mux
 }
 
-// Close disconnects all WebSockets.
+// Close disconnects all WebSockets and waits until they have ended.
 func (s *Server) Close() { s.hub.closeAll() }
 
 type access int
@@ -83,6 +98,7 @@ type access int
 const (
 	public access = iota
 	anyDevice
+	child
 	parent
 	admin
 )
@@ -91,6 +107,8 @@ func (a access) allows(role string) bool {
 	switch a {
 	case anyDevice:
 		return true
+	case child:
+		return role == store.RoleChild
 	case parent:
 		return role == store.RoleParent || role == store.RoleAdmin
 	case admin:
@@ -154,6 +172,8 @@ func toAPIError(err error) *apiError {
 		return &apiError{status: http.StatusBadRequest, Code: "key_in_use", Message: "This key is already registered"}
 	case errors.Is(err, store.ErrLastAdmin):
 		return &apiError{status: http.StatusBadRequest, Code: "last_admin", Message: "The family needs at least one admin"}
+	case errors.Is(err, store.ErrCommandIDInUse):
+		return &apiError{status: http.StatusBadRequest, Code: "invalid_params", Message: "command_id is already used for another command"}
 	case errors.Is(err, store.ErrRoleChange):
 		return &apiError{status: http.StatusBadRequest, Code: "invalid_params", Message: "A child can't become a parent, or the reverse"}
 	}
@@ -163,52 +183,76 @@ func toAPIError(err error) *apiError {
 func (s *Server) serveRPC(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	name := r.PathValue("method")
-	result, err := s.call(w, r, name)
+	m, known := s.methods[name]
+	if !known {
+		writeJSON(w, http.StatusNotFound, errorBody{&apiError{Code: "unknown_method", Message: "Unknown method"}})
+		return
+	}
+	caller, err := s.authorize(r, m.access)
+	var result any
+	var received int
+	if err == nil {
+		var body []byte
+		if body, err = io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody)); err != nil {
+			err = invalid("The body is too large or incomplete")
+		} else {
+			received = len(body)
+			result, err = m.call(r.Context(), caller, body)
+		}
+	}
 	status := http.StatusOK
 	if err != nil {
 		e := toAPIError(err)
 		if e == errInternal {
 			slog.Error("rpc failed", "method", name, "error", err)
 		}
-		status, result = e.status, map[string]any{"error": e}
+		status, result = e.status, errorBody{e}
+	}
+	sent := writeJSON(w, status, result)
+	if caller != nil {
+		s.meter.add(caller.FamilyID, store.Traffic{In: int64(received), Out: int64(sent)})
+	}
+	slog.Info("rpc", "method", name, "status", status, "ms", time.Since(start).Milliseconds())
+}
+
+type errorBody struct {
+	Error *apiError `json:"error"`
+}
+
+// writeJSON returns the size of the body.
+func writeJSON(w http.ResponseWriter, status int, v any) int {
+	body, err := json.Marshal(v)
+	if err != nil {
+		slog.Error("encode result", "error", err)
+		status, body = http.StatusInternalServerError, []byte(`{"error":{"code":"internal","message":"Something went wrong on the server"}}`)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(result)
-	if _, known := s.methods[name]; known {
-		slog.Info("rpc", "method", name, "status", status, "ms", time.Since(start).Milliseconds())
-	}
+	w.Write(body)
+	return len(body)
 }
 
-func (s *Server) call(w http.ResponseWriter, r *http.Request, name string) (any, error) {
-	m, ok := s.methods[name]
-	if !ok {
-		return nil, &apiError{status: http.StatusNotFound, Code: "unknown_method", Message: "Unknown method"}
-	}
-	var caller *store.Caller
-	if m.access == public {
+// authorize returns the calling device, or nil for public methods.
+func (s *Server) authorize(r *http.Request, a access) (*store.Caller, error) {
+	if a == public {
 		if !s.limiter.allow(clientAddr(r, s.cfg.TrustProxy)) {
 			return nil, errRateLimited
 		}
-	} else {
-		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if !ok {
-			return nil, errUnauthenticated
-		}
-		var err error
-		if caller, err = s.session(r.Context(), token); err != nil {
-			return nil, err
-		}
-		if !m.access.allows(caller.Role) {
-			return nil, &apiError{status: http.StatusForbidden, Code: "forbidden", Message: "You aren't allowed to do this"}
-		}
+		return nil, nil
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok {
+		return nil, errUnauthenticated
+	}
+	caller, err := s.session(r.Context(), token)
 	if err != nil {
-		return nil, invalid("The body is too large or incomplete")
+		return nil, err
 	}
-	return m.call(r.Context(), caller, body)
+	if !a.allows(caller.Role) {
+		return nil, &apiError{status: http.StatusForbidden, Code: "forbidden", Message: "You aren't allowed to do this"}
+	}
+	return caller, nil
 }
 
 func (s *Server) session(ctx context.Context, token string) (*store.Caller, error) {

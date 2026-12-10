@@ -271,4 +271,10 @@ Reports don't change `rules_version`.
 A daily job deletes `notifications` older than 7 days, `commands` that finished
 more than 7 days ago and `app_usage` older than 90 days.
 
+It also deletes `usage_counters` older than a year.
+
+Removing a device deletes its rules, reports, commands, sessions and push
+subscription. The row in `devices` stays, so that the key stays rejected. SQLite
+overwrites deleted data (`PRAGMA secure_delete`).
+
 Deleted data disappears from backups after 30 days.
