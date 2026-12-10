@@ -1,0 +1,87 @@
+package org.gzook.child
+
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.serialization.encodeToString
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/** A call that the server rejected. */
+class ApiException(val code: String, message: String) : IOException("$code: $message")
+
+/** Talks to one server. Calls other than joining need [logIn] first. */
+class Api(val server: String) {
+    private var token: String? = null
+
+    suspend fun join(params: JoinParams): Joined = call("enrollment.use", params)
+
+    suspend fun logIn(deviceId: String) {
+        token = null
+        val challenge = call<_, Challenge>("auth.challenge", ChallengeParams(deviceId)).challenge
+        val signature = DeviceKey.sign(loginText(server, deviceId, challenge))
+        token = call<_, Session>("auth.login", LoginParams(deviceId, challenge, signature)).token
+    }
+
+    suspend fun rules(deviceId: String): Rules = call("rules.get", RulesParams(deviceId))
+
+    suspend fun reportStatus(status: Status) {
+        call<_, Empty>("report.status", StatusParams(status))
+    }
+
+    suspend fun reportApps(apps: List<InstalledApp>) {
+        call<_, Empty>("report.apps", AppsParams(apps))
+    }
+
+    /** Opens the WebSocket. The server answers the token with the event `ready`. */
+    fun openSocket(listener: WebSocketListener): WebSocket {
+        val socket = client.newWebSocket(Request.Builder().url("$server/ws").build(), listener)
+        socket.send("""{"token":"${checkNotNull(token) { "Log in first" }}"}""")
+        return socket
+    }
+
+    private suspend inline fun <reified P, reified R> call(method: String, params: P): R {
+        val request = Request.Builder().url("$server/rpc/$method").post(json.encodeToString(params).toRequestBody())
+        token?.let { request.header("Authorization", "Bearer $it") }
+        val (status, body) = send(client.newCall(request.build()))
+        return try {
+            if (status == 200) json.decodeFromString<R>(body)
+            else throw json.decodeFromString<ErrorBody>(body).error.let { ApiException(it.code, it.message) }
+        } catch (e: IllegalArgumentException) {
+            throw IOException("$method: unexpected answer with status $status", e)
+        }
+    }
+
+    private suspend fun send(call: Call): Pair<Int, String> = suspendCancellableCoroutine { cont ->
+        cont.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = cont.resumeWithException(e)
+
+            override fun onResponse(call: Call, response: Response) {
+                try {
+                    cont.resume(response.use { it.code to it.body!!.string() })
+                } catch (e: IOException) {
+                    cont.resumeWithException(e)
+                }
+            }
+        })
+    }
+
+    companion object {
+        /** The server closes the WebSocket with this code when the device is no longer logged in. */
+        const val CLOSE_LOGGED_OUT = 4401
+
+        private val client = OkHttpClient.Builder()
+            .callTimeout(30, TimeUnit.SECONDS)
+            .pingInterval(5, TimeUnit.MINUTES)
+            .build()
+    }
+}

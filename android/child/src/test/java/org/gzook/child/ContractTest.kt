@@ -1,0 +1,86 @@
+package org.gzook.child
+
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.math.BigInteger
+import java.security.KeyFactory
+import java.security.Signature
+import java.security.spec.X509EncodedKeySpec
+import java.util.Base64
+
+/** Checks the app's messages against contract/api.json. */
+class ContractTest {
+    private val contract = json.parseToJsonElement(File(System.getProperty("gzook.contract")!!).readText()).jsonObject
+
+    private fun JsonObject.child(name: String) = getValue(name).jsonObject
+    private fun example(method: String, part: String): JsonElement =
+        contract.child("methods").child(method).child("example").getValue(part)
+
+    /** Reading an example and writing it again must lose nothing. */
+    private inline fun <reified T> check(example: JsonElement) {
+        assertEquals(example, json.parseToJsonElement(json.encodeToString(json.decodeFromString<T>(example.toString()))))
+    }
+
+    @Test
+    fun `every message matches its example`() {
+        check<JoinParams>(example("enrollment.use", "params"))
+        check<Joined>(example("enrollment.use", "result"))
+        check<ChallengeParams>(example("auth.challenge", "params"))
+        check<Challenge>(example("auth.challenge", "result"))
+        check<LoginParams>(example("auth.login", "params"))
+        check<Session>(example("auth.login", "result"))
+        check<RulesParams>(example("rules.get", "params"))
+        check<Rules>(example("rules.get", "result"))
+        check<StatusParams>(example("report.status", "params"))
+        check<AppsParams>(example("report.apps", "params"))
+    }
+
+    @Test
+    fun `errors and events are read with fields the app doesn't know`() {
+        assertEquals("version_conflict", json.decodeFromString<ErrorBody>(contract.getValue("error_example").toString()).error.code)
+        val event = contract.child("events").child("rules.changed").getValue("example")
+        assertEquals("rules.changed", json.decodeFromString<Event>(event.toString()).event)
+    }
+
+    @Test
+    fun `the login text and signature match the contract`() {
+        val example = contract.child("login_example").mapValues { it.value.jsonPrimitive.content }
+        val text = loginText(example.getValue("server_url"), example.getValue("device_id"), example.getValue("challenge"))
+        assertEquals(example["signed_text"], text)
+
+        val raw = Base64.getDecoder().decode(example["signature"])
+        val der = der(raw)
+        val key = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(Base64.getDecoder().decode(example["public_key"])))
+        assertTrue(Signature.getInstance("SHA256withECDSA").run { initVerify(key); update(text.toByteArray()); verify(der) })
+        assertArrayEquals(raw, rawSignature(der))
+    }
+
+    @Test
+    fun `short numbers in a signature are padded`() {
+        val raw = ByteArray(64).also { it[31] = 5; it[40] = -1 }
+        assertArrayEquals(raw, rawSignature(der(raw)))
+    }
+
+    private fun der(raw: ByteArray): ByteArray {
+        val numbers = listOf(raw.copyOfRange(0, 32), raw.copyOfRange(32, 64)).map { BigInteger(1, it).toByteArray() }
+        val body = numbers.fold(byteArrayOf()) { all, n -> all + byteArrayOf(2, n.size.toByte()) + n }
+        return byteArrayOf(0x30, body.size.toByte()) + body
+    }
+
+    @Test
+    fun `setup codes`() {
+        assertEquals(SetupCode("https://gzook.am", "q1-w_2"), SetupCode.parse("https://gzook.am/#/join/q1-w_2"))
+        assertEquals(SetupCode("http://10.0.2.2:8080", "t"), SetupCode.parse("http://10.0.2.2:8080/#/join/t"))
+        assertNull(SetupCode.parse("https://gzook.am/#/join/"))
+        assertNull(SetupCode.parse("gzook.am/#/join/t"))
+    }
+}

@@ -12,7 +12,7 @@ See it at [gzook.am](https://gzook.am), where you can also try an example day.
 |---|---|---|
 | Server, in Go | [`server`](server) | works |
 | Parent app, a web app in Preact | [`web`](web) | works |
-| Child app for Android | | not built yet |
+| Child app for Android | [`android`](android) | in progress |
 
 ## What it does
 
@@ -39,4 +39,5 @@ own. It is one program with one database file. See
 ## License
 
 The server and the parent app are licensed under
-[AGPL-3.0-or-later](LICENSE). The Android apps will be licensed under the GPL.
+[AGPL-3.0-or-later](LICENSE). The Android apps are licensed under
+[GPL-3.0-or-later](android/LICENSE).

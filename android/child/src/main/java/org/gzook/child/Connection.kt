@@ -1,0 +1,190 @@
+package org.gzook.child
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.os.BatteryManager
+import android.os.Build
+import android.os.PowerManager
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.onFailure
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import java.io.IOException
+import java.time.Instant
+import java.time.ZoneId
+
+/** Joins the family, keeps the WebSocket open, and exchanges rules and reports with the server. */
+class Connection(private val context: Context, private val store: Store, private val apps: Apps, private val enforcer: Enforcer) {
+    private val syncs = Channel<Unit>(Channel.CONFLATED)
+
+    /** Loads the rules and sends reports now, or connects now if the phone is waiting to try again. */
+    fun sync() {
+        syncs.trySend(Unit)
+    }
+
+    /** Runs until this phone leaves its family or can't join one. */
+    suspend fun run() = withContext(Dispatchers.IO) {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        val networks = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = sync()
+        }
+        connectivity.registerDefaultNetworkCallback(networks)
+        try {
+            var wait = MIN_WAIT_MS
+            while (true) {
+                try {
+                    stayConnected { wait = MIN_WAIT_MS }
+                } catch (e: ApiException) {
+                    if (e.code == REMOVED || (store.identity == null && e.code in REJECTED)) {
+                        leave(e.code == REMOVED)
+                        return@withContext
+                    }
+                    Log.i(TAG, "Not connected: ${e.message}")
+                } catch (e: IOException) {
+                    Log.i(TAG, "Not connected: ${e.message}")
+                }
+                withTimeoutOrNull(wait) { syncs.receive() }
+                wait = (wait * 2).coerceAtMost(MAX_WAIT_MS)
+            }
+        } finally {
+            connectivity.unregisterNetworkCallback(networks)
+        }
+    }
+
+    /**
+     * Gives the phone back to its user. The identity goes last, so that this starts again if it is
+     * interrupted.
+     */
+    private fun leave(removed: Boolean) {
+        Log.i(TAG, if (removed) "Removed from the family" else "Could not join the family")
+        enforcer.release()
+        Restrictions.release(context)
+        Alarms.cancelSync(context)
+        store.reportedApps = null
+        store.setupLink = null
+        store.identity = null
+        DeviceKey.delete()
+        Notifications.showLeft(context, removed)
+    }
+
+    /** Throws when the connection ends. */
+    private suspend fun stayConnected(onReady: () -> Unit) {
+        join()
+        val identity = store.identity ?: throw IOException("Not in a family")
+        val api = Api(identity.server)
+        api.logIn(identity.deviceId)
+        val messages = Channel<String>(Channel.UNLIMITED)
+        val socket = api.openSocket(Listener(messages))
+        try {
+            while (true) {
+                val event = select<String> {
+                    messages.onReceive { json.decodeFromString<Event>(it).event }
+                    syncs.onReceive { "sync" }
+                }
+                when (event) {
+                    "ready", "sync" -> {
+                        loadRules(api, identity)
+                        report(api)
+                        onReady()
+                    }
+                    "rules.changed" -> loadRules(api, identity)
+                }
+            }
+        } finally {
+            socket.cancel()
+        }
+    }
+
+    /** Uses the setup code, if there is one. A phone that is already in a family ignores a rejected code. */
+    private suspend fun join() {
+        val link = store.setupLink ?: return
+        val code = SetupCode.parse(link)
+        if (code != null) {
+            val params = JoinParams(code.token, "${Build.MANUFACTURER} ${Build.MODEL}".take(100), DeviceKey.publicKey())
+            try {
+                val joined = Api(code.server).join(params)
+                store.rules = null
+                store.reportedApps = null
+                store.identity = Identity(code.server, joined.deviceId)
+                Log.i(TAG, "Joined as ${joined.deviceId}")
+            } catch (e: ApiException) {
+                if (e.code !in REJECTED || store.identity == null) throw e
+                Log.w(TAG, "The setup code doesn't work: ${e.message}")
+            }
+        }
+        store.setupLink = null
+    }
+
+    private suspend fun loadRules(api: Api, identity: Identity) {
+        val rules = api.rules(identity.deviceId)
+        val old = store.rules
+        if (rules == old) return
+        store.rules = rules
+        enforcer.apply()
+        if (old != null) Notifications.showChanges(context, ruleChanges(old, rules, Instant.now()), apps)
+    }
+
+    private suspend fun report(api: Api) {
+        api.reportStatus(status())
+        val list = apps.list()
+        if (list != store.reportedApps) {
+            api.reportApps(list)
+            store.reportedApps = list
+        }
+    }
+
+    private fun status(): Status {
+        val battery = context.getSystemService(BatteryManager::class.java)
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        val network = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+        return Status(
+            battery = battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { it in 0..100 },
+            charging = battery.isCharging,
+            network = when {
+                network == null -> "none"
+                network.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                network.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+                else -> null
+            },
+            appVersion = BuildConfig.VERSION_NAME,
+            timeZone = ZoneId.systemDefault().id,
+        )
+    }
+
+    /** Passes on messages, and keeps the phone awake long enough to act on them. */
+    private inner class Listener(private val messages: Channel<String>) : WebSocketListener() {
+        private val wakeLock = context.getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "gzook:message")
+            .apply { setReferenceCounted(false) }
+
+        override fun onMessage(webSocket: WebSocket, text: String) {
+            wakeLock.acquire(WAKE_MS)
+            messages.trySend(text).onFailure { Log.w(TAG, "Dropped a message") }
+        }
+
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            messages.close(IOException(if (code == Api.CLOSE_LOGGED_OUT) "Logged out" else "Closed with code $code"))
+        }
+
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            messages.close(IOException("WebSocket failed: $t", t))
+        }
+    }
+
+    private companion object {
+        const val TAG = "gzook.connection"
+        const val MIN_WAIT_MS = 1_000L
+        const val MAX_WAIT_MS = 5 * 60_000L
+        const val WAKE_MS = 10_000L
+        const val REMOVED = "device_removed"
+        val REJECTED = setOf("invalid_token", "key_in_use", "invalid_params")
+    }
+}

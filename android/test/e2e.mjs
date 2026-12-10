@@ -1,0 +1,178 @@
+// Runs the real server and the debug build of the child app on an emulator or a
+// test phone without accounts, which becomes managed by gzook:
+//   ./gradlew :child:assembleDebug && node --test test/e2e.mjs
+// ADB_SERIAL chooses the device.
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
+const port = 18544;
+const url = `http://localhost:${port}`;
+const work = mkdtempSync(join(tmpdir(), "gzook-android-"));
+const binary = join(work, "gzook-server");
+const data = join(work, "data");
+const app = "org.gzook.child";
+const game = "com.android.calendar";
+let server, token, child;
+
+const adb = (...args) => execFileSync("adb", [...(process.env.ADB_SERIAL ? ["-s", process.env.ADB_SERIAL] : []), ...args], { encoding: "utf8" });
+const shell = (command) => adb("shell", command);
+const b64 = (d) => Buffer.from(d).toString("base64");
+
+async function rpc(method, params = {}) {
+  const r = await fetch(`${url}/rpc/${method}`, { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, body: JSON.stringify(params) });
+  const body = await r.json();
+  if (!r.ok) throw new Error(`${method}: ${body.error.code} ${body.error.message}`);
+  return body;
+}
+
+async function until(what, check, seconds = 15) {
+  const start = Date.now();
+  for (;;) {
+    const value = await check();
+    if (value) return value;
+    assert(Date.now() - start < seconds * 1000, `waited ${seconds} s for: ${what}`);
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
+
+/** The user's state of a package, such as { suspended: true, hidden: false }. */
+function state(name) {
+  const line = shell(`dumpsys package ${name}`).split("\n").find((l) => l.includes("User 0:"));
+  return Object.fromEntries(["suspended", "hidden"].map((k) => [k, line.includes(`${k}=true`)]));
+}
+
+const is = (name, suspended, hidden) => () => { const s = state(name); return s.suspended === suspended && s.hidden === hidden; };
+const notifications = () => shell("dumpsys notification --noredact");
+
+const managed = () => shell("dpm list-owners").includes(app);
+
+function manage() {
+  if (!managed()) shell(`dpm set-device-owner ${app}/.AdminReceiver`);
+}
+
+async function change(method, params) {
+  const { rules_version } = await rpc("rules.get", { device_id: child });
+  return rpc(method, { device_id: child, rules_version, ...params });
+}
+
+const inSeconds = (n) => Math.floor(Date.now() / 1000) + n;
+const always = [{ weekdays: [1, 2, 3, 4, 5, 6, 7], from: "00:00", to: "00:00" }];
+
+async function startServer() {
+  server = spawn(binary, ["serve", "-data", data, "-listen", `127.0.0.1:${port}`, "-public-url", url], { stdio: ["ignore", "ignore", "pipe"] });
+  let log = "";
+  server.stderr.on("data", (d) => (log += d));
+  await until("the server", () => log.includes("listening address"));
+}
+
+before(async () => {
+  execFileSync("go", ["build", "-o", binary, "./cmd/gzook-server"], { cwd: join(root, "server"), stdio: "inherit" });
+  await startServer();
+  adb("reverse", `tcp:${port}`, `tcp:${port}`);
+  adb("install", "-r", "-t", join(root, "android/child/build/outputs/apk/debug/child-debug.apk"));
+  manage();
+
+  const invite = execFileSync(binary, ["invite", "create", "-data", data], { encoding: "utf8" }).match(/([A-Z2-7]{4}-){2}[A-Z2-7]{4}/)[0];
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const { device_id } = await rpc("family.create", {
+    invite_code: invite, family_name: "Test", member_name: "Alex", device_name: "Test", public_key: b64(await crypto.subtle.exportKey("spki", pair.publicKey)),
+  });
+  const { challenge } = await rpc("auth.challenge", { device_id });
+  const text = Buffer.from(`gzook-login-v1\n${url}\n${device_id}\n${challenge}`);
+  token = (await rpc("auth.login", { device_id, challenge, signature: b64(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pair.privateKey, text)) })).token;
+});
+
+after(() => {
+  server?.kill();
+  rmSync(work, { recursive: true, force: true });
+});
+
+test("joins and reports", async () => {
+  const { member_id } = await rpc("member.add", { name: "Sam", role: "child" });
+  const code = await rpc("enrollment.create", { member_id });
+  shell(`am broadcast -n ${app}/.JoinReceiver -e link '${url}/#/join/${code.token}'`);
+  const device = async () => (await rpc("family.get")).devices.find((d) => d.member_id === member_id);
+  child = (await until("the phone to join", device)).device_id;
+  const status = await until("a status", async () => (await device()).last_status);
+  assert.equal(status.app_version, "1.0.0");
+  const apps = await until("the apps", async () => (await rpc("apps.get", { device_id: child })).apps);
+  assert(apps.some((a) => a.package === game), JSON.stringify(apps));
+  assert(!apps.some((a) => a.package === app));
+});
+
+test("locks and opens on the schedule within 2 seconds", async () => {
+  await until("an open app", is(game, false, false));
+  await change("rules.setSchedule", { schedule: always });
+  await until("a suspended app", is(game, true, false), 3);
+  assert(notifications().includes("There is a new schedule."));
+  assert(!state("com.android.settings").suspended);
+  await change("rules.setSchedule", { schedule: [] });
+  await until("an open app", is(game, false, false), 3);
+});
+
+test("allowed apps stay open and blocked apps are hidden", async () => {
+  await change("rules.setSchedule", { schedule: always });
+  await until("a suspended app", is(game, true, false));
+  await change("rules.setAppMode", { package: game, mode: "allowed" });
+  await until("an open app", is(game, false, false));
+  await change("rules.setAppMode", { package: game, mode: "blocked" });
+  await until("a hidden app", () => state(game).hidden);
+  const { apps } = await rpc("apps.get", { device_id: child });
+  assert(apps.some((a) => a.package === game), "a hidden app is still reported");
+  await change("rules.setAppMode", { package: game, mode: "follow" });
+  await until("a suspended app", is(game, true, false));
+});
+
+test("bonus time ends by itself without a connection", async () => {
+  await change("rules.setOverride", { mode: "unlocked", until: inSeconds(12) });
+  await until("an open app", is(game, false, false));
+  server.kill();
+  await until("a suspended app", is(game, true, false), 20);
+});
+
+test("loads what changed while it was offline", async () => {
+  await startServer();
+  await change("rules.setSchedule", { schedule: [] });
+  await until("an open app", is(game, false, false), 60);
+});
+
+test("keeps the rules after a restart", async () => {
+  await change("rules.setSchedule", { schedule: always });
+  await until("a suspended app", is(game, true, false));
+  adb("reboot");
+  adb("wait-for-device");
+  await until("the phone to start", () => { try { return shell("getprop sys.boot_completed").trim() === "1"; } catch { return false; } }, 180);
+  // Android saves a suspension with a delay, so this one may be lost until gzook starts.
+  await until("a suspended app", is(game, true, false), 60);
+  adb("reverse", `tcp:${port}`, `tcp:${port}`);
+  await change("rules.setSchedule", { schedule: [] });
+  await until("an open app", is(game, false, false), 120);
+});
+
+test("a removed phone is free again", async () => {
+  await change("rules.setSchedule", { schedule: always });
+  await change("rules.setAppMode", { package: game, mode: "blocked" });
+  await until("a hidden app", () => state(game).hidden);
+  await until("a suspended app", () => state("com.android.deskclock").suspended);
+  assert(shell("dumpsys user").includes("no_factory_reset"));
+  await rpc("device.remove", { device_id: child });
+  await until("an unmanaged phone", () => !managed());
+  assert.deepEqual(state(game), { suspended: false, hidden: false });
+  assert.equal(state("com.android.deskclock").suspended, false);
+  assert(!shell("dumpsys user").includes("no_factory_reset"));
+  await until("a notification", () => notifications().includes("This phone has left the family"));
+  await until("the service to stop", () => !shell(`dumpsys activity services ${app}`).includes("ConnectionService"));
+});
+
+test("a phone with a rejected setup code is free again", async () => {
+  manage();
+  shell(`am broadcast -n ${app}/.JoinReceiver -e link '${url}/#/join/wrong'`);
+  await until("an unmanaged phone", () => !managed());
+  await until("a notification", () => notifications().includes("Setup didn't finish"));
+});

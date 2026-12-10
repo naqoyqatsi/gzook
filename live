@@ -158,8 +158,8 @@ case "${1:-} ${2:-}" in
   "setup ") setup ;;
   "deploy server") require_setup; deploy_server ;;
   "deploy parentapp") require_setup; deploy_parentapp ;;
-  "deploy childapp") fail "The child app doesn't exist yet, so there is nothing to deploy." ;;
-  "deploy all") require_setup; deploy_server; deploy_parentapp; say "Skipped the child app, which doesn't exist yet" ;;
+  "deploy childapp") fail "The child app can't be deployed yet." ;;
+  "deploy all") require_setup; deploy_server; deploy_parentapp; say "Skipped the child app, which can't be deployed yet" ;;
   "rollback server") rollback server ;;
   "rollback parentapp") rollback app ;;
   "status ") status ;;

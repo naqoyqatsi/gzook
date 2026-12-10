@@ -1,0 +1,40 @@
+package org.gzook.child
+
+import android.content.Context
+import androidx.core.content.edit
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+
+/** This phone's place in a family. */
+@Serializable
+data class Identity(val server: String, val deviceId: String)
+
+/** What the phone remembers. Writes are on disk when they return. */
+class Store(context: Context) {
+    private val prefs = context.getSharedPreferences("gzook", Context.MODE_PRIVATE)
+
+    var identity: Identity?
+        get() = read("identity")
+        set(value) = write("identity", value)
+
+    /** The rules the phone follows, also without a connection. */
+    var rules: Rules?
+        get() = read("rules")
+        set(value) = write("rules", value)
+
+    /** The setup code to join with. */
+    var setupLink: String?
+        get() = prefs.getString("setup_link", null)
+        set(value) = prefs.edit(commit = true) { putString("setup_link", value) }
+
+    /** The app list that the server has. */
+    var reportedApps: List<InstalledApp>?
+        get() = read("reported_apps")
+        set(value) = write("reported_apps", value)
+
+    private inline fun <reified T> read(key: String): T? =
+        prefs.getString(key, null)?.let { json.decodeFromString<T>(it) }
+
+    private inline fun <reified T> write(key: String, value: T?) =
+        prefs.edit(commit = true) { putString(key, value?.let { json.encodeToString(it) }) }
+}

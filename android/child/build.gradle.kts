@@ -1,0 +1,47 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+android {
+    namespace = "org.gzook.child"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "org.gzook.child"
+        minSdk = 28
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0.0"
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+}
+
+kotlin {
+    jvmToolchain(17)
+}
+
+// The tests check the app against the contract, so a change there runs them again.
+tasks.withType<Test>().configureEach {
+    val contract = rootProject.file("../contract/api.json")
+    inputs.file(contract)
+    systemProperty("gzook.contract", contract.path)
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.okhttp)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.kotlinx.coroutines.android)
+
+    testImplementation(libs.junit)
+}

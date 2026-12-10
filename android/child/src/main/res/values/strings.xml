@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">gzook</string>
+
+    <string name="channel_plan">Today\'s plan</string>
+    <string name="channel_changes">Changes to the plan</string>
+
+    <string name="plan_unlocked">The phone is open</string>
+    <string name="plan_unlocked_until">Open until %s</string>
+    <string name="plan_locked">The phone is resting</string>
+    <string name="plan_locked_until">Resting until %s</string>
+
+    <string name="changes_title">Your plan has changed</string>
+    <string name="change_schedule">There is a new schedule.</string>
+    <string name="change_bonus">You have bonus time until %s.</string>
+    <string name="change_break">The phone rests until %s.</string>
+    <string name="change_override_cleared">The phone follows the schedule again.</string>
+    <string name="change_app_allowed">%s always works now.</string>
+    <string name="change_app_blocked">%s is blocked now.</string>
+    <string name="change_app_follow">%s follows the schedule now.</string>
+
+    <string name="left_removed_title">This phone has left the family</string>
+    <string name="left_removed">It no longer follows a plan. You can uninstall gzook.</string>
+    <string name="left_not_joined_title">Setup didn\'t finish</string>
+    <string name="left_not_joined">The setup code has expired or was already used. Ask a parent to reset the phone and scan a new code.</string>
+</resources>

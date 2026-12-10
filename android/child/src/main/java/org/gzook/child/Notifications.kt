@@ -1,0 +1,95 @@
+package org.gzook.child
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.text.format.DateUtils
+import androidx.core.app.NotificationCompat
+import java.time.Instant
+
+object Notifications {
+    const val PLAN_ID = 1
+    private const val CHANGES_ID = 2
+    private const val PLAN = "plan"
+    private const val CHANGES = "changes"
+
+    fun createChannels(context: Context) = manager(context).createNotificationChannels(
+        listOf(
+            NotificationChannel(PLAN, context.getString(R.string.channel_plan), NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANGES, context.getString(R.string.channel_changes), NotificationManager.IMPORTANCE_DEFAULT),
+        ),
+    )
+
+    /** The notification that always shows the phone's mode. */
+    fun plan(context: Context, plan: Plan?): Notification {
+        val until = plan?.until?.let { time(context, it) }
+        val title = when (plan?.mode) {
+            null -> context.getString(R.string.app_name)
+            Mode.UNLOCKED -> until?.let { context.getString(R.string.plan_unlocked_until, it) } ?: context.getString(R.string.plan_unlocked)
+            Mode.LOCKED -> until?.let { context.getString(R.string.plan_locked_until, it) } ?: context.getString(R.string.plan_locked)
+        }
+        return NotificationCompat.Builder(context, PLAN)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setOngoing(true)
+            .setShowWhen(false)
+            .build()
+    }
+
+    fun showPlan(context: Context, plan: Plan?) = manager(context).notify(PLAN_ID, plan(context, plan))
+
+    fun showChanges(context: Context, changes: List<RuleChange>, apps: Apps) {
+        if (changes.isEmpty()) return
+        val text = changes.joinToString("\n") { describe(context, it, apps) }
+        manager(context).notify(
+            CHANGES_ID,
+            NotificationCompat.Builder(context, CHANGES)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(context.getString(R.string.changes_title))
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .build(),
+        )
+    }
+
+    /** Tells the child that gzook no longer manages the phone. */
+    fun showLeft(context: Context, removed: Boolean) {
+        val text = context.getString(if (removed) R.string.left_removed else R.string.left_not_joined)
+        manager(context).notify(
+            CHANGES_ID,
+            NotificationCompat.Builder(context, CHANGES)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(context.getString(if (removed) R.string.left_removed_title else R.string.left_not_joined_title))
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .build(),
+        )
+    }
+
+    private fun describe(context: Context, change: RuleChange, apps: Apps): String = when (change) {
+        RuleChange.NewSchedule -> context.getString(R.string.change_schedule)
+        RuleChange.OverrideCleared -> context.getString(R.string.change_override_cleared)
+        is RuleChange.NewOverride -> context.getString(
+            if (change.override.mode == Mode.UNLOCKED) R.string.change_bonus else R.string.change_break,
+            time(context, Instant.ofEpochSecond(change.override.until)),
+        )
+        is RuleChange.NewAppMode -> context.getString(
+            when (change.mode) {
+                AppMode.ALLOWED -> R.string.change_app_allowed
+                AppMode.BLOCKED -> R.string.change_app_blocked
+                null -> R.string.change_app_follow
+            },
+            apps.label(change.packageName),
+        )
+    }
+
+    /** The time of day, with the weekday if it isn't today. */
+    private fun time(context: Context, at: Instant): String {
+        val ms = at.toEpochMilli()
+        val day = if (DateUtils.isToday(ms)) 0 else DateUtils.FORMAT_SHOW_WEEKDAY
+        return DateUtils.formatDateTime(context, ms, DateUtils.FORMAT_SHOW_TIME or day)
+    }
+
+    private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
+}
