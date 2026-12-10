@@ -160,6 +160,9 @@ func (s *Server) authLogout(ctx context.Context, c *store.Caller, _ empty) (any,
 	if err := s.store.DeleteSessions(ctx, c.DeviceID); err != nil {
 		return nil, err
 	}
-	s.hub.kick(c.FamilyID, c.DeviceID)
+	if err := s.store.Unsubscribe(ctx, c.DeviceID, ""); err != nil {
+		return nil, err
+	}
+	s.disconnect(c.FamilyID, c.DeviceID)
 	return empty{}, nil
 }

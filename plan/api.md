@@ -194,6 +194,7 @@ If `command.finish` is called twice, the first result stays.
 |---|---|---|---|
 | `listen.start` | parent | `listen_id`, `device_id` | `ice_servers` |
 | `listen.signal` | parent, child | `listen_id`, `data` | |
+| `listen.check` | parent, child | `listen_id` | |
 | `listen.stop` | parent, child | `listen_id`, `reason` | |
 
 1. The parent app chooses a `listen_id` and calls `listen.start`. If the child
@@ -205,17 +206,28 @@ If `command.finish` is called twice, the first result stays.
 4. Either side ends the session with `listen.stop`. The child device uses it with
    the reason `mic_unavailable` if it can't use the microphone.
 
-Only the parent device that started a session and its child device can use its
-`listen_id`. Sessions exist only in the server's memory. `ice_servers` includes
-TURN credentials that are valid for 24 hours.
+- Only the parent device that started a session and its child device can use its
+  `listen_id`. The parent device must have an open WebSocket.
+- A parent device listens to one child device at a time. A new session replaces
+  the old one.
+- Sessions exist only in the server's memory. The server ends one when either
+  side has had no WebSocket for 30 seconds, when a device is removed, and when the
+  server stops.
+- After reconnecting, each side calls `listen.check`. If it fails with
+  `not_found`, the session is over.
+- The audio doesn't pass through the WebSocket, so both apps must also stop by
+  themselves: on `listen.ended`, and when the audio connection or the WebSocket
+  has been lost for 30 seconds.
+- `ice_servers` includes TURN credentials that are valid for 24 hours. The list
+  is empty if the operator hasn't turned on the relay.
 
 ### Push and releases
 
 | Method | Who | Parameters | Result |
 |---|---|---|---|
-| `push.getKey` | any | | the server's Web Push public key |
-| `push.subscribe` | any | `type`, `endpoint`, `p256dh`, `auth`, `relayed_notifications` | |
-| `push.unsubscribe` | any | | |
+| `push.getKey` | parent | | `public_key` for `PushManager.subscribe` |
+| `push.subscribe` | parent | `endpoint`, `p256dh`, `auth`, `relayed_notifications` | |
+| `push.unsubscribe` | parent | | |
 | `release.latest` | public | `app`, `channel` | `version_code`, `version_name`, `sha256`, `size`, `url` |
 
 ## 3. WebSocket
@@ -254,6 +266,9 @@ state, so a lost event does no harm.
 { "event": "rules.changed", "device_id": "d2", "rules_version": 8, "parts": ["schedule"], "by_member_id": "m1" }
 ```
 
+`reason` in `listen.ended` is `stopped`, `mic_unavailable`, `connection_lost`,
+`replaced`, `device_removed` or `server_stopping`.
+
 `change` is one of `device_added`, `device_renamed`, `device_removed`,
 `member_added`, `member_updated`, `member_removed`, `recovery_used`,
 `family_renamed`, `family_deleted` and `family_exported`. `member_id` and
@@ -264,7 +279,8 @@ Removing a device closes its WebSocket and ends its sessions.
 ## 4. Push to parents
 
 When a parent device has no open WebSocket, the server sends these events as Web
-Push:
+Push. Phones can freeze a page in the background without closing its WebSocket, so
+the parent app must close it when the app is hidden, except while listening.
 
 | Event | Push |
 |---|---|
@@ -275,6 +291,11 @@ Push:
 
 - `relayed_notifications` is set per parent device. Calling `push.subscribe`
   again replaces the device's subscription and setting.
+- The device that made a change gets no push about it. A parent's other devices
+  aren't told when that parent starts listening.
+- One `report.notifications` call causes one push. It shows the last notification
+  and how many were added.
+- Logging out removes the subscription.
 - A push contains the event and the names needed to show it, such as the member
   and the device. Web Push encrypts it for the receiving browser, so the push
   service can't read it.

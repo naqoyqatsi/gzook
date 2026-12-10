@@ -33,9 +33,12 @@ type rulesEvent struct {
 }
 
 // rulesChanged tells the child device and all parents about a change.
-func (s *Server) rulesChanged(c *store.Caller, device string, version int64, parts ...string) {
+func (s *Server) rulesChanged(ctx context.Context, c *store.Caller, device string, version int64, parts ...string) {
 	s.hub.send(c.FamilyID, rulesEvent{"rules.changed", device, version, parts, c.MemberID},
 		func(to *store.Caller) bool { return isParent(to) || to.DeviceID == device })
+	by, name := s.names(ctx, c.FamilyID, c.MemberID, device)
+	s.push(ctx, c.FamilyID, pushMessage{Event: "rules.changed", ByName: by, DeviceName: name, DeviceID: device, Parts: parts},
+		otherThan(c.DeviceID))
 }
 
 // rulesTarget is the part that all changes to one device have in common.
@@ -49,7 +52,7 @@ func (s *Server) changeRules(ctx context.Context, c *store.Caller, t rulesTarget
 	if err != nil {
 		return nil, err
 	}
-	s.rulesChanged(c, t.DeviceID, version, part)
+	s.rulesChanged(ctx, c, t.DeviceID, version, part)
 	return map[string]int64{"rules_version": version}, nil
 }
 
@@ -160,7 +163,7 @@ func (s *Server) rulesCopy(ctx context.Context, c *store.Caller, p struct {
 		return nil, err
 	}
 	for _, t := range done {
-		s.rulesChanged(c, t.DeviceID, t.Version, p.Parts...)
+		s.rulesChanged(ctx, c, t.DeviceID, t.Version, p.Parts...)
 	}
 	return map[string]any{"targets": done}, nil
 }

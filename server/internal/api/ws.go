@@ -76,6 +76,17 @@ func (h *hub) remove(c *conn) {
 	}
 }
 
+func (h *hub) connected(family, device string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for c := range h.families[family] {
+		if c.caller.DeviceID == device {
+			return true
+		}
+	}
+	return false
+}
+
 func isParent(c *store.Caller) bool { return c.Role != store.RoleChild }
 
 // send queues an event for the family's connections that match to. A connection

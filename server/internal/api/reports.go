@@ -147,6 +147,11 @@ func (s *Server) reportNotifications(ctx context.Context, c *store.Caller, p str
 	}
 	if added > 0 {
 		s.tellParents(c, "notifications.added")
+		_, device := s.names(ctx, c.FamilyID, "", c.DeviceID)
+		last := p.Notifications[len(p.Notifications)-1]
+		s.push(ctx, c.FamilyID, pushMessage{Event: "notifications.added", DeviceName: device, DeviceID: c.DeviceID,
+			Package: last.Package, Title: truncate(last.Title, pushTitle), Text: truncate(last.Text, pushText), Count: added},
+			func(sub store.Subscription) bool { return sub.RelayedNotifications })
 	}
 	return empty{}, nil
 }
@@ -258,6 +263,10 @@ func (s *Server) commandFinish(ctx context.Context, c *store.Caller, p struct {
 	}
 	if changed {
 		s.hub.send(c.FamilyID, commandEvent{"command.finished", p.CommandID, c.DeviceID, p.Status}, isParent)
+		if p.Status == "failed" {
+			_, device := s.names(ctx, c.FamilyID, "", c.DeviceID)
+			s.push(ctx, c.FamilyID, pushMessage{Event: "command.finished", DeviceName: device, DeviceID: c.DeviceID}, anyParent)
+		}
 	}
 	return empty{}, nil
 }
@@ -267,6 +276,6 @@ func (s *Server) familyExport(ctx context.Context, c *store.Caller, _ empty) (an
 	if err != nil {
 		return nil, err
 	}
-	s.familyChanged(c.FamilyID, familyEvent{Change: "family_exported", ByMemberID: c.MemberID})
+	s.familyChanged(ctx, c, familyEvent{Change: "family_exported"})
 	return export, nil
 }

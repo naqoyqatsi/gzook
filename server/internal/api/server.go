@@ -10,8 +10,10 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
+	"gzook/server/internal/relay"
 	"gzook/server/internal/store"
 )
 
@@ -25,6 +27,12 @@ type Config struct {
 	TrustProxy bool
 	// PingInterval is the time between WebSocket pings.
 	PingInterval time.Duration
+	// Meter counts data volumes. The relay shares it.
+	Meter *Meter
+	// Relay is nil if devices can only connect directly.
+	Relay *relay.Relay
+	// PushClient replaces the client that sends pushes. Tests use it.
+	PushClient *http.Client
 }
 
 type Server struct {
@@ -33,12 +41,29 @@ type Server struct {
 	hub        *hub
 	challenges *challenges
 	limiter    *limiter
-	meter      *meter
+	meter      *Meter
+	listens    *listens
+	pusher     *pusher
+	stopped    chan struct{}
+	stop       sync.Once
 	methods    map[string]method
 }
 
-func New(cfg Config, st *store.Store) *Server {
-	s := &Server{cfg: cfg, store: st, hub: newHub(), challenges: newChallenges(st), limiter: newLimiter(), meter: newMeter()}
+// New returns a server that runs background work until Close.
+func New(cfg Config, st *store.Store) (*Server, error) {
+	if cfg.Meter == nil {
+		cfg.Meter = NewMeter()
+	}
+	client := cfg.PushClient
+	if client == nil {
+		client = newPushClient()
+	}
+	pusher, err := newPusher(st, cfg.PublicURL, client)
+	if err != nil {
+		return nil, err
+	}
+	s := &Server{cfg: cfg, store: st, hub: newHub(), challenges: newChallenges(st), limiter: newLimiter(),
+		meter: cfg.Meter, listens: newListens(), pusher: pusher, stopped: make(chan struct{})}
 	s.methods = map[string]method{
 		"auth.challenge": rpc(public, s.authChallenge),
 		"auth.login":     rpc(public, s.authLogin),
@@ -79,8 +104,18 @@ func New(cfg Config, st *store.Store) *Server {
 		"command.list":    rpc(parent, s.commandList),
 		"command.pending": rpc(child, s.commandPending),
 		"command.finish":  rpc(child, s.commandFinish),
+
+		"listen.start":  rpc(parent, s.listenStart),
+		"listen.signal": rpc(anyDevice, s.listenSignal),
+		"listen.check":  rpc(anyDevice, s.listenCheck),
+		"listen.stop":   rpc(anyDevice, s.listenStop),
+
+		"push.getKey":      rpc(parent, s.pushGetKey),
+		"push.subscribe":   rpc(parent, s.pushSubscribe),
+		"push.unsubscribe": rpc(parent, s.pushUnsubscribe),
 	}
-	return s
+	go s.sweepLoop()
+	return s, nil
 }
 
 func (s *Server) Handler() http.Handler {
@@ -90,8 +125,14 @@ func (s *Server) Handler() http.Handler {
 	return mux
 }
 
-// Close disconnects all WebSockets and waits until they have ended.
-func (s *Server) Close() { s.hub.closeAll() }
+// Close ends listening, disconnects all WebSockets and waits until they have
+// ended.
+func (s *Server) Close() {
+	s.stop.Do(func() { close(s.stopped) })
+	s.endListening(reasonStopping, s.listens.removeIf(func(*listening) bool { return true })...)
+	s.hub.closeAll()
+	s.pusher.close()
+}
 
 type access int
 

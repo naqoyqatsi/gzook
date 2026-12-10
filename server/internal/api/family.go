@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -27,9 +28,30 @@ type familyEvent struct {
 	DeviceID   string `json:"device_id,omitempty"`
 }
 
-func (s *Server) familyChanged(family string, e familyEvent) {
-	e.Event = "family.changed"
-	s.hub.send(family, e, isParent)
+// familyChanged tells the parents what the caller did.
+func (s *Server) familyChanged(ctx context.Context, c *store.Caller, e familyEvent) {
+	s.familyNotice(ctx, c, e)()
+}
+
+// familyNotice prepares the same message before the change is made, because
+// names and subscriptions may be gone afterwards.
+func (s *Server) familyNotice(ctx context.Context, c *store.Caller, e familyEvent) (send func()) {
+	e.Event, e.ByMemberID = "family.changed", c.MemberID
+	by, device := s.names(ctx, c.FamilyID, c.MemberID, e.DeviceID)
+	member, _ := s.names(ctx, c.FamilyID, e.MemberID, "")
+	subs, err := s.store.Subscriptions(ctx, c.FamilyID)
+	if err != nil {
+		slog.Error("load push subscriptions", "error", err)
+	}
+	return func() {
+		s.hub.send(c.FamilyID, e, isParent)
+		s.pushTo(c.FamilyID, subs, pushMessage{Event: e.Event, Change: e.Change, ByName: by,
+			MemberName: member, DeviceName: device, DeviceID: e.DeviceID}, func(sub store.Subscription) bool {
+			removed := (e.Change == "device_removed" && sub.DeviceID == e.DeviceID) ||
+				(e.Change == "member_removed" && sub.MemberID == e.MemberID)
+			return sub.DeviceID != c.DeviceID && !removed
+		})
+	}
 }
 
 func (s *Server) familyCreate(ctx context.Context, _ *store.Caller, p struct {
@@ -93,7 +115,7 @@ func (s *Server) enrollmentUse(ctx context.Context, _ *store.Caller, p struct {
 	if err != nil {
 		return nil, err
 	}
-	s.familyChanged(j.FamilyID, familyEvent{Change: "device_added", ByMemberID: j.MemberID, MemberID: j.MemberID, DeviceID: j.DeviceID})
+	s.familyChanged(ctx, &store.Caller{FamilyID: j.FamilyID, MemberID: j.MemberID, DeviceID: j.DeviceID}, familyEvent{Change: "device_added", MemberID: j.MemberID, DeviceID: j.DeviceID})
 	return j, nil
 }
 
@@ -114,7 +136,7 @@ func (s *Server) recoveryUse(ctx context.Context, _ *store.Caller, p struct {
 	if err != nil {
 		return nil, err
 	}
-	s.familyChanged(j.FamilyID, familyEvent{Change: "recovery_used", ByMemberID: j.MemberID, MemberID: j.MemberID, DeviceID: j.DeviceID})
+	s.familyChanged(ctx, &store.Caller{FamilyID: j.FamilyID, MemberID: j.MemberID, DeviceID: j.DeviceID}, familyEvent{Change: "recovery_used", MemberID: j.MemberID, DeviceID: j.DeviceID})
 	return j, nil
 }
 
@@ -140,13 +162,14 @@ func (s *Server) familyRename(ctx context.Context, c *store.Caller, p struct {
 	if err := s.store.RenameFamily(ctx, c.FamilyID, name); err != nil {
 		return nil, err
 	}
-	s.familyChanged(c.FamilyID, familyEvent{Change: "family_renamed", ByMemberID: c.MemberID})
+	s.familyChanged(ctx, c, familyEvent{Change: "family_renamed"})
 	return empty{}, nil
 }
 
 func (s *Server) familyDelete(ctx context.Context, c *store.Caller, p struct {
 	FamilyName string `json:"family_name"`
 }) (any, error) {
+	notify := s.familyNotice(ctx, c, familyEvent{Change: "family_deleted"})
 	err := s.store.DeleteFamily(ctx, c.FamilyID, p.FamilyName)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, invalid("family_name doesn't match the family's name")
@@ -154,7 +177,8 @@ func (s *Server) familyDelete(ctx context.Context, c *store.Caller, p struct {
 	if err != nil {
 		return nil, err
 	}
-	s.familyChanged(c.FamilyID, familyEvent{Change: "family_deleted", ByMemberID: c.MemberID})
+	notify()
+	s.endListening(reasonRemoved, s.listens.removeIf(func(l *listening) bool { return l.family == c.FamilyID })...)
 	s.hub.kickFamily(c.FamilyID)
 	return empty{}, nil
 }
@@ -182,7 +206,7 @@ func (s *Server) memberAdd(ctx context.Context, c *store.Caller, p struct {
 	if err != nil {
 		return nil, err
 	}
-	s.familyChanged(c.FamilyID, familyEvent{Change: "member_added", ByMemberID: c.MemberID, MemberID: id})
+	s.familyChanged(ctx, c, familyEvent{Change: "member_added", MemberID: id})
 	return map[string]string{"member_id": id}, nil
 }
 
@@ -201,19 +225,20 @@ func (s *Server) memberUpdate(ctx context.Context, c *store.Caller, p struct {
 	if err := s.store.UpdateMember(ctx, c.FamilyID, p.MemberID, name, p.Role); err != nil {
 		return nil, err
 	}
-	s.familyChanged(c.FamilyID, familyEvent{Change: "member_updated", ByMemberID: c.MemberID, MemberID: p.MemberID})
+	s.familyChanged(ctx, c, familyEvent{Change: "member_updated", MemberID: p.MemberID})
 	return empty{}, nil
 }
 
 func (s *Server) memberRemove(ctx context.Context, c *store.Caller, p struct {
 	MemberID string `json:"member_id"`
 }) (any, error) {
+	notify := s.familyNotice(ctx, c, familyEvent{Change: "member_removed", MemberID: p.MemberID})
 	devices, err := s.store.RemoveMember(ctx, c.FamilyID, p.MemberID)
 	if err != nil {
 		return nil, err
 	}
-	s.familyChanged(c.FamilyID, familyEvent{Change: "member_removed", ByMemberID: c.MemberID, MemberID: p.MemberID})
-	s.hub.kick(c.FamilyID, devices...)
+	notify()
+	s.disconnect(c.FamilyID, devices...)
 	return empty{}, nil
 }
 
@@ -228,17 +253,18 @@ func (s *Server) deviceRename(ctx context.Context, c *store.Caller, p struct {
 	if err := s.store.RenameDevice(ctx, c.FamilyID, p.DeviceID, name); err != nil {
 		return nil, err
 	}
-	s.familyChanged(c.FamilyID, familyEvent{Change: "device_renamed", ByMemberID: c.MemberID, DeviceID: p.DeviceID})
+	s.familyChanged(ctx, c, familyEvent{Change: "device_renamed", DeviceID: p.DeviceID})
 	return empty{}, nil
 }
 
 func (s *Server) deviceRemove(ctx context.Context, c *store.Caller, p struct {
 	DeviceID string `json:"device_id"`
 }) (any, error) {
+	notify := s.familyNotice(ctx, c, familyEvent{Change: "device_removed", DeviceID: p.DeviceID})
 	if err := s.store.RemoveDevice(ctx, c.FamilyID, p.DeviceID); err != nil {
 		return nil, err
 	}
-	s.familyChanged(c.FamilyID, familyEvent{Change: "device_removed", ByMemberID: c.MemberID, DeviceID: p.DeviceID})
-	s.hub.kick(c.FamilyID, p.DeviceID)
+	notify()
+	s.disconnect(c.FamilyID, p.DeviceID)
 	return empty{}, nil
 }

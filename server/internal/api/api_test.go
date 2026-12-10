@@ -38,6 +38,7 @@ type fixture struct {
 	url    string
 	mu     sync.Mutex
 	offset time.Duration
+	pushes *pushService
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -56,7 +57,12 @@ func newFixtureWith(t *testing.T, st *store.Store) *fixture {
 		defer f.mu.Unlock()
 		return time.Now().Add(f.offset)
 	}
-	f.server = New(Config{PublicURL: testURL, PingInterval: time.Minute}, st)
+	f.pushes = newPushService(t)
+	server, err := New(Config{PublicURL: testURL, PingInterval: time.Minute, PushClient: f.pushes.web.Client()}, st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.server = server
 	// Every test client has the same address, so its allowance is raised.
 	f.server.limiter.clients["127.0.0.1"] = &client{Limiter: rate.NewLimiter(rate.Inf, 1)}
 	web := httptest.NewServer(f.server.Handler())

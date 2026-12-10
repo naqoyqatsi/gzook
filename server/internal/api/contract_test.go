@@ -22,6 +22,7 @@ type contract struct {
 			Example struct{ Params, Result any }
 		}
 		Events       map[string]struct{ Example any }
+		Pushes       map[string]struct{ Example any }
 		ErrorExample any `json:"error_example"`
 		LoginExample struct {
 			ServerURL  string `json:"server_url"`
@@ -91,6 +92,9 @@ func TestContract(t *testing.T) {
 	}
 	for name, e := range c.doc.Events {
 		c.check(t, "/events/"+name+"/schema", e.Example)
+	}
+	for name, p := range c.doc.Pushes {
+		c.check(t, "/pushes/"+name+"/schema", p.Example)
 	}
 	c.check(t, "/$defs/error", c.doc.ErrorExample)
 

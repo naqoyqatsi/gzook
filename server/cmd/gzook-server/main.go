@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"os/signal"
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	"gzook/server/internal/api"
+	"gzook/server/internal/relay"
 	"gzook/server/internal/store"
 )
 
@@ -129,12 +131,31 @@ func showTraffic(args []string) error {
 	return out.Flush()
 }
 
+func relayConfig(listen, ip, ports, origin string) (relay.Config, error) {
+	cfg := relay.Config{Listen: listen}
+	u, err := url.Parse(origin)
+	if err != nil {
+		return cfg, err
+	}
+	cfg.Host = u.Hostname()
+	if cfg.IP, err = netip.ParseAddr(ip); err != nil {
+		return cfg, fmt.Errorf("-turn-ip: %w", err)
+	}
+	if _, err := fmt.Sscanf(ports, "%d-%d", &cfg.MinPort, &cfg.MaxPort); err != nil {
+		return cfg, fmt.Errorf("-turn-ports must look like 49160-49999, not %q", ports)
+	}
+	return cfg, nil
+}
+
 func serve(args []string) error {
 	flags := flag.NewFlagSet("serve", flag.ExitOnError)
 	data := dataFlag(flags)
 	listen := flags.String("listen", "127.0.0.1:8080", "address to listen on")
 	publicURL := flags.String("public-url", "http://localhost:8080", "address that devices use")
 	trustProxy := flags.Bool("trust-proxy", false, "take client addresses from X-Forwarded-For; only behind a reverse proxy")
+	turnListen := flags.String("turn-listen", ":3478", "address of the audio relay, over UDP and TCP")
+	turnIP := flags.String("turn-ip", "", "public IPv4 address of this machine; the audio relay is off without it")
+	turnPorts := flags.String("turn-ports", "49160-49999", "UDP ports for relayed audio")
 	ping := flags.Duration("ws-ping", 5*time.Minute, "time between WebSocket pings")
 	if err := parse(flags, args); err != nil {
 		return err
@@ -155,7 +176,25 @@ func serve(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	server := api.New(api.Config{PublicURL: origin, TrustProxy: *trustProxy, PingInterval: *ping}, st)
+	meter := api.NewMeter()
+	var audio *relay.Relay
+	if *turnIP == "" {
+		slog.Warn("the audio relay is off; listening works only when devices can connect directly. Set -turn-ip to turn it on")
+	} else {
+		cfg, err := relayConfig(*turnListen, *turnIP, *turnPorts, origin)
+		if err != nil {
+			return err
+		}
+		if audio, err = relay.Start(cfg, meter.CountRelay); err != nil {
+			return fmt.Errorf("start the audio relay: %w", err)
+		}
+		defer audio.Close()
+	}
+	server, err := api.New(api.Config{PublicURL: origin, TrustProxy: *trustProxy, PingInterval: *ping,
+		Meter: meter, Relay: audio}, st)
+	if err != nil {
+		return err
+	}
 	go maintain(ctx, server, st)
 
 	web := &http.Server{

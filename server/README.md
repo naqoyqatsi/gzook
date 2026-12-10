@@ -14,6 +14,10 @@ Data is stored in `./data`; change it with `-data`. `serve -h` lists all flags.
 For access from other devices, put the server behind an HTTPS reverse proxy and
 set `-public-url` and `-trust-proxy`.
 
+Listening needs the audio relay when two devices can't connect directly. Turn it
+on with `-turn-ip <public IPv4 address>` and open port 3478 (UDP and TCP) and the
+UDP ports 49160-49999 in the firewall.
+
 ## License
 
 AGPL-3.0-or-later. See [LICENSE](LICENSE).

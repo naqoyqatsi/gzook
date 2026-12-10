@@ -7,15 +7,15 @@ import (
 	"gzook/server/internal/store"
 )
 
-// meter collects data volumes in memory until they are saved.
-type meter struct {
+// Meter collects data volumes in memory until they are saved.
+type Meter struct {
 	mu      sync.Mutex
 	volumes map[string]store.Traffic
 }
 
-func newMeter() *meter { return &meter{volumes: map[string]store.Traffic{}} }
+func NewMeter() *Meter { return &Meter{volumes: map[string]store.Traffic{}} }
 
-func (m *meter) add(family string, t store.Traffic) {
+func (m *Meter) add(family string, t store.Traffic) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	sum := m.volumes[family]
@@ -25,7 +25,12 @@ func (m *meter) add(family string, t store.Traffic) {
 	m.volumes[family] = sum
 }
 
-func (m *meter) take() map[string]store.Traffic {
+// CountRelay adds relayed audio.
+func (m *Meter) CountRelay(family string, bytes int) {
+	m.add(family, store.Traffic{Relay: int64(bytes)})
+}
+
+func (m *Meter) take() map[string]store.Traffic {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	volumes := m.volumes

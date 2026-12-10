@@ -645,6 +645,7 @@
                 "not_found",
                 "unknown_method",
                 "version_conflict",
+                "device_offline",
                 "rate_limited",
                 "internal"
               ]
@@ -670,6 +671,32 @@
         "error"
       ],
       "additionalProperties": false
+    },
+    "ice_servers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "username": {
+            "type": "string"
+          },
+          "credential": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "urls"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Passed to RTCPeerConnection as iceServers."
     }
   },
   "methods": {
@@ -2171,6 +2198,249 @@
         },
         "result": {}
       }
+    },
+    "listen.start": {
+      "who": "parent",
+      "params": {
+        "type": "object",
+        "properties": {
+          "listen_id": {
+            "$ref": "#/$defs/client_id"
+          },
+          "device_id": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "required": [
+          "listen_id",
+          "device_id"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "ice_servers": {
+            "$ref": "#/$defs/ice_servers"
+          }
+        },
+        "required": [
+          "ice_servers"
+        ],
+        "additionalProperties": false
+      },
+      "example": {
+        "params": {
+          "listen_id": "b7c1f0a29d3e4c55",
+          "device_id": "000000000000000000000000000000d2"
+        },
+        "result": {
+          "ice_servers": [
+            {
+              "urls": [
+                "stun:gzook.example.com:3478"
+              ]
+            },
+            {
+              "urls": [
+                "turn:gzook.example.com:3478?transport=udp",
+                "turn:gzook.example.com:3478?transport=tcp"
+              ],
+              "username": "1797012000:000000000000000000000000000000fa",
+              "credential": "<base64>"
+            }
+          ]
+        }
+      }
+    },
+    "listen.signal": {
+      "who": "any",
+      "params": {
+        "type": "object",
+        "properties": {
+          "listen_id": {
+            "$ref": "#/$defs/client_id"
+          },
+          "data": {
+            "description": "Any JSON value, at most 64 KB. The server passes it on unchanged."
+          }
+        },
+        "required": [
+          "listen_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": {
+        "params": {
+          "listen_id": "b7c1f0a29d3e4c55",
+          "data": {
+            "type": "offer",
+            "sdp": "v=0..."
+          }
+        },
+        "result": {}
+      }
+    },
+    "listen.check": {
+      "who": "any",
+      "params": {
+        "type": "object",
+        "properties": {
+          "listen_id": {
+            "$ref": "#/$defs/client_id"
+          }
+        },
+        "required": [
+          "listen_id"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": {
+        "params": {
+          "listen_id": "b7c1f0a29d3e4c55"
+        },
+        "result": {}
+      }
+    },
+    "listen.stop": {
+      "who": "any",
+      "params": {
+        "type": "object",
+        "properties": {
+          "listen_id": {
+            "$ref": "#/$defs/client_id"
+          },
+          "reason": {
+            "enum": [
+              "stopped",
+              "mic_unavailable",
+              "connection_lost"
+            ]
+          }
+        },
+        "required": [
+          "listen_id",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": {
+        "params": {
+          "listen_id": "b7c1f0a29d3e4c55",
+          "reason": "stopped"
+        },
+        "result": {}
+      }
+    },
+    "push.getKey": {
+      "who": "parent",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "public_key": {
+            "type": "string",
+            "description": "The applicationServerKey for PushManager.subscribe."
+          }
+        },
+        "required": [
+          "public_key"
+        ],
+        "additionalProperties": false
+      },
+      "example": {
+        "params": {},
+        "result": {
+          "public_key": "<65 bytes in base64url>"
+        }
+      }
+    },
+    "push.subscribe": {
+      "who": "parent",
+      "params": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "pattern": "^https://",
+            "maxLength": 2000
+          },
+          "p256dh": {
+            "type": "string"
+          },
+          "auth": {
+            "type": "string"
+          },
+          "relayed_notifications": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "endpoint",
+          "p256dh",
+          "auth",
+          "relayed_notifications"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": {
+        "params": {
+          "endpoint": "https://push.example.com/abc",
+          "p256dh": "<65 bytes in base64url>",
+          "auth": "<16 bytes in base64url>",
+          "relayed_notifications": false
+        },
+        "result": {}
+      }
+    },
+    "push.unsubscribe": {
+      "who": "parent",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": {
+        "params": {},
+        "result": {}
+      }
     }
   },
   "events": {
@@ -2400,6 +2670,354 @@
         "command_id": "b7c1f0a29d3e4c55",
         "device_id": "000000000000000000000000000000d2",
         "status": "done"
+      }
+    },
+    "listen.requested": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "const": "listen.requested"
+          },
+          "listen_id": {
+            "$ref": "#/$defs/client_id"
+          },
+          "by_member_id": {
+            "$ref": "#/$defs/id"
+          },
+          "by_name": {
+            "$ref": "#/$defs/name"
+          },
+          "ice_servers": {
+            "$ref": "#/$defs/ice_servers"
+          }
+        },
+        "required": [
+          "event",
+          "listen_id",
+          "by_member_id",
+          "by_name",
+          "ice_servers"
+        ],
+        "additionalProperties": false
+      },
+      "example": {
+        "event": "listen.requested",
+        "listen_id": "b7c1f0a29d3e4c55",
+        "by_member_id": "000000000000000000000000000000a1",
+        "by_name": "Alex",
+        "ice_servers": [
+          {
+            "urls": [
+              "stun:gzook.example.com:3478"
+            ]
+          },
+          {
+            "urls": [
+              "turn:gzook.example.com:3478?transport=udp",
+              "turn:gzook.example.com:3478?transport=tcp"
+            ],
+            "username": "1797012000:000000000000000000000000000000fa",
+            "credential": "<base64>"
+          }
+        ]
+      }
+    },
+    "listen.signal": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "const": "listen.signal"
+          },
+          "listen_id": {
+            "$ref": "#/$defs/client_id"
+          },
+          "data": {}
+        },
+        "required": [
+          "event",
+          "listen_id",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "example": {
+        "event": "listen.signal",
+        "listen_id": "b7c1f0a29d3e4c55",
+        "data": {
+          "type": "offer",
+          "sdp": "v=0..."
+        }
+      }
+    },
+    "listen.started": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "const": "listen.started"
+          },
+          "device_id": {
+            "$ref": "#/$defs/id"
+          },
+          "by_member_id": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "required": [
+          "event",
+          "device_id",
+          "by_member_id"
+        ],
+        "additionalProperties": false
+      },
+      "example": {
+        "event": "listen.started",
+        "device_id": "000000000000000000000000000000d2",
+        "by_member_id": "000000000000000000000000000000a1"
+      }
+    },
+    "listen.ended": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "const": "listen.ended"
+          },
+          "listen_id": {
+            "$ref": "#/$defs/client_id"
+          },
+          "device_id": {
+            "$ref": "#/$defs/id"
+          },
+          "reason": {
+            "enum": [
+              "stopped",
+              "mic_unavailable",
+              "connection_lost",
+              "replaced",
+              "device_removed",
+              "server_stopping"
+            ]
+          }
+        },
+        "required": [
+          "event",
+          "listen_id",
+          "device_id",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "example": {
+        "event": "listen.ended",
+        "listen_id": "b7c1f0a29d3e4c55",
+        "device_id": "000000000000000000000000000000d2",
+        "reason": "stopped"
+      }
+    }
+  },
+  "pushes": {
+    "rules.changed": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "const": "rules.changed"
+          },
+          "by_name": {
+            "$ref": "#/$defs/name"
+          },
+          "device_name": {
+            "$ref": "#/$defs/name"
+          },
+          "device_id": {
+            "$ref": "#/$defs/id"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "schedule",
+                "app_modes",
+                "override"
+              ]
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "event",
+          "by_name",
+          "device_name",
+          "device_id",
+          "parts"
+        ],
+        "additionalProperties": false
+      },
+      "example": {
+        "event": "rules.changed",
+        "by_name": "Kim",
+        "device_name": "Sam's tablet",
+        "device_id": "000000000000000000000000000000d2",
+        "parts": [
+          "schedule"
+        ]
+      }
+    },
+    "family.changed": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "const": "family.changed"
+          },
+          "change": {
+            "enum": [
+              "device_added",
+              "device_renamed",
+              "device_removed",
+              "member_added",
+              "member_updated",
+              "member_removed",
+              "recovery_used",
+              "family_renamed",
+              "family_deleted",
+              "family_exported"
+            ]
+          },
+          "by_name": {
+            "$ref": "#/$defs/name"
+          },
+          "member_name": {
+            "$ref": "#/$defs/name"
+          },
+          "device_name": {
+            "$ref": "#/$defs/name"
+          },
+          "device_id": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "required": [
+          "event",
+          "change",
+          "by_name"
+        ],
+        "additionalProperties": false
+      },
+      "example": {
+        "event": "family.changed",
+        "change": "member_added",
+        "by_name": "Alex",
+        "member_name": "Sam"
+      }
+    },
+    "command.finished": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "const": "command.finished"
+          },
+          "device_name": {
+            "$ref": "#/$defs/name"
+          },
+          "device_id": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "required": [
+          "event",
+          "device_name",
+          "device_id"
+        ],
+        "additionalProperties": false
+      },
+      "example": {
+        "event": "command.finished",
+        "device_name": "Sam's tablet",
+        "device_id": "000000000000000000000000000000d2"
+      }
+    },
+    "listen.started": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "const": "listen.started"
+          },
+          "by_name": {
+            "$ref": "#/$defs/name"
+          },
+          "device_name": {
+            "$ref": "#/$defs/name"
+          },
+          "device_id": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "required": [
+          "event",
+          "by_name",
+          "device_name",
+          "device_id"
+        ],
+        "additionalProperties": false
+      },
+      "example": {
+        "event": "listen.started",
+        "by_name": "Alex",
+        "device_name": "Sam's tablet",
+        "device_id": "000000000000000000000000000000d2"
+      }
+    },
+    "notifications.added": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "const": "notifications.added"
+          },
+          "device_name": {
+            "$ref": "#/$defs/name"
+          },
+          "device_id": {
+            "$ref": "#/$defs/id"
+          },
+          "package": {
+            "$ref": "#/$defs/package"
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many notifications were added. The push shows the last one."
+          }
+        },
+        "required": [
+          "event",
+          "device_name",
+          "device_id",
+          "package",
+          "count"
+        ],
+        "additionalProperties": false
+      },
+      "example": {
+        "event": "notifications.added",
+        "device_name": "Sam's tablet",
+        "device_id": "000000000000000000000000000000d2",
+        "package": "com.example.chat",
+        "title": "Max",
+        "text": "See you at 5",
+        "count": 1
       }
     }
   },

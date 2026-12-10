@@ -1,7 +1,7 @@
 # gzook server: database schema
 
-Status: draft. Follows the decisions in `requirements.md`. Points marked
-**open** refer to `open-questions.md`.
+Follows the decisions in `requirements.md`. The SQL below is the whole schema; the
+server creates it with the files in `../server/internal/store/migrations`.
 
 The server uses one SQLite database. Family data is stored in plain text in
 ordinary tables, and the server can read it.
@@ -155,15 +155,20 @@ CREATE INDEX commands_by_target ON commands (target_device_id, status);
 -- Push -------------------------------------------------------------------
 
 CREATE TABLE push_subscriptions (
-  device_id   TEXT PRIMARY KEY REFERENCES devices ON DELETE CASCADE,
-  type        TEXT NOT NULL CHECK (type IN ('webpush', 'unifiedpush')),
-  endpoint    TEXT NOT NULL,
-  p256dh      BLOB,
-  auth        BLOB,
+  device_id              TEXT PRIMARY KEY REFERENCES devices ON DELETE CASCADE,
+  endpoint               TEXT NOT NULL,
+  p256dh                 BLOB NOT NULL,
+  auth                   BLOB NOT NULL,
   relayed_notifications  INTEGER NOT NULL DEFAULT 0
                          CHECK (relayed_notifications IN (0, 1)),
-  created_at  INTEGER NOT NULL
+  created_at             INTEGER NOT NULL
 ) STRICT;
+
+-- Keys that the server makes for itself.
+CREATE TABLE server_keys (
+  name   TEXT PRIMARY KEY,
+  value  BLOB NOT NULL
+) STRICT;;
 
 -- Data volume ------------------------------------------------------------
 
@@ -173,7 +178,7 @@ CREATE TABLE usage_counters (
   day          TEXT NOT NULL,         -- 2026-12-10, UTC
   bytes_in     INTEGER NOT NULL DEFAULT 0,  -- calls and WebSocket
   bytes_out    INTEGER NOT NULL DEFAULT 0,
-  relay_bytes  INTEGER NOT NULL DEFAULT 0,  -- audio through TURN, in + out
+  relay_bytes  INTEGER NOT NULL DEFAULT 0,  -- at the relay's audio ports
   PRIMARY KEY (family_id, day)
 ) STRICT;
 
