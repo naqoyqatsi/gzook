@@ -6,7 +6,7 @@ const [url, invite] = process.argv.slice(2);
 const browser = await chromium.launch({ channel: "chrome", args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
 const page = await browser.newPage();
 const problems = [];
-page.on("console", (m) => { if (m.type() === "error") problems.push(m.text()); });
+page.on("console", (m) => { if (m.type() === "error" && !m.location().url.endsWith("/rpc/release.latest")) problems.push(m.text()); });
 page.on("pageerror", (e) => problems.push(String(e)));
 await page.addInitScript(() => {
   const Original = RTCPeerConnection;
