@@ -5,24 +5,27 @@ import (
 	"testing"
 )
 
+// A database whose version is higher was used by a newer server, before a
+// rollback.
 func TestOpenTwiceAndNewerDatabase(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "a b?#", "gzook.db")
-	for range 2 {
-		s, err := Open(path)
+	open := func() *Store {
+		st, err := Open(path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		s.Close()
+		return st
 	}
-	s, err := Open(path)
-	if err != nil {
+	open().Close()
+	st := open()
+	if _, err := st.db.Exec("PRAGMA user_version = 99"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.Exec("PRAGMA user_version = 99"); err != nil {
-		t.Fatal(err)
-	}
-	s.Close()
-	if _, err := Open(path); err == nil {
-		t.Fatal("opened a database from a newer server")
+	st.Close()
+	st = open()
+	defer st.Close()
+	var version int
+	if err := st.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 99 {
+		t.Fatalf("version %d, error %v: the newer server would migrate again", version, err)
 	}
 }

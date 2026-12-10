@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -67,7 +68,9 @@ func (s *Store) Close() error { return s.db.Close() }
 func (s *Store) now() int64 { return s.Now().Unix() }
 
 // migrate runs the embedded files in name order. PRAGMA user_version holds the
-// number of files already applied.
+// number of files already applied. It may be higher than the number of files
+// after a rollback, so a migration must leave a database that the server before
+// it can use.
 func (s *Store) migrate(ctx context.Context) error {
 	files, err := fs.Glob(migrations, "migrations/*.sql")
 	if err != nil {
@@ -79,7 +82,8 @@ func (s *Store) migrate(ctx context.Context) error {
 			return err
 		}
 		if done > len(files) {
-			return fmt.Errorf("database version %d is newer than this server (%d)", done, len(files))
+			slog.Warn("the database was used by a newer server", "version", done, "known", len(files))
+			return nil
 		}
 		for _, name := range files[done:] {
 			script, err := migrations.ReadFile(name)
