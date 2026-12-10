@@ -13,6 +13,8 @@ const (
 	CommandTTL      = 7 * 24 * time.Hour
 	UsageTTL        = 90 * 24 * time.Hour
 	countersTTL     = 365 * 24 * time.Hour
+	// A phone that was off this long is told that it was removed.
+	removedTTL = 365 * 24 * time.Hour
 
 	dayFormat = "2006-01-02"
 )
@@ -228,6 +230,7 @@ func (s *Store) DeleteOld(ctx context.Context) error {
 			{"DELETE FROM commands WHERE finished_at < ?", now.Add(-CommandTTL).Unix()},
 			{"DELETE FROM app_usage WHERE day < ?", now.Add(-UsageTTL).UTC().Format(dayFormat)},
 			{"DELETE FROM usage_counters WHERE day < ?", now.Add(-countersTTL).UTC().Format(dayFormat)},
+			{"DELETE FROM removed_devices WHERE removed_at < ?", now.Add(-removedTTL).Unix()},
 		} {
 			if _, err := tx.ExecContext(ctx, d.query, d.limit); err != nil {
 				return err

@@ -27,10 +27,18 @@ func hashToken(token string) []byte {
 	return h[:]
 }
 
-// newCode returns a random 128-bit code that a person can type, in groups of
-// four characters.
-func newCode() string {
-	raw := codeEncoding.EncodeToString(randomBytes(16))
+const (
+	// An invite has 60 random bits. That is enough for a code that expires after
+	// a few days, because the server limits how often a client can guess.
+	inviteLength = 12
+	// A recovery code never expires, so it has 130 random bits.
+	recoveryLength = 26
+)
+
+// newCode returns a random code that a person can type, in groups of four
+// characters. Each character has 5 random bits.
+func newCode(length int) string {
+	raw := codeEncoding.EncodeToString(randomBytes(length*5/8 + 1))[:length]
 	var groups []string
 	for len(raw) > 4 {
 		groups = append(groups, raw[:4])

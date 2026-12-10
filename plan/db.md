@@ -182,6 +182,20 @@ CREATE TABLE usage_counters (
   PRIMARY KEY (family_id, day)
 ) STRICT;
 
+-- Keys of deleted devices. A trigger on devices fills it.
+CREATE TABLE removed_devices (
+  device_id   TEXT PRIMARY KEY,
+  public_key  BLOB NOT NULL,
+  removed_at  INTEGER NOT NULL
+) STRICT;
+
+CREATE INDEX removed_devices_by_time ON removed_devices (removed_at);
+
+CREATE TRIGGER remember_removed_device AFTER DELETE ON devices BEGIN
+  INSERT INTO removed_devices (device_id, public_key, removed_at)
+  VALUES (OLD.id, OLD.public_key, unixepoch());
+END;
+
 -- Releases ---------------------------------------------------------------
 
 -- The APK files are stored on disk.
@@ -281,5 +295,10 @@ It also deletes `usage_counters` older than a year.
 Removing a device deletes its rules, reports, commands, sessions and push
 subscription. The row in `devices` stays, so that the key stays rejected. SQLite
 overwrites deleted data (`PRAGMA secure_delete`).
+
+When a row in `devices` is deleted with its member or family, a trigger keeps the
+device's ID and public key in `removed_devices` for a year. With them the server can
+tell a phone that was off at the time that it was removed. The table doesn't say
+which family the device belonged to.
 
 Deleted data disappears from backups after 30 days.

@@ -4,8 +4,9 @@ import type { Family, Session } from "../contract";
 import * as db from "../db";
 import * as live from "../live";
 import { isInstalled, isIos, pushAvailable, pushSettings, setPush } from "../push";
-import { call, forget } from "../rpc";
-import { attempt, clock, device, family, identity, isAdmin, loadFamily, recoveryCode, toast } from "../state";
+import { call, forget, RpcError } from "../rpc";
+import { phoneSetup, type Release } from "../setup";
+import { attempt, clock, device, family, identity, isAdmin, loadFamily, member, recoveryCode, toast } from "../state";
 import { showAgo } from "../time";
 import { useLoad } from "./device";
 import { Button, Choice, Confirm, Field, Form, Header, Sheet, Toggle } from "../ui";
@@ -162,32 +163,61 @@ const roleHint = (role: Role) => ({
 
 function Connect({ member: m, close }: { member: Member; close: () => void }) {
   const [code, setCode] = useState<Session>();
+  const [release, setRelease] = useState<Release | null>(null);
   const [before] = useState(() => new Set(family.value!.devices.map((d) => d.device_id)));
   const added = family.value!.devices.find((d) => d.member_id === m.member_id && !before.has(d.device_id));
   if (added) {
     return <Sheet title={`${device(added.device_id)!.name} is connected`} close={close}><Button kind="main" action={close}>Done</Button></Sheet>;
   }
-  const title = m.role === "child" ? `Connect ${m.name}'s phone` : `Connect a device for ${m.name}`;
+  const child = m.role === "child";
+  const title = child ? `Connect ${m.name}'s phone` : `Connect a device for ${m.name}`;
+  const show = async () => {
+    if (child) setRelease(await latestRelease());
+    setCode(await call("enrollment.create", { member_id: m.member_id }));
+  };
   if (!code) {
     return (
       <Sheet title={title} close={close}>
-        <p>{m.role === "child" ? "You'll get a code to scan with the gzook app on the phone." : "You'll get a code to scan with the device's camera."} It works once, for one hour. Don't share it with anyone else: whoever uses it gets {m.name}'s access.</p>
-        <Button kind="main" action={async () => setCode(await call("enrollment.create", { member_id: m.member_id }))}>Show the code</Button>
+        {child && <p>The phone must be new or reset to factory settings. A reset deletes everything on it, so save photos and other files first. It needs Android 9 or later.</p>}
+        <p>You'll get a code to scan with the {child ? "phone during its setup" : "device's camera"}. It works once, for one hour. Don't share it with anyone else: whoever uses it gets {m.name}'s access.</p>
+        <Button kind="main" action={show}>Show the code</Button>
       </Sheet>
     );
   }
   const url = `${location.origin}/#/join/${code.token}`;
-  const qr = qrcode(0, "M");
-  qr.addData(url);
+  const copy = <Button action={async () => { await navigator.clipboard.writeText(url); toast("Link copied"); }}>Copy the link instead</Button>;
+  if (child && !release) {
+    return <Sheet title={title} close={close}><p>This server doesn't offer the app for the child's phone yet.</p>{copy}</Sheet>;
+  }
+  // Setup codes are long, so they get the level with the largest squares.
+  const qr = qrcode(0, release ? "L" : "M");
+  qr.addData(release ? phoneSetup(release, url) : url);
   qr.make();
   const minutes = Math.min(60, Math.ceil((code.expires_at - clock.value / 1000) / 60));
   return (
     <Sheet title={title} close={close}>
+      {child && (
+        <ol>
+          <li>Turn on the phone and stay on the first welcome screen.</li>
+          <li>Tap an empty spot on that screen 6 times, until the phone offers to scan a code.</li>
+          <li>Scan this code and follow the steps on the phone.</li>
+        </ol>
+      )}
       <div class="qr" role="img" aria-label="QR code" dangerouslySetInnerHTML={{ __html: qr.createSvgTag({ scalable: true, margin: 4 }) }} />
       <p class="hint">{minutes > 0 ? `Works for another ${minutes} min. This window changes when the device is connected.` : "The code has expired. Close this window and get a new one."}</p>
-      <Button action={async () => { await navigator.clipboard.writeText(url); toast("Link copied"); }}>Copy the link instead</Button>
+      {!child && copy}
     </Sheet>
   );
+}
+
+/** The app for a child's phone, or null if the server has none. */
+async function latestRelease(): Promise<Release | null> {
+  try {
+    return await call("release.latest", { app: "child", channel: "stable" });
+  } catch (e) {
+    if (e instanceof RpcError && e.code === "not_found") return null;
+    throw e;
+  }
 }
 
 function ChangeMember({ member: m, close }: { member: Member; close: () => void }) {
@@ -197,7 +227,7 @@ function ChangeMember({ member: m, close }: { member: Member; close: () => void 
   const self = m.member_id === identity.value?.member_id;
   if (removing) {
     return <Confirm title={`Remove ${m.name}?`} label={`Remove ${m.name}`} close={close}
-      text={m.role === "child" ? "Their phones will no longer follow any rules, and their reports will be deleted." : "All their devices will lose access to the family."}
+      text={m.role === "child" ? "Their phones will no longer follow any rules, and their reports will be deleted. To connect a phone again, you have to reset it." : "All their devices will lose access to the family."}
       action={async () => { await call("member.remove", { member_id: m.member_id }); await loadFamily(); }} />;
   }
   return (
@@ -221,7 +251,8 @@ function ChangeDevice({ device: d, close }: { device: Device; close: () => void 
   const [removing, setRemoving] = useState(false);
   if (removing) {
     return <Confirm title={`Remove ${d.name}?`} label={`Remove ${d.name}`} close={close}
-      text="It will lose access to the family, and its reports will be deleted."
+      text={member(d.member_id)?.role === "child" ? "The phone will no longer follow any rules, and its reports will be deleted. To connect it again, you have to reset it."
+        : "It will lose access to the family."}
       action={async () => { await call("device.remove", { device_id: d.device_id }); await loadFamily(); }} />;
   }
   return (

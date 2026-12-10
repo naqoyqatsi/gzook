@@ -43,7 +43,10 @@ async function newParent(options = {}) {
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   page.on("pageerror", (e) => problems.push(String(e)));
-  page.on("console", (m) => { if (m.type() === "error" && !/status of (400|401|409)/.test(m.text())) problems.push(m.text()); });
+  page.on("console", (m) => {
+    const expected = /status of (400|401|409)/.test(m.text()) || m.location().url.endsWith("/rpc/release.latest");
+    if (m.type() === "error" && !expected) problems.push(m.text());
+  });
   await page.addInitScript(() => {
     const Original = RTCPeerConnection;
     window.RTCPeerConnection = function (...args) { return (window.lastPeer = new Original(...args)); };
@@ -138,7 +141,7 @@ async function eventually(check) {
 }
 
 test("a family from setup to removal", { timeout: 180_000 }, async () => {
-  const invite = execFileSync(binary, ["invite", "create", "-data", data], { encoding: "utf8" }).match(/([A-Z2-7]{4}-){6}[A-Z2-7]{2}/)[0];
+  const invite = execFileSync(binary, ["invite", "create", "-data", data], { encoding: "utf8" }).match(/([A-Z2-7]{4}-){2}[A-Z2-7]{4}/)[0];
 
   // Set up the family.
   const alex = await newParent();
@@ -153,7 +156,7 @@ test("a family from setup to removal", { timeout: 180_000 }, async () => {
   await alex.getByText("21:30. Locked until 7:00.").waitFor();
   await screenshot(alex, "landing");
   await alex.getByRole("link", { name: "Set up a new family" }).click();
-  await alex.getByLabel("Invite code").fill("AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AA");
+  await alex.getByLabel("Invite code").fill("AAAA-AAAA-AAAA");
   await alex.getByLabel("Your name").fill("Alex");
   await alex.getByLabel("Family name").fill("Smith");
   await button(alex, "Set up family").click();
@@ -175,6 +178,11 @@ test("a family from setup to removal", { timeout: 180_000 }, async () => {
   await button(alex, "Add someone").click();
   await alex.getByLabel("Name").fill("Sam");
   await button(alex, "Add").click();
+  await button(alex, "Show the code").click();
+  await alex.getByText("doesn't offer the app").waitFor();
+  await alex.keyboard.press("Escape");
+  execFileSync(binary, ["release", "add", "-data", data, "-version-code", "1", "-version-name", "1.0.0", binary]);
+  await button(alex, "Connect a phone").click();
   let token = await showCode(alex);
   await screenshot(alex, "connect");
   const sam = await newChild(token, "Sam's tablet");

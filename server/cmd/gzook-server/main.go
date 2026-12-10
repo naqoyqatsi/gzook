@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"flag"
 	"fmt"
@@ -28,6 +29,8 @@ const usage = `Usage:
   gzook-server serve [flags]          run the server
   gzook-server invite create [flags]  print an invite code for a new family
   gzook-server traffic [flags]        show the data volume of each family
+  gzook-server release add [flags] <APK>
+                                      offer a new version of an Android app
 
 Run a command with -h to see its flags. Each flag can also be set with an
 environment variable, for example GZOOK_PUBLIC_URL for -public-url.
@@ -43,6 +46,8 @@ func main() {
 		err = createInvite(args[2:])
 	case len(args) >= 1 && args[0] == "traffic":
 		err = showTraffic(args[1:])
+	case len(args) >= 2 && args[0] == "release" && args[1] == "add":
+		err = addRelease(args[2:])
 	default:
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
@@ -104,6 +109,45 @@ func createInvite(args []string) error {
 	}
 	fmt.Println(code)
 	fmt.Fprintf(os.Stderr, "Valid once, for %d days.\n", int(store.InviteTTL.Hours()/24))
+	return nil
+}
+
+// addRelease copies an APK to the data directory and offers it to devices.
+func addRelease(args []string) error {
+	flags := flag.NewFlagSet("release add", flag.ExitOnError)
+	data := dataFlag(flags)
+	app := flags.String("app", "child", "child or launcher")
+	code := flags.Int64("version-code", 0, "version code of the APK")
+	name := flags.String("version-name", "", "version name of the APK")
+	if err := parse(flags, args); err != nil {
+		return err
+	}
+	if flags.NArg() != 1 || *code <= 0 || *name == "" || (*app != "child" && *app != "launcher") {
+		return errors.New("usage: gzook-server release add -version-code 1 -version-name 1.0.0 [-app child|launcher] <APK>")
+	}
+	apk, err := os.ReadFile(flags.Arg(0))
+	if err != nil {
+		return err
+	}
+	st, err := openStore(*data)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	hash := sha256.Sum256(apk)
+	// The hash in the name keeps a rejected file from replacing an offered one.
+	r := store.Release{App: *app, VersionCode: *code, VersionName: *name, SHA256: hash[:], Size: int64(len(apk)),
+		Path: filepath.Join("releases", fmt.Sprintf("%s-%d-%x.apk", *app, *code, hash[:8]))}
+	if err := os.MkdirAll(filepath.Join(*data, "releases"), 0o700); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(*data, r.Path), apk, 0o600); err != nil {
+		return err
+	}
+	if err := st.AddRelease(context.Background(), r); err != nil {
+		return err
+	}
+	fmt.Printf("%s %s (%d) is offered now.\n", *app, *name, *code)
 	return nil
 }
 
@@ -192,7 +236,7 @@ func serve(args []string) error {
 		}
 		defer audio.Close()
 	}
-	server, err := api.New(api.Config{PublicURL: origin, TrustProxy: *trustProxy, PingInterval: *ping,
+	server, err := api.New(api.Config{PublicURL: origin, TrustProxy: *trustProxy, DataDir: *data, PingInterval: *ping,
 		Meter: meter, Relay: audio}, st)
 	if err != nil {
 		return err
@@ -202,6 +246,7 @@ func serve(args []string) error {
 	handler := http.NewServeMux()
 	handler.Handle("/rpc/", server.Handler())
 	handler.Handle("/ws", server.Handler())
+	handler.Handle("/releases/", server.Handler())
 	handler.Handle("/", web.Handler(*appDir))
 	listener := &http.Server{
 		Addr:              *listen,

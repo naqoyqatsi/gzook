@@ -25,6 +25,8 @@ type Config struct {
 	PublicURL string
 	// TrustProxy takes the client's address from X-Forwarded-For.
 	TrustProxy bool
+	// DataDir holds the APKs of releases.
+	DataDir string
 	// PingInterval is the time between WebSocket pings.
 	PingInterval time.Duration
 	// Meter counts data volumes. The relay shares it.
@@ -110,6 +112,8 @@ func New(cfg Config, st *store.Store) (*Server, error) {
 		"listen.check":  rpc(anyDevice, s.listenCheck),
 		"listen.stop":   rpc(anyDevice, s.listenStop),
 
+		"release.latest": rpc(public, s.releaseLatest),
+
 		"push.getKey":      rpc(parent, s.pushGetKey),
 		"push.subscribe":   rpc(parent, s.pushSubscribe),
 		"push.unsubscribe": rpc(parent, s.pushUnsubscribe),
@@ -122,6 +126,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /rpc/{method}", s.serveRPC)
 	mux.HandleFunc("GET /ws", s.serveWS)
+	mux.HandleFunc("GET /releases/{app}/{file}", s.serveRelease)
 	return mux
 }
 

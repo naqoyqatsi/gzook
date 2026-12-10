@@ -91,7 +91,7 @@ published on Codeberg.
   asking for more time?
 - **C2. Supported devices.** What's the minimum Android version (today it's
   9)? Which manufacturers matter most? Xiaomi already needs special handling.
-- **C3. Migration.** Start fresh, or give existing phones an upgrade path?
+- **C3. Migration.** Decided: start fresh. See `requirements.md`.
 
 ### 2.2 DO app without a UI
 
@@ -101,12 +101,10 @@ published on Codeberg.
   DO app, which move to the launcher, and which go away?
   Decided: the child gets a notification about every rule change (see
   `requirements.md`).
-- **C5. Pairing with no input.** Today the child types a 6-digit code. Should
-  the setup QR code carry a one-time enrollment token, so pairing needs no
-  input at all?
-- **C6. Phones that can't be Device Owner.** What about phones that already
-  have accounts and can't be factory reset? Do we support a weaker mode, or is
-  DO the only option?
+- **C5. Pairing with no input.** Decided: the setup QR code carries the token. See
+  `requirements.md`.
+- **C6. Phones that can't be Device Owner.** Decided: not supported. See
+  `requirements.md`.
 - **C7. Tamper resistance.** How do we handle safe mode, factory reset, clock
   changes and turning off Wi-Fi or mobile data? What is the parent told?
 - **C8. Offline.** The phone enforces its rules with no network. For how long,
@@ -170,9 +168,7 @@ published on Codeberg.
   limited rights?
 - **P3. Lost phones.** Decided: another admin's device or a recovery code. See
   `requirements.md`.
-- **P4. Setting up a child phone.** Does the parent app still generate the DO
-  provisioning QR code, including the server URL and enrollment token (see C5
-  and C9)?
+- **P4. Setting up a child phone.** Decided: yes. See `api.md`.
 - **P5. Listening: legal and ethical position.** Decided: always visible to the
   child, no recording, no log. See `requirements.md`. The legal review (S7) covers
   it too.

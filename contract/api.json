@@ -668,6 +668,7 @@
                 "key_in_use",
                 "last_admin",
                 "unauthenticated",
+                "device_removed",
                 "forbidden",
                 "not_found",
                 "unknown_method",
@@ -853,7 +854,7 @@
       },
       "example": {
         "params": {
-          "invite_code": "ABCD-EFGH-IJKL-MNOP-QRST-UVWX-YZ",
+          "invite_code": "ABCD-EFGH-IJKL",
           "family_name": "Smith",
           "member_name": "Alex",
           "device_name": "Alex's phone",
@@ -2472,6 +2473,74 @@
       "example": {
         "params": {},
         "result": {}
+      }
+    },
+    "release.latest": {
+      "who": "public",
+      "params": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "enum": [
+              "child",
+              "launcher"
+            ]
+          },
+          "channel": {
+            "enum": [
+              "stable"
+            ]
+          }
+        },
+        "required": [
+          "app",
+          "channel"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "version_code": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "version_name": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version_code",
+          "version_name",
+          "sha256",
+          "size",
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "example": {
+        "params": {
+          "app": "child",
+          "channel": "stable"
+        },
+        "result": {
+          "version_code": 3,
+          "version_name": "1.0.2",
+          "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+          "size": 2841733,
+          "url": "https://gzook.example.com/releases/child/3.apk"
+        }
       }
     }
   },

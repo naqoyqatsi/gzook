@@ -25,7 +25,7 @@ Success is HTTP 200, and the body is the result. A failed call returns:
 | HTTP status | Codes |
 |---|---|
 | 400 | `invalid_params`, `invalid_token`, `key_in_use`, `last_admin` |
-| 401 | `unauthenticated` |
+| 401 | `unauthenticated`, `device_removed` |
 | 403 | `forbidden` |
 | 404 | `not_found`, `unknown_method` |
 | 409 | `version_conflict`, `device_offline` |
@@ -64,6 +64,10 @@ loading the PWA's files, and downloading an APK.
   Android produces the DER form, so the child app has to convert it.
 - A challenge works once and expires after a minute. A session lasts 24 hours.
 - `auth.logout` ends all sessions of the device.
+- `auth.login` fails with `device_removed` if the device was removed from its
+  family, also when its member or the whole family was deleted. Only a correct
+  signature gets this answer. A child device then lifts all rules and gives up
+  Device Owner. Every other error leaves its rules in place.
 
 ### Joining
 
@@ -234,6 +238,19 @@ If `command.finish` is called twice, the first result stays.
 | `push.subscribe` | parent | `endpoint`, `p256dh`, `auth`, `relayed_notifications` | |
 | `push.unsubscribe` | parent | | |
 | `release.latest` | public | `app`, `channel` | `version_code`, `version_name`, `sha256`, `size`, `url` |
+
+- `release.latest` fails with `not_found` if the server has no release. `channel` is
+  `stable`, `sha256` is in hex, and `url` is `/releases/<app>/<version_code>.apk`
+  on the server.
+- The operator offers an APK with `gzook-server release add`. The server doesn't
+  check the APK's signature yet.
+
+### Setting up a child's phone
+
+The parent app shows Android's setup QR code. It names the APK's `url` and `sha256`
+from `release.latest`, and passes the setup code (`<server URL>/#/join/<token>`) to
+the child app under the key `join` of the admin extras. If the server rejects the
+setup code, the child app gives up Device Owner.
 
 ## 3. WebSocket
 

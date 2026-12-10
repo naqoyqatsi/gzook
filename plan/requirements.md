@@ -111,13 +111,20 @@ Decisions moved here from `open-questions.md`.
 
 ## Apps
 
-- **Child app:** a native Android app.
+- **Child app:** a native Android app for Android 9 or later.
+- **C3. No migration.** Phones with the old child app are reset and set up again.
+  The new app has its own signing key.
+- **C6. Device Owner only.** The child app works only as Device Owner, so a phone
+  in use must be factory reset before setup. There is no weaker mode.
 - **P1. Parent app:** a Progressive Web App (PWA), so parents can use any
   platform with a modern browser, including iOS.
 - **Parent app stack:** Preact.
 - **Setup code.** The QR code for a new device contains
   `<server URL>/#/join/<token>`. A browser opens it as a link, and the child app
-  reads the server's address and the token from it.
+  reads the server's address and the token from it. For a child's phone, the link
+  is part of Android's setup QR code.
+- **Removed phones.** A child's phone that is removed from the family lifts all
+  rules and gives up Device Owner. It must be reset to join again.
 - On an iPhone or iPad, the parent app must be added to the Home Screen before it
   is connected. Otherwise it can't get pushes.
 
@@ -178,7 +185,7 @@ Decisions moved here from `open-questions.md`.
 - **App modes.** App modes are set per device. A parent can copy them to
   selected devices, the same way as a schedule. Each app has one of three
   modes:
-  - `allowed`: visible even when the phone is locked (e.g. the phone
-    app).
+  - `allowed`: works even when the phone is locked (e.g. the phone app).
   - `blocked`: hidden even when the phone is unlocked.
-  - `follow` (the default): visible when unlocked, hidden when locked.
+  - `follow` (the default): works when unlocked. When locked, its icon stays in
+    place but is grayed out, and Android refuses to open it.

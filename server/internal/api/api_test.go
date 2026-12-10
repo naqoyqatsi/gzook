@@ -10,9 +10,12 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -485,6 +488,82 @@ func TestMembers(t *testing.T) {
 	p.fails("family.get", obj{}, 401, "unauthenticated")
 }
 
+func TestRemovedDevicesAreTold(t *testing.T) {
+	f := newFixture(t)
+	a := f.newFamily()
+	sam := a.addMember("Sam", "child")
+	login := func(d, signer *device, code string) {
+		t.Helper()
+		ch := d.ok("auth.challenge", obj{"device_id": d.id})["challenge"].(string)
+		d.fails("auth.login", obj{"device_id": d.id, "challenge": ch,
+			"signature": signer.sign(string(loginText(testURL, d.id, ch)))}, 401, code)
+	}
+	withMember, withFamily := a.enroll(sam), a.enroll(a.addMember("Mia", "child"))
+	a.ok("member.remove", obj{"member_id": sam})
+	login(withMember, withMember, "device_removed")
+	a.ok("family.delete", obj{"family_name": "Smith"})
+	login(withFamily, withFamily, "device_removed")
+
+	// Only the device itself is told.
+	login(withFamily, withMember, "unauthenticated")
+	unknown := f.newDevice()
+	unknown.id = strings.Repeat("0", 32)
+	login(unknown, unknown, "unauthenticated")
+
+	f.advance(2 * 365 * 24 * time.Hour)
+	if err := f.store.DeleteOld(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	login(withMember, withMember, "unauthenticated")
+}
+
+func TestReleases(t *testing.T) {
+	f := newFixture(t)
+	f.server.cfg.DataDir = t.TempDir()
+	d := f.newDevice()
+	latest := obj{"app": "child", "channel": "stable"}
+	d.fails("release.latest", latest, 404, "not_found")
+
+	apk := []byte("an APK")
+	if err := os.WriteFile(filepath.Join(f.server.cfg.DataDir, "a.apk"), apk, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	hash := sha256.Sum256(apk)
+	add := func(version int64) error {
+		return f.store.AddRelease(context.Background(), store.Release{App: "child", VersionCode: version, VersionName: "1.0",
+			Path: "a.apk", SHA256: hash[:], Size: int64(len(apk))})
+	}
+	for _, version := range []int64{1, 2} {
+		if err := add(version); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := add(2); !errors.Is(err, store.ErrOldRelease) {
+		t.Fatalf("the same version again: %v", err)
+	}
+	out := d.ok("release.latest", latest)
+	f.equal(out["url"], testURL+"/releases/child/2.apk")
+	f.equal(out["sha256"], fmt.Sprintf("%x", hash))
+
+	get := func(path string) (int, string) {
+		res, err := http.Get(f.url + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		body, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(body)
+	}
+	status, body := get("/releases/child/2.apk")
+	f.equal(status, 200)
+	f.equal(body, string(apk))
+	for _, path := range []string{"/releases/child/3.apk", "/releases/launcher/2.apk", "/releases/child/2", "/releases/child/..%2fgzook.db"} {
+		if status, _ := get(path); status != 404 {
+			t.Errorf("%s: got %d, want 404", path, status)
+		}
+	}
+}
+
 func TestRecovery(t *testing.T) {
 	f := newFixture(t)
 	a := f.newFamily()
@@ -516,7 +595,7 @@ func TestRemovedDeviceIsLockedOut(t *testing.T) {
 	lost.connect().closed(closeLoggedOut)
 	ch := lost.ok("auth.challenge", obj{"device_id": lost.id})["challenge"].(string)
 	lost.fails("auth.login", obj{"device_id": lost.id, "challenge": ch,
-		"signature": lost.sign(string(loginText(testURL, lost.id, ch)))}, 401, "unauthenticated")
+		"signature": lost.sign(string(loginText(testURL, lost.id, ch)))}, 401, "device_removed")
 	n := f.newDevice()
 	n.fails("enrollment.use", obj{"token": token, "device_name": "D", "public_key": n.publicKey()}, 400, "invalid_token")
 }

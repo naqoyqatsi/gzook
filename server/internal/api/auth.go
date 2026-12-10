@@ -136,6 +136,10 @@ func (s *Server) authLogin(ctx context.Context, _ *store.Caller, p struct {
 		return nil, failed
 	}
 	key, err := s.store.DeviceKey(ctx, p.DeviceID)
+	removed := errors.Is(err, store.ErrNotFound)
+	if removed {
+		key, err = s.store.RemovedKey(ctx, p.DeviceID)
+	}
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, failed
 	}
@@ -145,6 +149,9 @@ func (s *Server) authLogin(ctx context.Context, _ *store.Caller, p struct {
 	signature, err := base64.StdEncoding.DecodeString(p.Signature)
 	if err != nil || !validSignature(key, loginText(s.cfg.PublicURL, p.DeviceID, p.Challenge), signature) {
 		return nil, failed
+	}
+	if removed {
+		return nil, &apiError{status: errUnauthenticated.status, Code: "device_removed", Message: "This device was removed from the family"}
 	}
 	token, expires, err := s.store.CreateSession(ctx, p.DeviceID)
 	if errors.Is(err, store.ErrNotFound) {

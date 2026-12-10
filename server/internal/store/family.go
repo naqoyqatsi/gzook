@@ -57,7 +57,7 @@ type Joined struct {
 
 // CreateInvite returns a code that allows one new family.
 func (s *Store) CreateInvite(ctx context.Context) (string, error) {
-	code := newCode()
+	code := newCode(inviteLength)
 	_, err := s.db.ExecContext(ctx,
 		"INSERT INTO invites (code_hash, created_at, expires_at) VALUES (?, ?, ?)",
 		hashCode(code), s.now(), s.Now().Add(InviteTTL).Unix())
@@ -66,7 +66,7 @@ func (s *Store) CreateInvite(ctx context.Context) (string, error) {
 
 // CreateFamily uses up an invite and creates a family with its first admin.
 func (s *Store) CreateFamily(ctx context.Context, invite, family, member, device string, key []byte) (Joined, error) {
-	j := Joined{FamilyID: newID(), MemberID: newID(), RecoveryCode: newCode()}
+	j := Joined{FamilyID: newID(), MemberID: newID(), RecoveryCode: newCode(recoveryLength)}
 	err := s.tx(ctx, func(tx *sql.Tx) error {
 		err := mustAffect(tx.ExecContext(ctx,
 			"UPDATE invites SET used_at = ?1 WHERE code_hash = ?2 AND used_at IS NULL AND expires_at > ?1",
@@ -143,7 +143,7 @@ func (s *Store) UseEnrollment(ctx context.Context, token, device string, key []b
 // UseRecovery adds a device to the admin who owns the code and replaces the
 // code with a new one.
 func (s *Store) UseRecovery(ctx context.Context, code, device string, key []byte) (Joined, error) {
-	j := Joined{RecoveryCode: newCode()}
+	j := Joined{RecoveryCode: newCode(recoveryLength)}
 	err := s.tx(ctx, func(tx *sql.Tx) error {
 		err := tx.QueryRowContext(ctx,
 			"UPDATE members SET recovery_code_hash = ? WHERE recovery_code_hash = ? AND role = ? RETURNING family_id, id",
@@ -162,7 +162,7 @@ func (s *Store) UseRecovery(ctx context.Context, code, device string, key []byte
 
 // RenewRecovery replaces the caller's recovery code.
 func (s *Store) RenewRecovery(ctx context.Context, c *Caller) (string, error) {
-	code := newCode()
+	code := newCode(recoveryLength)
 	return code, mustAffect(s.db.ExecContext(ctx,
 		"UPDATE members SET recovery_code_hash = ? WHERE id = ? AND role = ?", hashCode(code), c.MemberID, RoleAdmin))
 }
@@ -173,6 +173,18 @@ func (s *Store) DeviceKey(ctx context.Context, device string) ([]byte, error) {
 	err := s.db.QueryRowContext(ctx, `
 		SELECT d.public_key FROM devices d JOIN families f ON f.id = d.family_id
 		WHERE d.id = ? AND d.revoked_at IS NULL AND f.status = 'active'`, device).Scan(&key)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return key, err
+}
+
+// RemovedKey returns the key that a removed device had.
+func (s *Store) RemovedKey(ctx context.Context, device string) ([]byte, error) {
+	var key []byte
+	err := s.db.QueryRowContext(ctx, `
+		SELECT public_key FROM devices WHERE id = ?1 AND revoked_at IS NOT NULL
+		UNION ALL SELECT public_key FROM removed_devices WHERE device_id = ?1`, device).Scan(&key)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}

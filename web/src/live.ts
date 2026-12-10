@@ -32,7 +32,7 @@ async function connect(fresh = false): Promise<void> {
     token = await session(fresh);
   } catch (e) {
     if (mine !== attempt) return;
-    if (e instanceof RpcError && e.code === "unauthenticated") link.value = "removed";
+    if (e instanceof RpcError && (e.code === "device_removed" || e.code === "unauthenticated")) link.value = "removed";
     else retry();
     return;
   }
