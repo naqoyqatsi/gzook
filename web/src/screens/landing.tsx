@@ -11,6 +11,8 @@ const SOURCE = "https://github.com/naqoyqatsi/gzook";
 const everyDay = [1, 2, 3, 4, 5, 6, 7];
 const nights = { weekdays: everyDay, from: "21:00", to: "07:00" };
 const schedule: Schedule = [nights, { weekdays: [1, 2, 3, 4, 5], from: "09:00", to: "13:00" }];
+// What the child does on the example day, with the hours.
+const parts: [string, number, number][] = [["Sleep", 0, 7], ["School", 9, 13], ["Free time", 13, 21], ["Sleep", 21, 24]];
 // The demo shows a Wednesday.
 const day = 2 * DAY;
 const base = 1_800_000_000_000;
@@ -110,8 +112,8 @@ function Hero() {
       </header>
       <div class="l-hero-main">
         <div>
-          <h1>You set the hours. The phone keeps them.</h1>
-          <p class="l-lead">gzook opens and locks your child's Android phone on a schedule that you set from your own phone.</p>
+          <h1>A day with time for everything</h1>
+          <p class="l-lead">gzook helps your child stay organized. Plan together when the phone is for play and when it rests for school and sleep. Their Android phone follows the plan.</p>
           <div class="l-actions">
             <a class="button" href="#/create">Set up a new family</a>
             <a class="button plain" href="#/recover">I have a recovery code</a>
@@ -122,6 +124,9 @@ function Hero() {
       </div>
       <div class="l-day">
         <p class="l-day-state" aria-live="off">{showClock(time)}. {state}.</p>
+        <div class="l-parts" aria-hidden="true">
+          {parts.map(([name, from, to]) => <span key={from} style={{ left: `${(from / 24) * 100}%`, width: `${((to - from) / 24) * 100}%` }}>{name}</span>)}
+        </div>
         <div class="l-track">
           <Ribbon timeline={whole} day={day} now={moment} label="An example day" />
           <input type="range" min={0} max={DAY - 1} step={5} value={time} aria-label="Time of day" aria-valuetext={`${showClock(time)}, ${state}`}
@@ -148,7 +153,7 @@ const kinds: [string, string, Schedule][] = [
 function Apps() {
   return (
     <section class="l-section">
-      <h2>You choose which apps stay</h2>
+      <h2>The right apps at the right time</h2>
       <div class="l-kinds">
         {kinds.map(([name, text, windows]) => (
           <div key={name}>
@@ -184,8 +189,8 @@ function Change() {
   const what = open ? "bonus time" : "break time";
   return (
     <section class="l-section">
-      <h2>A change arrives in moments</h2>
-      <p class="l-lead">Alex changes something, Sam's phone follows, and Kim is told who did it.</p>
+      <h2>Plans change, and everyone knows</h2>
+      <p class="l-lead">Sam finished homework early? Alex gives bonus time, Sam's phone opens within moments, and Kim gets a message about it.</p>
       <div class="l-net" ref={ref}>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M15 25L50 50L85 50M50 50L15 75" /></svg>
         {trip > 0 && !calm && <div key={trip} aria-hidden="true"><i class="l-dot to-child" /><i class="l-dot to-parent" /></div>}
@@ -207,8 +212,8 @@ function Listening() {
     <section class="l-band">
       <div class="l-section l-split">
         <div>
-          <h2>Listen in, but never in secret</h2>
-          <p class="l-lead">When you're worried, you can hear what's around your child's phone. Your child sees your name for as long as you listen, and the other parents are told when you start.</p>
+          <h2>Check in when you're worried, never in secret</h2>
+          <p class="l-lead">You can hear what's around your child's phone. Your child sees your name for as long as you listen, and the other parents are told when you start.</p>
           <p class="l-lead">gzook has no record button and stores no sound.</p>
         </div>
         <div class="l-listen" role="img" aria-label="A notification on the child's phone: Alex is listening">
@@ -228,8 +233,8 @@ function Reports() {
   return (
     <section class="l-section l-split">
       <div>
-        <h2>See how the phone is used</h2>
-        <p class="l-lead">Screen time for each app and day, and the notifications your child gets. You can also uninstall an app from your own phone.</p>
+        <h2>Look back at the week together</h2>
+        <p class="l-lead">See the screen time for each app and day, and talk about what should change. You can also see the notifications your child gets, and uninstall an app from your own phone.</p>
       </div>
       <div ref={ref} class={`l-usage ${seen ? "seen" : ""}`} role="img" aria-label="Example: screen time on each day of a week, most on Saturday">
         <div class="l-bars">{week.map((m, i) => <span key={i}><i style={{ height: `${m / 2}%`, transitionDelay: `${i * 60}ms` }} />{dayName(i + 1, "short")}</span>)}</div>
@@ -271,7 +276,7 @@ export function Landing() {
       <Reports />
       <Data />
       <section class="l-end">
-        <h2>Start with the hours that matter to you</h2>
+        <h2>Find a rhythm that fits your family</h2>
         <p class="l-lead">New families need an invite code from the person who runs this server.</p>
         <div class="l-actions">
           <a class="button main" href="#/create">I have an invite code</a>

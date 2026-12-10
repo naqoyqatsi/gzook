@@ -34,7 +34,9 @@
 .l-phone .icon { width: 2.5rem; height: 2.5rem; padding: 0.5rem; border-radius: 0.75rem; background: #39348a; color: #fff; }
 .l-hero.locked .l-phone .icon { background: var(--day); color: #1d1a3b; }
 
-.l-day-state { max-width: none; margin-bottom: 0.875rem; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.l-day-state { max-width: none; margin-bottom: 0.5rem; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.l-parts { position: relative; height: 1.625rem; margin-bottom: 0.25rem; font-size: 0.875rem; font-weight: 600; }
+.l-parts span { position: absolute; white-space: nowrap; }
 .l-track { position: relative; }
 .l-track .ribbon { height: 3.25rem; }
 .l-track .ribbon i { top: -8px; bottom: -8px; width: 5px; margin-left: -2.5px; }

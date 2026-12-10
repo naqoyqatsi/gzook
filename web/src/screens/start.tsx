@@ -31,7 +31,7 @@ export function Welcome() {
   return (
     <main class="start">
       <div class="start-mark" aria-hidden="true"><span /><span /><span /></div>
-      <h1>Decide together when phones are open and when they rest</h1>
+      <h1>A day with time for everything</h1>
       <div class="stack">
         <a class="button main" href="#/create">Set up a new family</a>
         <a class="button" href="#/join">Join my family</a>
