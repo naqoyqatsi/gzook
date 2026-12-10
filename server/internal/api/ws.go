@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -151,7 +152,10 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "too many requests", http.StatusTooManyRequests)
 		return
 	}
-	ws, err := websocket.Accept(w, r, nil)
+	// Browsers may connect only from the parent app's own address. A reverse proxy
+	// may not pass that address on in the Host header.
+	_, host, _ := strings.Cut(s.cfg.PublicURL, "://")
+	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: []string{host}})
 	if err != nil {
 		return
 	}

@@ -596,3 +596,19 @@ func TestBadBodies(t *testing.T) {
 		}
 	}
 }
+
+func TestWebSocketOrigin(t *testing.T) {
+	f := newFixture(t)
+	for origin, status := range map[string]int{testURL: 101, "https://other.example": 403} {
+		r := httptest.NewRequest("GET", "http://127.0.0.1:8090/ws", nil)
+		r.Header = http.Header{"Origin": {origin}, "Connection": {"Upgrade"}, "Upgrade": {"websocket"},
+			"Sec-Websocket-Version": {"13"}, "Sec-Websocket-Key": {"dGhlIHNhbXBsZSBub25jZQ=="}}
+		w := httptest.NewRecorder()
+		f.server.Handler().ServeHTTP(w, r)
+		// The recorder can't switch protocols, which the server only tries after it
+		// accepted the origin.
+		if accepted := w.Code != http.StatusForbidden; accepted != (status == 101) {
+			t.Errorf("origin %s: got %d", origin, w.Code)
+		}
+	}
+}

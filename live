@@ -16,6 +16,7 @@ Usage:
   ./live deploy server|childapp|parentapp|all       test, build and put online
   ./live rollback server|parentapp                  go back to the version before
   ./live status                                     show what is running
+  ./live check                                      try the live site in Chrome with a temporary family
   ./live logs                                       show the server's last 200 log lines
   ./live invite                                     create an invite code for a new family
   ./live traffic                                    show the data volume of each family
@@ -78,10 +79,17 @@ restart() { ssh "$host" sudo -n systemctl restart gzook.service; }
 server_works() {
   local i
   for i in {1..20}; do
-    [[ $(curl -s -m 5 -o /dev/null -w '%{http_code}' -X POST -d '{}' "https://$domain/rpc/family.get") == 401 ]] && return
+    [[ $(curl -s -m 5 -o /dev/null -w '%{http_code}' -X POST -d '{}' "https://$domain/rpc/family.get") == 401 ]] && opens_websocket && return
     sleep 0.5
   done
   return 1
+}
+
+# curl keeps the connection open after the answer 101, so it ends at the time limit.
+opens_websocket() {
+  [[ $(curl -s --http1.1 -m 2 -o /dev/null -w '%{http_code}' "https://$domain/ws" -H "Origin: https://$domain" \
+    -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" \
+    -H "Sec-WebSocket-Key: $(openssl rand -base64 16)" || true) == 101 ]]
 }
 
 app_works() { curl -fsS -m 10 "https://$domain/" | grep -q 'id="app"'; }
@@ -155,6 +163,7 @@ case "${1:-} ${2:-}" in
   "rollback server") rollback server ;;
   "rollback parentapp") rollback app ;;
   "status ") status ;;
+  "check ") cd "$root/web" && node test/live.mjs "https://$domain" "$("$root/live" invite)" ;;
   "logs ") ssh "$host" sudo -n journalctl -u gzook.service -n 200 --no-pager ;;
   "invite ") ssh "$host" sudo -n -u gzook /opt/gzook/server/gzook-server invite create -data /var/lib/gzook ;;
   "traffic ") ssh "$host" sudo -n -u gzook /opt/gzook/server/gzook-server traffic -data /var/lib/gzook ;;
