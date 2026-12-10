@@ -108,7 +108,7 @@ function Hero() {
     <section class={`l-hero ${mode}`}>
       <header class="l-top">
         <span class="l-name">gzook</span>
-        <a href="#/join">Join my family</a>
+        <div class="l-links"><a href={SOURCE}>GitHub</a><a href="#/join">Join my family</a></div>
       </header>
       <div class="l-hero-main">
         <div>
@@ -118,7 +118,7 @@ function Hero() {
             <a class="button" href="#/create">Set up a new family</a>
             <a class="button plain" href="#/recover">I have a recovery code</a>
           </div>
-          <p class="l-note">The parent app is ready. The app for the child's phone is still being built.</p>
+          <p class="l-note">gzook is <a href={SOURCE}>open source</a>. The parent app is ready, and the app for the child's phone is still being built.</p>
         </div>
         <ChildPhone mode={mode} time={time} text={state} />
       </div>
@@ -260,7 +260,31 @@ function Data() {
           <li key={what}><b>{what}</b><span>{time}</span>{width ? <i style={{ width: `${width}%` }} /> : <i class="none" />}</li>
         ))}
       </ul>
-      <p class="l-lead">You can download or delete everything at any time. A gzook server can read the data it keeps, so if you'd rather not trust ours, you can run your own. The <a href={SOURCE}>source code</a> is public.</p>
+      <p class="l-lead">You can download or delete everything at any time. A gzook server can read the data it keeps, so if you'd rather not trust ours, you can run your own.</p>
+    </section>
+  );
+}
+
+const code: [string, string, string][] = [
+  ["The parent app", "What you see and tap", "/tree/main/web"],
+  ["The server", "What keeps your family's data, and how to run your own", "/tree/main/server"],
+  ["The plan", "What we decided, and why", "/tree/main/plan"],
+  ["Issues", "Report a problem or suggest something", "/issues"],
+];
+
+function OpenSource() {
+  return (
+    <section class="l-open">
+      <div class="l-section l-split">
+        <div>
+          <h2>Open source, so you don't have to take our word for it</h2>
+          <p class="l-lead">An app this close to your child should have nothing to hide. Anyone can read gzook's code, check what it does, and improve it.</p>
+          <div class="l-actions"><a class="button main" href={SOURCE}>See the code on GitHub</a></div>
+        </div>
+        <ul class="l-code">
+          {code.map(([name, text, path]) => <li key={path}><a href={SOURCE + path}><b>{name}</b><span>{text}</span></a></li>)}
+        </ul>
+      </div>
     </section>
   );
 }
@@ -274,6 +298,7 @@ export function Landing() {
       <Listening />
       <Reports />
       <Data />
+      <OpenSource />
       <section class="l-end">
         <h2>Find a rhythm that fits your family</h2>
         <p class="l-lead">New families need an invite code from the person who runs this server.</p>

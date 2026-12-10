@@ -16,7 +16,8 @@
 .l-hero .button { color: inherit; border-color: currentColor; }
 .l-hero .button.plain { border-color: transparent; padding-inline: 0.25rem; }
 .l-top { display: flex; align-items: center; justify-content: space-between; min-height: 2.75rem; }
-.l-top a { display: grid; align-items: center; min-height: 2.75rem; font-weight: 600; }
+.l-links { display: flex; gap: 1.25rem; }
+.l-links a { display: grid; align-items: center; min-height: 2.75rem; font-weight: 600; }
 .l-name { font-size: 1.375rem; font-weight: 800; letter-spacing: -0.02em; }
 .l-hero-main { flex: 1; display: grid; gap: 1.25rem; align-items: center; }
 .l-note { margin-top: 1rem; font-size: 0.9375rem; }
@@ -97,6 +98,14 @@
 .l-kept span { color: var(--soft); }
 .l-kept i { grid-column: 1 / -1; height: 0.75rem; border-radius: 3px; background: var(--night-pale); }
 .l-kept i.none { width: 100%; background: none; border: 1.5px dashed var(--soft); }
+
+/* Open source */
+.l-open { background: var(--raised); }
+.l-code li { border-top: 1px solid var(--line); }
+.l-code li:last-child { border-bottom: 1px solid var(--line); }
+.l-code a { display: grid; padding: 0.875rem 0; text-decoration: none; }
+.l-code b { font-size: 1.125rem; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+.l-code span { color: var(--soft); }
 
 .l-end { padding: clamp(3.5rem, 9vw, 6rem) 1.25rem calc(clamp(3.5rem, 9vw, 6rem) + env(safe-area-inset-bottom)); background: var(--day); color: #1d1a3b; display: grid; justify-items: center; text-align: center; }
 .l-end .button.main { background: #1d1a3b; border-color: #1d1a3b; color: #fff; }
