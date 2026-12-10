@@ -268,7 +268,6 @@ function Data() {
 const code: [string, string, string][] = [
   ["The parent app", "What you see and tap", "/tree/main/web"],
   ["The server", "What keeps your family's data, and how to run your own", "/tree/main/server"],
-  ["The plan", "What we decided, and why", "/tree/main/plan"],
   ["Issues", "Report a problem or suggest something", "/issues"],
 ];
 
