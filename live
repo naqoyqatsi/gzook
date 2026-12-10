@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Manages the live gzook server. Run it without arguments to see the commands.
 set -euo pipefail
+# Failures inside $(...) also stop the script.
+shopt -s inherit_errexit
 
 host=${GZOOK_HOST:-myserver}
 domain=${GZOOK_DOMAIN:-gzook.am}
@@ -53,8 +55,8 @@ setup() {
 upload() {
   local part=$1 from=$2 v
   v=$(version)
-  ssh "$host" "mkdir -p /opt/gzook/releases/$part/$v"
-  rsync -rlpt --chmod=D755,Fu=rwX,Fgo=rX --exclude=.gitkeep "$from/" "$host:/opt/gzook/releases/$part/$v/" >&2
+  tar -C "$from" --exclude=.gitkeep --mode=u=rwX,go=rX -cz . |
+    ssh "$host" "mkdir -p /opt/gzook/releases/$part/$v && tar -C /opt/gzook/releases/$part/$v -xz"
   echo "$v"
 }
 
