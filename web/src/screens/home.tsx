@@ -1,0 +1,71 @@
+import type { Family } from "../contract";
+import { childDevices, clearOverride, clock, family, isAdmin, member, rules } from "../state";
+import { localMoment, showAgo, showClock, showMoment, Timeline } from "../time";
+import { Button, Header, Hours, Ribbon } from "../ui";
+import { useState } from "preact/hooks";
+import { AddTime } from "./addtime";
+
+type Device = Family["devices"][number];
+
+export function sentence(t: Timeline): string {
+  const locked = t.mode() === "locked";
+  const end = t.nextChange();
+  return `${locked ? "Locked" : "Open"} ${end === null ? "all the time" : `until ${showMoment(end, t.now)}`}`;
+}
+
+export function timelineOf(d: Device): Timeline | undefined {
+  const r = rules.value[d.device_id];
+  return r && new Timeline(r, localMoment(d.last_status?.time_zone, clock.value), clock.value);
+}
+
+function Status({ device: d, now }: { device: Device; now: number }) {
+  const s = d.last_status;
+  const here = localMoment(null, clock.value);
+  const parts = [
+    s?.battery != null && `${s.battery}% battery${s.charging ? ", charging" : ""}`,
+    d.last_seen_at ? `seen ${showAgo(d.last_seen_at, clock.value)}` : "never connected",
+    Math.abs(here - now) > 1 && `${showClock(now)} there`,
+  ].filter(Boolean);
+  return <p class="status">{parts.join(", ")}</p>;
+}
+
+/** The state of one phone. The panel is yellow when the phone is open. */
+export function Panel({ device: d, linked }: { device: Device; linked?: boolean }) {
+  const [adding, setAdding] = useState<"unlocked" | "locked">();
+  const t = timelineOf(d);
+  if (!t) return null;
+  const today = Math.floor(t.now / 1440) * 1440;
+  const who = `${member(d.member_id)?.name}, ${d.name}`;
+  return (
+    <section class={`panel ${t.mode()}`} aria-label={who}>
+      <p class="panel-who">{linked ? <a href={`#/device/${d.device_id}`}>{who}</a> : who}</p>
+      <h2>{sentence(t)}</h2>
+      {t.active && <p class="status">{t.active.mode === "locked" ? "Break time" : "Bonus time"} until {showMoment(t.overrideEnd, t.now)}</p>}
+      <Ribbon timeline={t} day={today} now={t.now} label="Today" />
+      <Hours />
+      <Status device={d} now={t.now} />
+      <div class="row">
+        <Button action={() => setAdding("unlocked")}>Bonus time</Button>
+        <Button action={() => setAdding("locked")}>Break time</Button>
+        {t.active && <Button kind="plain" action={() => clearOverride(d.device_id)}>Back to schedule</Button>}
+      </div>
+      {adding && <AddTime device={d} mode={adding} close={() => setAdding(undefined)} />}
+    </section>
+  );
+}
+
+export function Home() {
+  return (
+    <>
+      <Header title={family.value!.name} />
+      <div class="panels">{childDevices.value.map((d) => <Panel key={d.device_id} device={d} linked />)}</div>
+      {!childDevices.value.length && (
+        <div class="empty">
+          <h2>No phones yet</h2>
+          <p>{isAdmin.value ? "Add your child to the family, then connect their phone." : "Ask a parent who manages the family to add your child's phone."}</p>
+          {isAdmin.value && <a class="button main" href="#/family">Go to Family</a>}
+        </div>
+      )}
+    </>
+  );
+}

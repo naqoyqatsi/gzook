@@ -10,6 +10,9 @@ go run ./cmd/gzook-server invite create    # code for a new family
 go run ./cmd/gzook-server traffic          # data volume of each family
 ```
 
+The server also serves the parent app. Build it first, as described in
+`../web/README.md`.
+
 Data is stored in `./data`; change it with `-data`. `serve -h` lists all flags.
 For access from other devices, put the server behind an HTTPS reverse proxy and
 set `-public-url` and `-trust-proxy`.

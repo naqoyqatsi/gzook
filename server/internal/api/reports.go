@@ -22,7 +22,10 @@ const (
 	maxDaySeconds = 25 * 60 * 60
 )
 
-var clientID = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
+var (
+	clientID = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
+	timeZone = regexp.MustCompile(`^[A-Za-z0-9_+/-]{1,64}$`)
+)
 
 type deviceEvent struct {
 	Event    string `json:"event"`
@@ -62,6 +65,8 @@ func (s *Server) reportStatus(ctx context.Context, c *store.Caller, p struct {
 		return nil, invalid("network must be wifi, cellular or none")
 	case st.AppVersion != nil && utf8.RuneCountInString(*st.AppVersion) > 100:
 		return nil, invalid("app_version is too long")
+	case st.TimeZone != nil && !timeZone.MatchString(*st.TimeZone):
+		return nil, invalid("time_zone must be a name such as Asia/Yerevan")
 	}
 	if err := s.store.SaveStatus(ctx, c.DeviceID, *st); err != nil {
 		return nil, err

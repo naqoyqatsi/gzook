@@ -42,6 +42,11 @@
       "type": "string",
       "pattern": "^([A-Z2-7]{4}-){6}[A-Z2-7]{2}$"
     },
+    "time_zone": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_+/-]{1,64}$",
+      "description": "IANA name, such as Asia/Yerevan."
+    },
     "role": {
       "enum": [
         "admin",
@@ -217,13 +222,24 @@
               "type": "null"
             }
           ]
+        },
+        "time_zone": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/time_zone"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "battery",
         "charging",
         "network",
-        "app_version"
+        "app_version",
+        "time_zone"
       ],
       "additionalProperties": false
     },
@@ -276,6 +292,16 @@
             }
           ]
         },
+        "time_zone": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/time_zone"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "reported_at": {
           "$ref": "#/$defs/time"
         }
@@ -285,6 +311,7 @@
         "charging",
         "network",
         "app_version",
+        "time_zone",
         "reported_at"
       ],
       "additionalProperties": false
@@ -1017,6 +1044,7 @@
                 "charging": false,
                 "network": "wifi",
                 "app_version": "1.0.0",
+                "time_zone": "Asia/Yerevan",
                 "reported_at": 1796925600
               }
             }
@@ -1153,6 +1181,7 @@
                   "charging": false,
                   "network": "wifi",
                   "app_version": "1.0.0",
+                  "time_zone": "Asia/Yerevan",
                   "reported_at": 1796925600
                 }
               }
@@ -1771,7 +1800,8 @@
             "battery": 82,
             "charging": false,
             "network": "wifi",
-            "app_version": "1.0.0"
+            "app_version": "1.0.0",
+            "time_zone": "Asia/Yerevan"
           }
         },
         "result": {}
@@ -2281,8 +2311,10 @@
         "params": {
           "listen_id": "b7c1f0a29d3e4c55",
           "data": {
-            "type": "offer",
-            "sdp": "v=0..."
+            "description": {
+              "type": "offer",
+              "sdp": "v=0..."
+            }
           }
         },
         "result": {}
@@ -2746,8 +2778,10 @@
         "event": "listen.signal",
         "listen_id": "b7c1f0a29d3e4c55",
         "data": {
-          "type": "offer",
-          "sdp": "v=0..."
+          "description": {
+            "type": "offer",
+            "sdp": "v=0..."
+          }
         }
       }
     },

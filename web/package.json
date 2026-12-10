@@ -1,0 +1,27 @@
+{
+  "name": "gzook-web",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "types": "node scripts/types.mjs",
+    "dev": "npm run types && vite",
+    "check": "npm run types && tsc --noEmit",
+    "test": "npm run check && vitest run",
+    "build": "npm run check && vite build && vite build -c vite.sw.config.ts",
+    "e2e": "npm run build && node --test test/e2e.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/wix-madefor-display": "^5.3.1",
+    "@preact/signals": "^2.12.0",
+    "preact": "^11.3.0",
+    "qrcode-generator": "^2.0.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "playwright-core": "^1.65.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

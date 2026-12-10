@@ -79,8 +79,8 @@ func checkSchedule(windows []store.Window) error {
 		if len(days) == 0 || days[0] < 1 || days[len(days)-1] > 7 || len(slices.Compact(days)) != len(w.Weekdays) {
 			return invalid("weekdays must be different numbers from 1 to 7")
 		}
-		if !clockTime.MatchString(w.From) || !clockTime.MatchString(w.To) || w.From == w.To {
-			return invalid("from and to must be different times such as 21:00")
+		if !clockTime.MatchString(w.From) || !clockTime.MatchString(w.To) {
+			return invalid("from and to must be times such as 21:00")
 		}
 	}
 	return nil

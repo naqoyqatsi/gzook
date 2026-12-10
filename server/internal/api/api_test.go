@@ -422,10 +422,10 @@ func TestInvalidRules(t *testing.T) {
 	for _, w := range []obj{
 		{"weekdays": []int{}, "from": "21:00", "to": "07:00"},
 		{"weekdays": []int{0}, "from": "21:00", "to": "07:00"},
+		{"weekdays": []int{1}, "from": "21:00", "to": "24:00"},
 		{"weekdays": []int{1, 1}, "from": "21:00", "to": "07:00"},
 		{"weekdays": []int{1}, "from": "24:00", "to": "07:00"},
 		{"weekdays": []int{1}, "from": "7:00", "to": "08:00"},
-		{"weekdays": []int{1}, "from": "07:00", "to": "07:00"},
 	} {
 		bad("rules.setSchedule", obj{"schedule": []obj{w}})
 	}
@@ -436,6 +436,8 @@ func TestInvalidRules(t *testing.T) {
 	bad("rules.setOverride", obj{"mode": "unlocked", "until": now.UnixMilli()})
 	bad("rules.setOverride", obj{"mode": "open", "until": now.Unix() + 60})
 	f.equal(a.rules(c.id)["rules_version"], 1)
+	// Equal times mean 24 hours.
+	a.ok("rules.setSchedule", obj{"device_id": c.id, "rules_version": 1, "schedule": []obj{{"weekdays": []int{1}, "from": "07:00", "to": "07:00"}}})
 }
 
 func TestConcurrentChangesDontOverwrite(t *testing.T) {

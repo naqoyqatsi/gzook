@@ -168,6 +168,8 @@ updated or none is:
 | `usage.get` | parent | `device_id`, `from_day`, `to_day` | `days` |
 | `notifications.list` | parent | `after_id`, `limit` | `notifications` |
 
+- `status` includes the device's time zone, because the schedule is in its local
+  time and a parent may be somewhere else.
 - `report.usage` replaces the totals for that day.
 - Each reported notification has a `client_id` chosen by the child device, so
   sending one twice stores it once. One call takes at most 100 notifications.
@@ -202,7 +204,10 @@ If `command.finish` is called twice, the first result stays.
 2. The child device gets `listen.requested`, shows its notification, and only
    then turns on the microphone.
 3. Both sides exchange WebRTC connection data with `listen.signal`. The server
-   passes `data` to the other side without storing it.
+   passes `data` to the other side without storing it. Once its microphone is on,
+   the child device sends the offer, and the parent device answers. `data` is
+   `{ "description": { "type", "sdp" } }` or `{ "candidate": { ... } }`, with the
+   fields of `RTCSessionDescription` and `RTCIceCandidate`.
 4. Either side ends the session with `listen.stop`. The child device uses it with
    the reason `mic_unavailable` if it can't use the microphone.
 

@@ -23,7 +23,7 @@ func TestReports(t *testing.T) {
 	now := time.Now().Unix()
 	today := time.Now().UTC().Format("2006-01-02")
 
-	c.ok("report.status", obj{"status": obj{"battery": 50, "charging": true, "network": "wifi", "app_version": nil}})
+	c.ok("report.status", obj{"status": obj{"battery": 50, "charging": true, "network": "wifi", "app_version": nil, "time_zone": "Asia/Yerevan"}})
 	f.equal(s.next(), obj{"event": "status.changed", "device_id": c.id})
 	for _, d := range a.ok("family.get", obj{})["devices"].([]any) {
 		if d := d.(obj); d["device_id"] == c.id {
@@ -31,6 +31,7 @@ func TestReports(t *testing.T) {
 		}
 	}
 	c.fails("report.status", obj{"status": obj{"battery": 101}}, 400, "invalid_params")
+	c.fails("report.status", obj{"status": obj{"time_zone": "not a zone"}}, 400, "invalid_params")
 	c.fails("report.status", obj{}, 400, "invalid_params")
 
 	f.equal(a.ok("apps.get", obj{"device_id": c.id}), obj{"apps": []any{}, "reported_at": nil})

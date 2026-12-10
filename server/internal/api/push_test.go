@@ -136,7 +136,7 @@ func TestPush(t *testing.T) {
 		c.ok("command.finish", obj{"command_id": id, "status": status})
 	}
 	send("1111111111111111", "done")
-	c.ok("report.status", obj{"status": obj{"battery": 1, "charging": nil, "network": nil, "app_version": nil}})
+	c.ok("report.status", obj{"status": obj{"battery": 1, "charging": nil, "network": nil, "app_version": nil, "time_zone": "Asia/Yerevan"}})
 	f.pushes.none()
 	send("2222222222222222", "failed")
 	f.equal(len(f.pushes.next())+len(f.pushes.next()), 4)

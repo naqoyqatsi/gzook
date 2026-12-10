@@ -220,8 +220,8 @@ A device's rules are its `schedule`, its `app_modes` and its override.
 - The device is locked inside a window and unlocked outside all windows.
 - Weekdays are ISO numbers: 1 = Monday, 7 = Sunday. They name the day on which
   a window starts.
-- Times are the device's local time. If `to` is earlier than `from`, the window
-  ends on the next day.
+- Times are the device's local time. If `to` isn't later than `from`, the window
+  ends on the next day, so equal times mean 24 hours.
 - The server checks the windows before saving them.
 
 `app_modes` is a JSON object:
@@ -260,7 +260,7 @@ once.
 `devices.last_status`:
 
 ```json
-{ "battery": 82, "charging": false, "network": "wifi", "app_version": "1.0.0", "reported_at": 1796925600 }
+{ "battery": 82, "charging": false, "network": "wifi", "app_version": "1.0.0", "time_zone": "Asia/Yerevan", "reported_at": 1796925600 }
 ```
 
 `installed_apps.apps`:

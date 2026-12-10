@@ -1,2 +1,4 @@
 /data/
 /gzook-server
+/internal/web/dist/*
+!/internal/web/dist/.gitkeep

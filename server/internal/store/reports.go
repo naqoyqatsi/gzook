@@ -24,6 +24,9 @@ type Status struct {
 	Charging   *bool   `json:"charging"`
 	Network    *string `json:"network"`
 	AppVersion *string `json:"app_version"`
+	// TimeZone is an IANA name. Parents need it to show the schedule, which is in
+	// the device's local time.
+	TimeZone   *string `json:"time_zone"`
 	ReportedAt int64   `json:"reported_at"`
 }
 

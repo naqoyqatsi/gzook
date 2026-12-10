@@ -115,6 +115,11 @@ Decisions moved here from `open-questions.md`.
 - **P1. Parent app:** a Progressive Web App (PWA), so parents can use any
   platform with a modern browser, including iOS.
 - **Parent app stack:** Preact.
+- **Setup code.** The QR code for a new device contains
+  `<server URL>/#/join/<token>`. A browser opens it as a link, and the child app
+  reads the server's address and the token from it.
+- On an iPhone or iPad, the parent app must be added to the Home Screen before it
+  is connected. Otherwise it can't get pushes.
 
 ## Releases
 
@@ -163,6 +168,9 @@ Decisions moved here from `open-questions.md`.
   - Adding the same kind extends the current override. Adding the opposite kind
     replaces it: the new override starts now, and the remaining time of the old
     one is dropped.
+  - Bonus time on a phone that is already open is added after the next lock
+    would start: 30 minutes on a phone that is open until 21:00 keep it open
+    until 21:30. Break time on a locked phone works the same way.
   - "Back to schedule" clears the override early.
 - **Schedule.** Each device has its own schedule. Its entries have no names or
   types such as bedtime or school time. A parent can copy a schedule to

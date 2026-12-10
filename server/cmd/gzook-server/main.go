@@ -21,6 +21,7 @@ import (
 	"gzook/server/internal/api"
 	"gzook/server/internal/relay"
 	"gzook/server/internal/store"
+	"gzook/server/internal/web"
 )
 
 const usage = `Usage:
@@ -197,16 +198,20 @@ func serve(args []string) error {
 	}
 	go maintain(ctx, server, st)
 
-	web := &http.Server{
+	handler := http.NewServeMux()
+	handler.Handle("/rpc/", server.Handler())
+	handler.Handle("/ws", server.Handler())
+	handler.Handle("/", web.Handler())
+	listener := &http.Server{
 		Addr:              *listen,
-		Handler:           server.Handler(),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
 	failed := make(chan error, 1)
-	go func() { failed <- web.ListenAndServe() }()
+	go func() { failed <- listener.ListenAndServe() }()
 	slog.Info("listening", "address", *listen, "public_url", origin)
 
 	select {
@@ -218,7 +223,7 @@ func serve(args []string) error {
 	server.Close()
 	stopCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	return errors.Join(web.Shutdown(stopCtx), server.SaveTraffic(stopCtx))
+	return errors.Join(listener.Shutdown(stopCtx), server.SaveTraffic(stopCtx))
 }
 
 // maintain saves traffic counters and deletes expired logins every minute, and
