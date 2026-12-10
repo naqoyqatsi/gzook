@@ -101,6 +101,8 @@ switch() {
   if [[ -n $before ]]; then
     activate "$part" "$before" >/dev/null
     [[ $part != server ]] || restart || true
+    # A rollback must not pick it later.
+    ssh "$host" "rm -rf /opt/gzook/releases/$part/$v"
     fail "$part $v doesn't work, so $before is back. See ./live logs"
   fi
   fail "$part $v doesn't work. See ./live logs"
