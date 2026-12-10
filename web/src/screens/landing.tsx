@@ -192,12 +192,11 @@ function Change() {
       <h2>Plans change, and everyone knows</h2>
       <p class="l-lead">Sam finished homework early? Alex gives bonus time, Sam's phone opens within moments, and Kim gets a message about it.</p>
       <div class="l-net" ref={ref}>
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M15 25L50 50L85 50M50 50L15 75" /></svg>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M15 50L85 22M15 50L85 78" /></svg>
         {trip > 0 && !calm && <div key={trip} aria-hidden="true"><i class="l-dot to-child" /><i class="l-dot to-parent" /></div>}
-        <div class="l-node" style={{ left: "15%", top: "25%" }}><b>Alex</b><span>parent</span></div>
-        <div class="l-node" style={{ left: "15%", top: "75%" }}><b>Kim</b><span>parent</span></div>
-        <div class="l-node server" style={{ left: "50%", top: "50%" }}><b>gzook</b><span>server</span></div>
-        <div class={`l-node child ${open ? "unlocked" : "locked"}`} style={{ left: "85%", top: "50%" }}><b>Sam</b><span>{open ? "open" : "locked"}</span></div>
+        <div class="l-node" style={{ left: "15%", top: "50%" }}><b>Alex</b><span>parent</span></div>
+        <div class="l-node" style={{ left: "85%", top: "78%" }}><b>Kim</b><span>parent</span></div>
+        <div class={`l-node child ${open ? "unlocked" : "locked"}`} style={{ left: "85%", top: "22%" }}><b>Sam</b><span>{open ? "open" : "locked"}</span></div>
         <p class={`l-told ${arrived ? "shown" : ""}`} role="status">{arrived ? `Alex gave Sam ${what}` : ""}</p>
       </div>
       <button type="button" class="button" disabled={trip > 0 && !arrived} onClick={send}>{open ? "Start break time" : "Give bonus time"}</button>
