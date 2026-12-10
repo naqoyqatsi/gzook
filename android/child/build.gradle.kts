@@ -12,8 +12,26 @@ android {
         applicationId = "org.gzook.child"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        // `./live deploy childapp` numbers the releases.
+        versionCode = providers.gradleProperty("gzook.versionCode").orNull?.toInt() ?: 1
+        versionName = "1.0.${versionCode!! - 1}"
+    }
+
+    signingConfigs {
+        providers.environmentVariable("GZOOK_KEYSTORE").orNull?.let { keystore ->
+            create("release") {
+                storeFile = file(keystore)
+                storePassword = providers.environmentVariable("GZOOK_KEYSTORE_PASSWORD").get()
+                keyAlias = "gzook"
+                keyPassword = storePassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.findByName("release")
+        }
     }
 
     compileOptions {

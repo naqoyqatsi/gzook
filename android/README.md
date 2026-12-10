@@ -28,6 +28,21 @@ In the parent app, add a child and choose to connect their phone. "Copy the link
 instead" gives the link if the server offers no release of the child app. Only debug
 builds accept it over adb.
 
+## Release
+
+`../live deploy childapp` builds, signs and publishes the app. After that, the
+parent app shows the QR code that sets up a new phone.
+
+Every release must be signed with the same key. Without it, phones can't be updated
+and have to be reset. Create it once and keep a backup away from the server:
+
+```sh
+keytool -genkeypair -keystore ../gzook-release.jks -alias gzook -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Git ignores the file, but `git clean -x` deletes it. `GZOOK_KEYSTORE` names another
+file.
+
 ## License
 
 [GPL-3.0-or-later](LICENSE)

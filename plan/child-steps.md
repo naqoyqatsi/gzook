@@ -4,7 +4,7 @@
    connection, app list, status, notifications about changed rules.
 2. **Setup (done, except on a real phone):** setup by QR code, the APK download,
    and giving the phone back when it is removed or can't join.
-3. **First release:** the signing key, and `./live deploy childapp`.
+3. **First release:** `./live deploy childapp` is ready. It needs the signing key.
 4. **Reports and commands:** app usage, relayed notifications, uninstalling apps.
 5. **Listening:** WebRTC, with the notification that shows who is listening.
 6. **Updates:** installing new releases while the phone is idle and charging.

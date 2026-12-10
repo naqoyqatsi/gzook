@@ -242,8 +242,9 @@ If `command.finish` is called twice, the first result stays.
 - `release.latest` fails with `not_found` if the server has no release. `channel` is
   `stable`, `sha256` is in hex, and `url` is `/releases/<app>/<version_code>.apk`
   on the server.
-- The operator offers an APK with `gzook-server release add`. The server doesn't
-  check the APK's signature yet.
+- The operator offers an APK with `gzook-server release add`, which reads the version
+  from Gradle's `output-metadata.json`. The server doesn't check the APK's signature
+  yet.
 
 ### Setting up a child's phone
 

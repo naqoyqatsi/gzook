@@ -139,6 +139,51 @@ deploy_parentapp() {
   clean app
 }
 
+latest_childapp() { curl -fsS -m 10 -X POST -d '{"app":"child","channel":"stable"}' "https://$domain/rpc/release.latest" 2>/dev/null; }
+field() { sed -nE "s/.*\"$1\":\"?([^\",}]+).*/\1/p"; }
+
+deploy_childapp() {
+  local keystore=${GZOOK_KEYSTORE:-$root/gzook-release.jks} sdk code name apk cert known=$root/android/signing-certificate.sha256
+  local upload=/opt/gzook/releases/childapp before hash
+  [[ -f $keystore ]] || fail "The signing key $keystore doesn't exist. See android/README.md."
+  ssh "$host" sudo -n -l | grep -qF 'release add' ||
+    fail "The machine doesn't allow releases yet. Run ./live setup again."
+  server_works || fail "https://$domain doesn't answer."
+  before=$(latest_childapp | field version_code || true)
+  code=$((${before:-0} + 1)) name=1.0.${before:-0}
+  if [[ -z ${GZOOK_KEYSTORE_PASSWORD:-} ]]; then
+    read -rsp "Password of $keystore: " GZOOK_KEYSTORE_PASSWORD
+    echo
+  fi
+
+  say "Testing and building the child app $name"
+  (cd "$root/android" && GZOOK_KEYSTORE=$keystore GZOOK_KEYSTORE_PASSWORD=$GZOOK_KEYSTORE_PASSWORD \
+    JAVA_HOME=${GZOOK_JAVA_HOME:-/usr/lib/jvm/java-17-openjdk} \
+    ./gradlew --console=plain -q "-Pgzook.versionCode=$code" :child:testDebugUnitTest :child:assembleRelease)
+  apk=$root/android/child/build/outputs/apk/release/child-release.apk
+
+  # Phones accept an update only if it has the same certificate.
+  sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
+  cert=$("$(ls -d "$sdk"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$apk" |
+    sed -nE 's/.*certificate SHA-256 digest: ([0-9a-f]{64})$/\1/p' | head -1)
+  [[ -n $cert ]] || fail "The APK isn't signed."
+  if [[ -e $known ]]; then
+    [[ $(<"$known") == "$cert" ]] || fail "The APK is signed with another key than the releases before. Phones would reject it."
+  else
+    echo "$cert" >"$known"
+    echo "Wrote $known. Commit it, so that later releases are checked against it."
+  fi
+
+  say "Deploying the child app"
+  hash=$(sha256sum "$apk" | cut -d' ' -f1)
+  tar -C "$(dirname "$apk")" --mode=u=rwX,go=rX -cz child-release.apk output-metadata.json |
+    ssh "$host" "rm -rf $upload && mkdir $upload && tar -C $upload -xz &&
+      sudo -n -u gzook /opt/gzook/server/gzook-server release add -data /var/lib/gzook $upload && rm -r $upload"
+  [[ $(curl -fsS "$(latest_childapp | field url)" | sha256sum | cut -d' ' -f1) == "$hash" ]] ||
+    fail "The server offers something else than the new APK."
+  echo "childapp $name is online. The parent app now shows the setup code for new phones."
+}
+
 rollback() {
   local part=$1 before
   before=$(ssh "$host" "cd /opt/gzook/releases/$part && current=\$(basename \"\$(readlink /opt/gzook/$part)\") &&
@@ -158,8 +203,8 @@ case "${1:-} ${2:-}" in
   "setup ") setup ;;
   "deploy server") require_setup; deploy_server ;;
   "deploy parentapp") require_setup; deploy_parentapp ;;
-  "deploy childapp") fail "The child app can't be deployed yet." ;;
-  "deploy all") require_setup; deploy_server; deploy_parentapp; say "Skipped the child app, which can't be deployed yet" ;;
+  "deploy childapp") require_setup; deploy_childapp ;;
+  "deploy all") require_setup; deploy_server; deploy_parentapp; deploy_childapp ;;
   "rollback server") rollback server ;;
   "rollback parentapp") rollback app ;;
   "status ") status ;;

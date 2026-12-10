@@ -1,0 +1,3 @@
+# The key that signs the Android apps. Never commit it.
+*.jks
+*.keystore

@@ -2,7 +2,7 @@
 // Set GZOOK_SHOTS to a directory to keep screenshots.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -181,7 +181,9 @@ test("a family from setup to removal", { timeout: 180_000 }, async () => {
   await button(alex, "Show the code").click();
   await alex.getByText("doesn't offer the app").waitFor();
   await alex.keyboard.press("Escape");
-  execFileSync(binary, ["release", "add", "-data", data, "-version-code", "1", "-version-name", "1.0.0", binary]);
+  writeFileSync(join(work, "app.apk"), "an APK");
+  writeFileSync(join(work, "output-metadata.json"), JSON.stringify({ applicationId: "org.gzook.child", elements: [{ versionCode: 1, versionName: "1.0.0", outputFile: "app.apk" }] }));
+  execFileSync(binary, ["release", "add", "-data", data, work]);
   await button(alex, "Connect a phone").click();
   let token = await showCode(alex);
   await screenshot(alex, "connect");

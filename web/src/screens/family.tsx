@@ -200,7 +200,7 @@ function Connect({ member: m, close }: { member: Member; close: () => void }) {
         <ol>
           <li>Turn on the phone and stay on the first welcome screen.</li>
           <li>Tap an empty spot on that screen 6 times, until the phone offers to scan a code.</li>
-          <li>Scan this code and follow the steps on the phone.</li>
+          <li>Scan this code and follow the steps on the phone. Android says that the phone belongs to your organization. That means your family.</li>
         </ol>
       )}
       <div class="qr" role="img" aria-label="QR code" dangerouslySetInnerHTML={{ __html: qr.createSvgTag({ scalable: true, margin: 4 }) }} />

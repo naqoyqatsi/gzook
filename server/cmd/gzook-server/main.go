@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -29,8 +30,8 @@ const usage = `Usage:
   gzook-server serve [flags]          run the server
   gzook-server invite create [flags]  print an invite code for a new family
   gzook-server traffic [flags]        show the data volume of each family
-  gzook-server release add [flags] <APK>
-                                      offer a new version of an Android app
+  gzook-server release add [flags] <directory>
+                                      offer the APK that Gradle wrote to a directory
 
 Run a command with -h to see its flags. Each flag can also be set with an
 environment variable, for example GZOOK_PUBLIC_URL for -public-url.
@@ -112,20 +113,54 @@ func createInvite(args []string) error {
 	return nil
 }
 
+// apps are the Android apps by application ID.
+var apps = map[string]string{"org.gzook.child": "child", "org.gzook.launcher": "launcher"}
+
+// readBuild returns the APK in a directory that Gradle wrote, and what
+// output-metadata.json says about it.
+func readBuild(dir string) (store.Release, []byte, error) {
+	var r store.Release
+	text, err := os.ReadFile(filepath.Join(dir, "output-metadata.json"))
+	if err != nil {
+		return r, nil, err
+	}
+	var build struct {
+		ApplicationID string `json:"applicationId"`
+		Elements      []struct {
+			VersionCode int64  `json:"versionCode"`
+			VersionName string `json:"versionName"`
+			OutputFile  string `json:"outputFile"`
+		} `json:"elements"`
+	}
+	if err := json.Unmarshal(text, &build); err != nil {
+		return r, nil, fmt.Errorf("output-metadata.json: %w", err)
+	}
+	app, known := apps[build.ApplicationID]
+	if !known || len(build.Elements) != 1 || build.Elements[0].VersionCode <= 0 {
+		return r, nil, fmt.Errorf("%s doesn't hold one APK of a gzook app", dir)
+	}
+	e := build.Elements[0]
+	apk, err := os.ReadFile(filepath.Join(dir, filepath.Base(e.OutputFile)))
+	if err != nil {
+		return r, nil, err
+	}
+	hash := sha256.Sum256(apk)
+	return store.Release{App: app, VersionCode: e.VersionCode, VersionName: e.VersionName, SHA256: hash[:], Size: int64(len(apk)),
+		// The hash in the name keeps a rejected file from replacing an offered one.
+		Path: filepath.Join("releases", fmt.Sprintf("%s-%d-%x.apk", app, e.VersionCode, hash[:8]))}, apk, nil
+}
+
 // addRelease copies an APK to the data directory and offers it to devices.
 func addRelease(args []string) error {
 	flags := flag.NewFlagSet("release add", flag.ExitOnError)
 	data := dataFlag(flags)
-	app := flags.String("app", "child", "child or launcher")
-	code := flags.Int64("version-code", 0, "version code of the APK")
-	name := flags.String("version-name", "", "version name of the APK")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
-	if flags.NArg() != 1 || *code <= 0 || *name == "" || (*app != "child" && *app != "launcher") {
-		return errors.New("usage: gzook-server release add -version-code 1 -version-name 1.0.0 [-app child|launcher] <APK>")
+	if flags.NArg() != 1 {
+		return errors.New("usage: gzook-server release add [flags] <directory with the APK and output-metadata.json>")
 	}
-	apk, err := os.ReadFile(flags.Arg(0))
+	r, apk, err := readBuild(flags.Arg(0))
 	if err != nil {
 		return err
 	}
@@ -134,10 +169,6 @@ func addRelease(args []string) error {
 		return err
 	}
 	defer st.Close()
-	hash := sha256.Sum256(apk)
-	// The hash in the name keeps a rejected file from replacing an offered one.
-	r := store.Release{App: *app, VersionCode: *code, VersionName: *name, SHA256: hash[:], Size: int64(len(apk)),
-		Path: filepath.Join("releases", fmt.Sprintf("%s-%d-%x.apk", *app, *code, hash[:8]))}
 	if err := os.MkdirAll(filepath.Join(*data, "releases"), 0o700); err != nil {
 		return err
 	}
@@ -147,7 +178,7 @@ func addRelease(args []string) error {
 	if err := st.AddRelease(context.Background(), r); err != nil {
 		return err
 	}
-	fmt.Printf("%s %s (%d) is offered now.\n", *app, *name, *code)
+	fmt.Printf("%s %s (%d) is offered now.\n", r.App, r.VersionName, r.VersionCode)
 	return nil
 }
 
