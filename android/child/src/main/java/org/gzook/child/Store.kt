@@ -32,6 +32,11 @@ class Store(context: Context) {
         get() = read("reported_apps")
         set(value) = write("reported_apps", value)
 
+    /** What gzook told the child, newest first. */
+    var messages: List<Message>?
+        get() = read("messages")
+        set(value) = write("messages", value)
+
     private inline fun <reified T> read(key: String): T? =
         prefs.getString(key, null)?.let { json.decodeFromString<T>(it) }
 

@@ -1,9 +1,11 @@
 package org.gzook.child
 
 import android.app.Notification
+import android.app.PendingIntent
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.text.format.DateUtils
 import androidx.core.app.NotificationCompat
 import java.time.Instant
@@ -11,8 +13,8 @@ import java.time.Instant
 object Notifications {
     const val PLAN_ID = 1
     private const val CHANGES_ID = 2
-    private const val PLAN = "plan"
-    private const val CHANGES = "changes"
+    const val PLAN = "plan"
+    const val CHANGES = "changes"
 
     fun createChannels(context: Context) = manager(context).createNotificationChannels(
         listOf(
@@ -22,31 +24,41 @@ object Notifications {
     )
 
     /** The notification that always shows the phone's mode. */
-    fun plan(context: Context, plan: Plan?): Notification {
+    fun plan(context: Context, plan: Plan?): Notification =
+        NotificationCompat.Builder(context, PLAN)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(planText(context, plan) ?: context.getString(R.string.app_name))
+            .setOngoing(true)
+            .setShowWhen(false)
+            .setContentIntent(openApp(context))
+            .build()
+
+    /** The phone's mode and until when, or null before the first rules. */
+    fun planText(context: Context, plan: Plan?): String? {
         val until = plan?.until?.let { time(context, it) }
-        val title = when (plan?.mode) {
-            null -> context.getString(R.string.app_name)
+        return when (plan?.mode) {
+            null -> null
             Mode.UNLOCKED -> until?.let { context.getString(R.string.plan_unlocked_until, it) } ?: context.getString(R.string.plan_unlocked)
             Mode.LOCKED -> until?.let { context.getString(R.string.plan_locked_until, it) } ?: context.getString(R.string.plan_locked)
         }
-        return NotificationCompat.Builder(context, PLAN)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
-            .setOngoing(true)
-            .setShowWhen(false)
-            .build()
     }
+
+    /** Channels by id, for the Preferences screen. */
+    val channels = listOf(PLAN to R.string.channel_plan, CHANGES to R.string.channel_changes)
 
     fun showPlan(context: Context, plan: Plan?) = manager(context).notify(PLAN_ID, plan(context, plan))
 
     fun showChanges(context: Context, changes: List<RuleChange>, apps: Apps) {
         if (changes.isEmpty()) return
         val text = changes.joinToString("\n") { describe(context, it, apps) }
+        val title = context.getString(R.string.changes_title)
+        context.app.messages.add(title, text)
         manager(context).notify(
             CHANGES_ID,
             NotificationCompat.Builder(context, CHANGES)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(context.getString(R.string.changes_title))
+                .setContentIntent(openApp(context))
+                .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .build(),
@@ -56,11 +68,14 @@ object Notifications {
     /** Tells the child that gzook no longer manages the phone. */
     fun showLeft(context: Context, removed: Boolean) {
         val text = context.getString(if (removed) R.string.left_removed else R.string.left_not_joined)
+        val title = context.getString(if (removed) R.string.left_removed_title else R.string.left_not_joined_title)
+        context.app.messages.add(title, text)
         manager(context).notify(
             CHANGES_ID,
             NotificationCompat.Builder(context, CHANGES)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(context.getString(if (removed) R.string.left_removed_title else R.string.left_not_joined_title))
+                .setContentIntent(openApp(context))
+                .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .build(),
@@ -90,6 +105,10 @@ object Notifications {
         val day = if (DateUtils.isToday(ms)) 0 else DateUtils.FORMAT_SHOW_WEEKDAY
         return DateUtils.formatDateTime(context, ms, DateUtils.FORMAT_SHOW_TIME or day)
     }
+
+    private fun openApp(context: Context) = PendingIntent.getActivity(
+        context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+    )
 
     private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
 }

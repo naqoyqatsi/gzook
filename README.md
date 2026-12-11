@@ -12,7 +12,7 @@ See it at [gzook.am](https://gzook.am), where you can also try an example day.
 |---|---|---|
 | Server, in Go | [`server`](server) | works |
 | Parent app, a web app in Preact | [`web`](web) | works |
-| Child app for Android | [`android`](android) | in progress |
+| Child app and launcher for Android | [`android`](android) | in progress |
 
 ## What it does
 

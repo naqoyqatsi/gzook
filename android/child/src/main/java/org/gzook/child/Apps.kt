@@ -9,15 +9,15 @@ import android.provider.Settings
 import android.telecom.TelecomManager
 import android.view.inputmethod.InputMethodManager
 
-/** The apps on the phone that have an icon, including those that gzook hides. */
+/** The apps on the phone that have an icon, including those that gzook hides, but not gzook's own apps. */
 class Apps(private val context: Context) {
     private val packages = context.packageManager
 
     fun packageNames(): Set<String> =
-        launcherActivities().map { it.activityInfo.packageName }.toSet() - context.packageName
+        launcherActivities().map { it.activityInfo.packageName }.filterNot(::isGzook).toSet()
 
     fun list(): List<InstalledApp> = launcherActivities()
-        .filter { it.activityInfo.packageName != context.packageName }
+        .filterNot { isGzook(it.activityInfo.packageName) }
         .distinctBy { it.activityInfo.packageName }
         .map {
             val info = it.activityInfo.applicationInfo

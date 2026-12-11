@@ -12,7 +12,9 @@ class App : Application() {
     val store by lazy { Store(this) }
     val apps by lazy { Apps(this) }
     val enforcer by lazy { Enforcer(this, store, apps) }
-    val connection by lazy { Connection(this, store, apps, enforcer) }
+    val installer by lazy { Installer(this) }
+    val messages by lazy { MessageLog(store) }
+    val connection by lazy { Connection(this, store, apps, enforcer, installer) }
     private val worker = Executors.newSingleThreadExecutor()
 
     override fun onCreate() {
@@ -26,6 +28,9 @@ class App : Application() {
         }
     }
 
+    /** Runs [task] on the thread that applies the rules. */
+    fun background(task: () -> Unit) = worker.execute(task)
+
     /** Joins a family with a setup code, such as the one from the setup wizard. */
     fun join(link: String?) {
         if (link == null || SetupCode.parse(link) == null) return
@@ -34,11 +39,12 @@ class App : Application() {
         connection.sync()
     }
 
-    /** Applies the rules to new apps and tells the parents about them. */
+    /** Applies the rules to new apps, locks in new gzook apps and tells the parents about the apps. */
     private fun watchApps() {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 worker.execute {
+                    Restrictions.apply(this@App)
                     enforcer.apply()
                     if (apps.list() != store.reportedApps) connection.sync()
                 }

@@ -7,8 +7,10 @@ requirements.
 
 These come from the rewrite brief and are not open:
 
-- Gzook Child stays the Device Owner (DO) app, with no UI of its own.
-- The launcher is optional and ships as a separate APK.
+- Gzook Child stays the Device Owner (DO) app. It has its own screens: the
+  phone's mode, gzook's messages, preferences, the gzook apps and About.
+- The launcher ships as a separate APK. The server offers it, and the DO app
+  installs it and makes it the home screen for good.
 - Family data lives in a central database on the server.
 - The server is open source. Anyone can run it on their own hardware and point
   Gzook Child and Gzook Parent at it.
@@ -115,13 +117,13 @@ published on Codeberg.
 
 ### 2.3 Launcher APK
 
-- **C10. How the launcher talks to the DO app.** For example, a bound service
-  protected by a signature permission, which means both apps need the same
-  signing key. Could third-party launchers also be allowed?
-- **C11. Is the launcher optional?** Can the DO app force it as the default
-  home app?
-- **C12. Launcher settings.** Are favorites and themes set by the parent
-  remotely, or only on the phone?
+- **C10. How the launcher talks to the DO app.** Decided: a content provider
+  that only apps signed with gzook's key may read (`org.gzook.permission.STATE`).
+  Third-party launchers aren't allowed.
+- **C11. Is the launcher optional?** Decided: no. The DO app installs it and
+  sets it as the persistent home app, so Settings can't change it.
+- **C12. Launcher settings.** Decided: the child chooses favorites and the clock
+  format on the phone. There are no themes.
 
 ### 2.4 Listening (child side)
 

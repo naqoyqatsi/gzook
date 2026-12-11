@@ -4,3 +4,4 @@
 @DEPLOYER@ ALL=(gzook) NOPASSWD: /opt/gzook/server/gzook-server invite create -data /var/lib/gzook
 @DEPLOYER@ ALL=(gzook) NOPASSWD: /opt/gzook/server/gzook-server traffic -data /var/lib/gzook
 @DEPLOYER@ ALL=(gzook) NOPASSWD: /opt/gzook/server/gzook-server release add -data /var/lib/gzook /opt/gzook/releases/childapp
+@DEPLOYER@ ALL=(gzook) NOPASSWD: /opt/gzook/server/gzook-server release add -data /var/lib/gzook /opt/gzook/releases/launcherapp

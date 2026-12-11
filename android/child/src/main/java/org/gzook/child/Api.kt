@@ -1,6 +1,8 @@
 package org.gzook.child
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import okhttp3.Call
 import okhttp3.Callback
@@ -10,7 +12,10 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import java.io.File
 import java.io.IOException
+import java.security.DigestInputStream
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -39,6 +44,22 @@ class Api(val server: String) {
 
     suspend fun reportApps(apps: List<InstalledApp>) {
         call<_, Empty>("report.apps", AppsParams(apps))
+    }
+
+    /** The latest version of each gzook app. Needs no login. */
+    suspend fun releases(): List<Release> = call<_, ReleaseList>("release.list", ReleaseListParams("stable")).apps
+
+    /** Saves what [url] holds in [file] and returns its SHA-256 in hex. */
+    suspend fun download(url: String, file: File): String = withContext(Dispatchers.IO) {
+        val digest = MessageDigest.getInstance("SHA-256")
+        downloads.newCall(Request.Builder().url(url).build()).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("$url: status ${response.code}")
+            file.parentFile?.mkdirs()
+            DigestInputStream(response.body!!.byteStream(), digest).use { input ->
+                file.outputStream().use { input.copyTo(it) }
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     /** Opens the WebSocket. The server answers the token with the event `ready`. */
@@ -82,6 +103,11 @@ class Api(val server: String) {
         private val client = OkHttpClient.Builder()
             .callTimeout(30, TimeUnit.SECONDS)
             .pingInterval(5, TimeUnit.MINUTES)
+            .build()
+
+        /** A phone with a slow connection needs more time for an APK than for a call. */
+        private val downloads = client.newBuilder()
+            .callTimeout(30, TimeUnit.MINUTES)
             .build()
     }
 }

@@ -1,6 +1,6 @@
-// Runs the real server and the debug build of the child app on an emulator or a
-// test phone without accounts, which becomes managed by gzook:
-//   ./gradlew :child:assembleDebug && node --test test/e2e.mjs
+// Runs the real server and the debug builds of the child app and the launcher on an
+// emulator or a test phone without accounts, which becomes managed by gzook:
+//   ./gradlew :child:assembleDebug :launcher:assembleDebug && node --test test/e2e.mjs
 // ADB_SERIAL chooses the device.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
@@ -17,6 +17,7 @@ const work = mkdtempSync(join(tmpdir(), "gzook-android-"));
 const binary = join(work, "gzook-server");
 const data = join(work, "data");
 const app = "org.gzook.child";
+const launcher = "org.gzook.launcher";
 const game = "com.android.calendar";
 let server, token, child;
 
@@ -75,6 +76,9 @@ before(async () => {
   execFileSync("go", ["build", "-o", binary, "./cmd/gzook-server"], { cwd: join(root, "server"), stdio: "inherit" });
   await startServer();
   adb("reverse", `tcp:${port}`, `tcp:${port}`);
+  // The phone installs the launcher from the server by itself.
+  execFileSync(binary, ["release", "add", "-data", data, join(root, "android/launcher/build/outputs/apk/debug")], { stdio: "inherit" });
+  try { adb("uninstall", launcher); } catch { /* not installed */ }
   adb("install", "-r", "-t", join(root, "android/child/build/outputs/apk/debug/child-debug.apk"));
   manage();
 
@@ -101,9 +105,20 @@ test("joins and reports", async () => {
   child = (await until("the phone to join", device)).device_id;
   const status = await until("a status", async () => (await device()).last_status);
   assert.equal(status.app_version, "1.0.0");
-  const apps = await until("the apps", async () => (await rpc("apps.get", { device_id: child })).apps);
+  const apps = await until("the apps", async () => { const { apps } = await rpc("apps.get", { device_id: child }); return apps.length && apps; });
   assert(apps.some((a) => a.package === game), JSON.stringify(apps));
   assert(!apps.some((a) => a.package === app));
+});
+
+test("installs the launcher and makes it the home screen for good", async () => {
+  await until("the launcher", () => shell("pm list packages").includes(`package:${launcher}`), 60);
+  const home = () => shell("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME");
+  await until("the launcher as home", () => home().includes(`${launcher}/.HomeActivity`));
+  assert.match(shell(`pm uninstall ${launcher} || true`), /Failure/);
+  const { apps } = await rpc("apps.get", { device_id: child });
+  assert(!apps.some((a) => a.package === launcher), "gzook's own apps aren't reported");
+  shell("input keyevent KEYCODE_HOME");
+  await until("the launcher on screen", () => shell("dumpsys activity activities").match(/topResumedActivity.*org\.gzook\.launcher/));
 });
 
 test("locks and opens on the schedule within 2 seconds", async () => {
@@ -168,6 +183,7 @@ test("a removed phone is free again", async () => {
   assert(!shell("dumpsys user").includes("no_factory_reset"));
   await until("a notification", () => notifications().includes("This phone has left the family"));
   await until("the service to stop", () => !shell(`dumpsys activity services ${app}`).includes("ConnectionService"));
+  assert.match(shell(`pm uninstall ${launcher}`), /Success/);
 });
 
 test("a phone with a rejected setup code is free again", async () => {

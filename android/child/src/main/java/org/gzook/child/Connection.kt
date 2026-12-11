@@ -22,7 +22,13 @@ import java.time.Instant
 import java.time.ZoneId
 
 /** Joins the family, keeps the WebSocket open, and exchanges rules and reports with the server. */
-class Connection(private val context: Context, private val store: Store, private val apps: Apps, private val enforcer: Enforcer) {
+class Connection(
+    private val context: Context,
+    private val store: Store,
+    private val apps: Apps,
+    private val enforcer: Enforcer,
+    private val installer: Installer,
+) {
     private val syncs = Channel<Unit>(Channel.CONFLATED)
 
     /** Loads the rules and sends reports now, or connects now if the phone is waiting to try again. */
@@ -93,6 +99,7 @@ class Connection(private val context: Context, private val store: Store, private
                     "ready", "sync" -> {
                         loadRules(api, identity)
                         report(api)
+                        installer.check(api)
                         onReady()
                     }
                     "rules.changed" -> loadRules(api, identity)

@@ -42,6 +42,8 @@ class ContractTest {
         check<Rules>(example("rules.get", "result"))
         check<StatusParams>(example("report.status", "params"))
         check<AppsParams>(example("report.apps", "params"))
+        check<ReleaseListParams>(example("release.list", "params"))
+        check<ReleaseList>(example("release.list", "result"))
     }
 
     @Test

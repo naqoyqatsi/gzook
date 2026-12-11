@@ -41,6 +41,7 @@ class Enforcer(private val context: Context, private val store: Store, private v
         }
         plan.until?.let { Alarms.setModeChange(context, it) } ?: Alarms.cancelModeChange(context)
         _plan.value = plan
+        StateProvider.changed(context)
     }
 
     /** Forgets the rules and gives all apps back. */
@@ -54,6 +55,7 @@ class Enforcer(private val context: Context, private val store: Store, private v
         }
         Alarms.cancelModeChange(context)
         _plan.value = null
+        StateProvider.changed(context)
     }
 
     private fun hide(managed: Set<String>, hidden: Set<String>) {

@@ -97,6 +97,23 @@ data class InstalledApp(
 )
 
 @Serializable
+data class ReleaseListParams(val channel: String)
+
+@Serializable
+data class ReleaseList(val apps: List<Release>)
+
+/** The latest version of a gzook app. [app] is its short name, such as `launcher`. */
+@Serializable
+data class Release(
+    val app: String,
+    @SerialName("version_code") val versionCode: Long,
+    @SerialName("version_name") val versionName: String,
+    val sha256: String,
+    val size: Long,
+    val url: String,
+)
+
+@Serializable
 class Empty
 
 @Serializable

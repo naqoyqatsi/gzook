@@ -1,15 +1,24 @@
 # gzook for Android
 
-`child` is the app on the child's phone. It is Device Owner and has no screens of
-its own. The build steps are in `../plan/child-steps.md`.
+| Module | What |
+|---|---|
+| `child` | gzook on the child's phone. It is Device Owner, follows the rules, and shows the phone's mode, gzook's messages, preferences, the gzook apps and About. |
+| `launcher` | gzook launcher, the child's home screen: the clock and the mode above a torn edge, up to 8 favorite apps below it, and all apps with the most used first. The child chooses the theme, font, text size and whether icons show. |
+| `design` | The look both apps share: plain colors that follow the system's dark mode. |
+
+The child app installs every app the server offers (`release.list`) and keeps it up
+to date, but only an app signed with its own key. It makes the launcher the home
+screen, so that it can't be changed in Settings, and blocks uninstalling it. The
+launcher reads the mode from the child app's `StateProvider`, which only apps signed
+with gzook's key may read. The build steps are in `../plan/child-steps.md`.
 
 It needs JDK 17 and the Android SDK; `local.properties` names the SDK's directory
 (`sdk.dir=...`).
 
 ```sh
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk
-./gradlew :child:testDebugUnitTest
-./gradlew :child:assembleDebug && node --test test/e2e.mjs
+./gradlew :child:testDebugUnitTest :launcher:testDebugUnitTest
+./gradlew :child:assembleDebug :launcher:assembleDebug && node --test test/e2e.mjs
 ```
 
 The second test needs Go, Node and an emulator or a test phone without accounts.
@@ -22,7 +31,10 @@ the phone.
 adb install -t child/build/outputs/apk/debug/child-debug.apk
 adb shell dpm set-device-owner org.gzook.child/.AdminReceiver
 adb shell "am broadcast -n org.gzook.child/.JoinReceiver -e link '<link from the parent app>'"
+adb install -t launcher/build/outputs/apk/debug/launcher-debug.apk
 ```
+
+On a real setup, the child app installs the launcher from the server by itself.
 
 In the parent app, add a child and choose to connect their phone. "Copy the link
 instead" gives the link if the server offers no release of the child app. Only debug
@@ -30,11 +42,12 @@ builds accept it over adb.
 
 ## Release
 
-`../live deploy childapp` builds, signs and publishes the app. After that, the
-parent app shows the QR code that sets up a new phone.
+`../live deploy childapp` builds, signs and publishes the child app. After that, the
+parent app shows the QR code that sets up a new phone. `../live deploy launcherapp`
+publishes the launcher, and phones install it the next time they connect.
 
-Every release must be signed with the same key. Without it, phones can't be updated
-and have to be reset. Create it once and keep a backup away from the server:
+Every release of both apps must be signed with the same key. Without it, phones can't
+be updated and have to be reset, and the child app refuses to install the launcher. Create it once and keep a backup away from the server:
 
 ```sh
 keytool -genkeypair -keystore ../gzook-release.jks -alias gzook -keyalg RSA -keysize 4096 -validity 10000
@@ -42,6 +55,12 @@ keytool -genkeypair -keystore ../gzook-release.jks -alias gzook -keyalg RSA -key
 
 Git ignores the file, but `git clean -x` deletes it. `GZOOK_KEYSTORE` names another
 file.
+
+## Fonts
+
+The launcher bundles DM Sans, Manrope and Space Grotesk from
+[Google Fonts](https://fonts.google.com), under the SIL Open Font License 1.1
+(`launcher/src/main/res/font`).
 
 ## License
 

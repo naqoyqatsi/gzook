@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">gzook launcher</string>
+
+    <string name="mode_locked">Locked</string>
+    <string name="mode_locked_until">Locked until %s</string>
+    <string name="mode_open">Open</string>
+    <string name="mode_open_until">Open until %s</string>
+
+    <string name="all_apps">All apps</string>
+    <string name="most_used">Most used</string>
+    <string name="home_empty">Swipe up for all your apps. Tap the star next to an app to put it here.</string>
+    <string name="home_actions">Touch and hold for settings</string>
+
+    <string name="search">Search apps</string>
+    <string name="search_none">No app matches \"%s\".</string>
+    <string name="add_favorite">Put %s on the home screen</string>
+    <string name="remove_favorite">Take %s off the home screen</string>
+
+    <string name="locked_title">%s is locked</string>
+    <string name="locked_until">It opens again at %s.</string>
+    <string name="locked_body">It opens again when your parents allow it.</string>
+    <string name="ok">OK</string>
+
+    <string name="full_title">Your home screen is full</string>
+    <string name="full_body">It holds 8 apps. Take one off to make room.</string>
+    <string name="full_edit">Edit home screen</string>
+
+    <string name="settings">Home screen</string>
+    <string name="back">Back</string>
+    <string name="settings_apps">Apps on the home screen</string>
+    <string name="settings_apps_empty">No apps yet. On the home screen, swipe left and tap the star next to an app.</string>
+    <string name="move_up">Move %s up</string>
+    <string name="move_down">Move %s down</string>
+    <string name="remove">Remove</string>
+    <string name="settings_clock">Clock</string>
+    <string name="clock_system">Like the phone</string>
+    <string name="clock_24">24-hour</string>
+    <string name="clock_12">12-hour</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_gzook">gzook</string>
+    <string name="theme_night">Night</string>
+    <string name="theme_paper">Paper</string>
+    <string name="theme_sage">Sage</string>
+    <string name="theme_graphite">Graphite</string>
+    <string name="theme_wallpaper">Wallpaper</string>
+    <string name="settings_look">Look</string>
+    <string name="show_icons">App icons</string>
+    <string name="show_icons_body">On the home screen and in the app list</string>
+    <string name="settings_icon_pack">Icon pack</string>
+    <string name="icon_pack_body">Gives your apps a different look.</string>
+    <string name="icon_pack_none_installed">Install an icon pack, such as Arcticons, to give your apps a different look.</string>
+    <string name="icon_pack_off">The apps\' own icons</string>
+    <string name="settings_most_used">Most used apps</string>
+    <string name="settings_most_used_body">Shown at the top of the app list, above all apps from A to Z.</string>
+    <string name="most_used_off">Don\'t show</string>
+    <plurals name="most_used_count">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+    <string name="settings_font">Font</string>
+    <string name="font_system">Like the phone</string>
+    <string name="font_dm_sans">DM Sans</string>
+    <string name="font_manrope">Manrope</string>
+    <string name="font_space_grotesk">Space Grotesk</string>
+    <string name="font_condensed">Condensed</string>
+    <string name="font_serif">Serif</string>
+    <string name="font_mono">Monospace</string>
+    <string name="settings_text_size">Text size</string>
+    <string name="settings_text_size_body">On the home screen and in the app list</string>
+    <string name="size_small">Small</string>
+    <string name="size_normal">Normal</string>
+    <string name="size_large">Large</string>
+    <string name="size_largest">Largest</string>
+    <string name="settings_gzook">gzook</string>
+    <string name="settings_gzook_body">Messages, notifications and about</string>
+</resources>

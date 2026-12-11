@@ -13,7 +13,8 @@ usage() {
   cat <<END
 Usage:
   ./live setup                                      prepare the machine (once; asks for the sudo password)
-  ./live deploy server|childapp|parentapp|all       test, build and put online
+  ./live deploy server|childapp|launcherapp|parentapp|all
+                                                    test, build and put online
   ./live rollback server|parentapp                  go back to the version before
   ./live status                                     show what is running
   ./live check                                      try the live site in Chrome with a temporary family
@@ -139,28 +140,30 @@ deploy_parentapp() {
   clean app
 }
 
-latest_childapp() { curl -fsS -m 10 -X POST -d '{"app":"child","channel":"stable"}' "https://$domain/rpc/release.latest" 2>/dev/null; }
+latest_release() { curl -fsS -m 10 -X POST -d "{\"app\":\"$1\",\"channel\":\"stable\"}" "https://$domain/rpc/release.latest" 2>/dev/null; }
 field() { sed -nE "s/.*\"$1\":\"?([^\",}]+).*/\1/p"; }
 
-deploy_childapp() {
-  local keystore=${GZOOK_KEYSTORE:-$root/gzook-release.jks} sdk code name apk cert known=$root/android/signing-certificate.sha256
-  local upload=/opt/gzook/releases/childapp before hash
+# Builds, signs and publishes an Android app: child or launcher. Phones install
+# the launcher only if it is signed with the same key as the child app.
+deploy_androidapp() {
+  local app=$1 keystore=${GZOOK_KEYSTORE:-$root/gzook-release.jks} sdk code name apk cert known=$root/android/signing-certificate.sha256
+  local upload=/opt/gzook/releases/${app}app before hash
   [[ -f $keystore ]] || fail "The signing key $keystore doesn't exist. See android/README.md."
-  ssh "$host" sudo -n -l | grep -qF 'release add' ||
+  ssh "$host" sudo -n -l | grep -qF "release add -data /var/lib/gzook $upload" ||
     fail "The machine doesn't allow releases yet. Run ./live setup again."
   server_works || fail "https://$domain doesn't answer."
-  before=$(latest_childapp | field version_code || true)
+  before=$(latest_release "$app" | field version_code || true)
   code=$((${before:-0} + 1)) name=1.0.${before:-0}
   if [[ -z ${GZOOK_KEYSTORE_PASSWORD:-} ]]; then
     read -rsp "Password of $keystore: " GZOOK_KEYSTORE_PASSWORD
     echo
   fi
 
-  say "Testing and building the child app $name"
+  say "Testing and building the $app app $name"
   (cd "$root/android" && GZOOK_KEYSTORE=$keystore GZOOK_KEYSTORE_PASSWORD=$GZOOK_KEYSTORE_PASSWORD \
     JAVA_HOME=${GZOOK_JAVA_HOME:-/usr/lib/jvm/java-17-openjdk} \
-    ./gradlew --console=plain -q "-Pgzook.versionCode=$code" :child:testDebugUnitTest :child:assembleRelease)
-  apk=$root/android/child/build/outputs/apk/release/child-release.apk
+    ./gradlew --console=plain -q "-Pgzook.versionCode=$code" ":$app:testDebugUnitTest" ":$app:assembleRelease")
+  apk=$root/android/$app/build/outputs/apk/release/$app-release.apk
 
   # Phones accept an update only if it has the same certificate.
   sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
@@ -174,14 +177,18 @@ deploy_childapp() {
     echo "Wrote $known. Commit it, so that later releases are checked against it."
   fi
 
-  say "Deploying the child app"
+  say "Deploying the $app app"
   hash=$(sha256sum "$apk" | cut -d' ' -f1)
-  tar -C "$(dirname "$apk")" --mode=u=rwX,go=rX -cz child-release.apk output-metadata.json |
+  tar -C "$(dirname "$apk")" --mode=u=rwX,go=rX -cz "$app-release.apk" output-metadata.json |
     ssh "$host" "rm -rf $upload && mkdir $upload && tar -C $upload -xz &&
       sudo -n -u gzook /opt/gzook/server/gzook-server release add -data /var/lib/gzook $upload && rm -r $upload"
-  [[ $(curl -fsS "$(latest_childapp | field url)" | sha256sum | cut -d' ' -f1) == "$hash" ]] ||
+  [[ $(curl -fsS "$(latest_release "$app" | field url)" | sha256sum | cut -d' ' -f1) == "$hash" ]] ||
     fail "The server offers something else than the new APK."
-  echo "childapp $name is online. The parent app now shows the setup code for new phones."
+  if [[ $app == child ]]; then
+    echo "childapp $name is online. The parent app now shows the setup code for new phones."
+  else
+    echo "${app}app $name is online. Phones install it the next time they connect."
+  fi
 }
 
 rollback() {
@@ -203,8 +210,9 @@ case "${1:-} ${2:-}" in
   "setup ") setup ;;
   "deploy server") require_setup; deploy_server ;;
   "deploy parentapp") require_setup; deploy_parentapp ;;
-  "deploy childapp") require_setup; deploy_childapp ;;
-  "deploy all") require_setup; deploy_server; deploy_parentapp; deploy_childapp ;;
+  "deploy childapp") require_setup; deploy_androidapp child ;;
+  "deploy launcherapp") require_setup; deploy_androidapp launcher ;;
+  "deploy all") require_setup; deploy_server; deploy_parentapp; deploy_androidapp child; deploy_androidapp launcher ;;
   "rollback server") rollback server ;;
   "rollback parentapp") rollback app ;;
   "status ") status ;;

@@ -23,4 +23,56 @@
     <string name="left_removed">It no longer follows a plan. You can uninstall gzook.</string>
     <string name="left_not_joined_title">Setup didn\'t finish</string>
     <string name="left_not_joined">The setup code has expired or was already used. Ask a parent to reset the phone and scan a new code.</string>
+
+    <string name="app_launcher">gzook launcher</string>
+
+    <string name="message_installed_title">A gzook app was installed</string>
+    <string name="message_installed">%s is on this phone now.</string>
+
+    <string name="home_not_joined">This phone isn\'t set up yet</string>
+    <string name="home_not_joined_body">A parent sets it up with the QR code from the gzook parent app.</string>
+    <string name="home_waiting">Waiting for the plan from your parents</string>
+    <string name="home_section">gzook</string>
+
+    <string name="messages">Messages</string>
+    <string name="messages_none">No messages</string>
+    <string name="messages_empty">When your plan changes, gzook tells you here.</string>
+    <string name="messages_kept">Messages are kept for 7 days.</string>
+    <string name="messages_clear">Clear messages</string>
+
+    <string name="preferences">Preferences</string>
+    <string name="preferences_body">Notifications, home screen and Android settings</string>
+    <string name="preferences_notifications">Notifications</string>
+    <string name="preferences_notifications_body">Choose how gzook\'s notifications sound and look.</string>
+    <string name="preferences_phone">Phone</string>
+    <string name="preferences_home_screen">Home screen</string>
+    <string name="preferences_home_screen_body">Favorite apps and clock</string>
+    <string name="preferences_android">Android settings</string>
+    <string name="preferences_android_body">Wi-Fi, sound, display and more</string>
+
+    <string name="apps">gzook apps</string>
+    <string name="apps_body">Installed and kept up to date by gzook</string>
+    <string name="apps_intro">gzook installs these apps from your family\'s server and keeps them up to date.</string>
+    <string name="apps_this_app">This app, version %s</string>
+    <string name="apps_none">No other apps yet. gzook checks again every time it connects.</string>
+    <string name="apps_installing">Installing version %s…</string>
+    <string name="apps_failed">Not installed: %s</string>
+    <string name="apps_current">Version %s, up to date</string>
+    <string name="apps_waiting">Version %s is installed at the next check</string>
+
+    <string name="about">About</string>
+    <string name="about_body">Version %s</string>
+    <string name="about_version">Version</string>
+    <string name="about_phone">This phone</string>
+    <string name="about_server">Server</string>
+    <string name="about_no_server">None yet</string>
+    <string name="about_device">Device id</string>
+    <string name="about_privacy">What your parents see</string>
+    <string name="about_privacy_body">Your parents see the plan for this phone, its battery, network and gzook version, and which apps are installed.</string>
+    <string name="about_code">Open source</string>
+    <string name="about_license">gzook is free software under the GNU General Public License, version 3. Anyone can read its code.</string>
+    <string name="about_source">Source code</string>
+    <string name="about_debug">Debug build</string>
+    <string name="about_release">Give up Device Owner</string>
+    <string name="about_release_body">Lifts the rules and restrictions, so the phone can leave gzook without a reset.</string>
 </resources>

@@ -1,0 +1,226 @@
+package org.gzook.child
+
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.text.format.DateUtils
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.gzook.design.Card
+import org.gzook.design.GzookTheme
+import org.gzook.design.ListRow
+import org.gzook.design.ModePanel
+import org.gzook.design.Note
+import org.gzook.design.Screen
+import org.gzook.design.Section
+
+private enum class Page { HOME, MESSAGES, PREFERENCES, APPS, ABOUT }
+
+/** gzook's own screens: the phone's mode, gzook's messages, preferences, the gzook apps and About. */
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        setContent {
+            GzookTheme {
+                var page by rememberSaveable { mutableStateOf(Page.HOME) }
+                val home = { page = Page.HOME }
+                when (page) {
+                    Page.HOME -> HomePage { page = it }
+                    Page.MESSAGES -> MessagesPage(home)
+                    Page.PREFERENCES -> PreferencesPage(home)
+                    Page.APPS -> AppsPage(home)
+                    Page.ABOUT -> AboutPage(home)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomePage(open: (Page) -> Unit) {
+    val context = LocalContext.current
+    val app = context.app
+    val plan by app.enforcer.plan.collectAsStateWithLifecycle()
+    val messages by app.messages.messages.collectAsStateWithLifecycle()
+    val joined = app.store.identity != null
+    Screen(stringResource(R.string.app_name), onBack = null) {
+        if (!joined) {
+            ModePanel(stringResource(R.string.home_not_joined), stringResource(R.string.home_not_joined_body), locked = null)
+        } else {
+            val text = Notifications.planText(context, plan)
+            ModePanel(text ?: stringResource(R.string.home_waiting), null, locked = plan?.mode?.let { it == Mode.LOCKED })
+        }
+        Section(stringResource(R.string.home_section))
+        Card {
+            ListRow(
+                stringResource(R.string.messages),
+                messages.firstOrNull()?.title ?: stringResource(R.string.messages_none),
+                onClick = { open(Page.MESSAGES) },
+            )
+            ListRow(stringResource(R.string.preferences), stringResource(R.string.preferences_body), onClick = { open(Page.PREFERENCES) })
+            ListRow(stringResource(R.string.apps), stringResource(R.string.apps_body), onClick = { open(Page.APPS) })
+            ListRow(stringResource(R.string.about), stringResource(R.string.about_body, BuildConfig.VERSION_NAME), onClick = { open(Page.ABOUT) })
+        }
+    }
+}
+
+@Composable
+private fun MessagesPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val log = context.app.messages
+    val messages by log.messages.collectAsStateWithLifecycle()
+    Screen(stringResource(R.string.messages), onBack, stringResource(R.string.app_name)) {
+        if (messages.isEmpty()) {
+            Note(stringResource(R.string.messages_empty))
+        }
+        if (messages.isNotEmpty()) {
+            Card {
+                for (message in messages) {
+                    val time = DateUtils.getRelativeDateTimeString(
+                        context, message.time * 1000, DateUtils.MINUTE_IN_MILLIS, DateUtils.WEEK_IN_MILLIS, 0,
+                    )
+                    ListRow(message.title, "${message.text}\n$time")
+                }
+            }
+        }
+        if (messages.isNotEmpty()) {
+            Note(stringResource(R.string.messages_kept))
+            TextButton(onClick = log::clear) { Text(stringResource(R.string.messages_clear)) }
+        }
+    }
+}
+
+@Composable
+private fun PreferencesPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    fun open(intent: Intent) = try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+    }
+    val launcher = context.app.installer.installedVersion(Restrictions.LAUNCHER) != null
+    Screen(stringResource(R.string.preferences), onBack, stringResource(R.string.app_name)) {
+        Section(stringResource(R.string.preferences_notifications))
+        Note(stringResource(R.string.preferences_notifications_body))
+        Card {
+            for ((id, name) in Notifications.channels) {
+                ListRow(stringResource(name), onClick = {
+                    open(
+                        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            .putExtra(Settings.EXTRA_CHANNEL_ID, id),
+                    )
+                })
+            }
+        }
+        Section(stringResource(R.string.preferences_phone))
+        Card {
+            if (launcher) {
+                ListRow(stringResource(R.string.preferences_home_screen), stringResource(R.string.preferences_home_screen_body), onClick = {
+                    open(Intent().setComponent(ComponentName(Restrictions.LAUNCHER, "${Restrictions.LAUNCHER}.SettingsActivity")))
+                })
+            }
+            ListRow(stringResource(R.string.preferences_android), stringResource(R.string.preferences_android_body), onClick = {
+                open(Intent(Settings.ACTION_SETTINGS))
+            })
+        }
+    }
+}
+
+@Composable
+private fun AppsPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val installer = context.app.installer
+    val offered by installer.offered.collectAsStateWithLifecycle()
+    val progress by installer.progress.collectAsStateWithLifecycle()
+    Screen(stringResource(R.string.apps), onBack, stringResource(R.string.app_name)) {
+        Note(stringResource(R.string.apps_intro))
+        val others = offered.filter { gzookPackage(it.app) != context.packageName }
+        Card {
+            ListRow(stringResource(R.string.app_name), stringResource(R.string.apps_this_app, BuildConfig.VERSION_NAME))
+            AppRows(others, installer, progress)
+        }
+        if (others.isEmpty()) {
+            Note(stringResource(R.string.apps_none))
+        }
+    }
+}
+
+@Composable
+private fun AppRows(others: List<Release>, installer: Installer, progress: Map<String, Installer.Progress>) {
+    for (release in others) {
+        val name = gzookPackage(release.app)
+        val installed = installer.installedVersion(name)
+        val state = when (val p = progress[name]) {
+            Installer.Progress.Installing -> stringResource(R.string.apps_installing, release.versionName)
+            is Installer.Progress.Failed -> stringResource(R.string.apps_failed, p.reason)
+            null -> if (installed != null && installed.longVersionCode >= release.versionCode) {
+                stringResource(R.string.apps_current, installed.versionName.orEmpty())
+            } else {
+                stringResource(R.string.apps_waiting, release.versionName)
+            }
+        }
+        ListRow(appName(release.app), state)
+    }
+}
+
+@Composable
+private fun appName(app: String) = when (app) {
+    "launcher" -> stringResource(R.string.app_launcher)
+    else -> app
+}
+
+@Composable
+private fun AboutPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val app = context.app
+    val identity = app.store.identity
+    Screen(stringResource(R.string.about), onBack, stringResource(R.string.app_name)) {
+        Card {
+            ListRow(stringResource(R.string.about_version), BuildConfig.VERSION_NAME)
+            ListRow(stringResource(R.string.about_phone), "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
+            ListRow(stringResource(R.string.about_server), identity?.server ?: stringResource(R.string.about_no_server))
+            identity?.let { ListRow(stringResource(R.string.about_device), it.deviceId) }
+        }
+        Section(stringResource(R.string.about_privacy))
+        Note(stringResource(R.string.about_privacy_body))
+        Section(stringResource(R.string.about_code))
+        Note(stringResource(R.string.about_license))
+        Card {
+            ListRow(stringResource(R.string.about_source), SOURCE, onClick = {
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SOURCE)))
+                } catch (_: ActivityNotFoundException) {
+                }
+            })
+        }
+        if (BuildConfig.DEBUG) {
+            Section(stringResource(R.string.about_debug))
+            Card {
+                ListRow(stringResource(R.string.about_release), stringResource(R.string.about_release_body), onClick = {
+                    app.background {
+                        app.enforcer.release()
+                        Restrictions.release(app)
+                    }
+                })
+            }
+        }
+    }
+}
+
+private const val SOURCE = "https://github.com/naqoyqatsi/gzook"

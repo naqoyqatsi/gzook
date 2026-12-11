@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "gzook"
-include(":child")
+include(":child", ":launcher", ":design")
