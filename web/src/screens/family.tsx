@@ -185,7 +185,7 @@ function Connect({ member: m, close }: { member: Member; close: () => void }) {
   if (!code) {
     return (
       <Sheet title={title} close={close}>
-        {child && <p>The phone must be new or reset to factory settings. A reset deletes everything on it, so save photos and other files first. It needs Android 9 or later.</p>}
+        {child && <p>The phone must be new or reset to factory settings. A reset deletes everything on it, so save photos and other files first. It needs Android 9 or later. A phone that was in a family before doesn't need a reset: open gzook on it and tap “Scan the parent's code”.</p>}
         <p>You'll get a code to scan with the {child ? "phone during its setup" : "device's camera"}. It works once, for one hour. Don't share it with anyone else: whoever uses it gets {m.name}'s access.</p>
         <Button kind="main" action={show}>Show the code</Button>
       </Sheet>
@@ -205,6 +205,9 @@ function Connect({ member: m, close }: { member: Member; close: () => void }) {
           <li>Tap an empty spot on that screen 6 times, until the phone offers to scan a code.</li>
           <li>Scan this code and follow the steps on the phone. Android says that the phone belongs to your organization. That means your family.</li>
         </ol>
+      )}
+      {child && (
+        <p class="hint">Was the phone in your family before? Then open gzook on it, tap “Scan the parent's code” and scan this code instead.</p>
       )}
       {/* Setup codes are long, so they get the level with the largest squares. */}
       <Qr text={release ? phoneSetup(release, url) : url} level={release ? "L" : "M"} />
@@ -231,7 +234,7 @@ function ChangeMember({ member: m, close }: { member: Member; close: () => void 
   const self = m.member_id === identity.value?.member_id;
   if (removing) {
     return <Confirm title={`Remove ${m.name}?`} label={`Remove ${m.name}`} close={close}
-      text={m.role === "child" ? "Their phones will no longer follow any rules, and their reports will be deleted. To connect a phone again, you have to reset it." : "All their devices will lose access to the family."}
+      text={m.role === "child" ? "Their phones will no longer follow any rules, and their reports will be deleted. gzook stays on the phones, so you can connect one again without a reset: open gzook on it and scan a new code." : "All their devices will lose access to the family."}
       action={async () => { await call("member.remove", { member_id: m.member_id }); await loadFamily(); }} />;
   }
   return (
@@ -255,7 +258,7 @@ function ChangeDevice({ device: d, close }: { device: Device; close: () => void 
   const [removing, setRemoving] = useState(false);
   if (removing) {
     return <Confirm title={`Remove ${d.name}?`} label={`Remove ${d.name}`} close={close}
-      text={member(d.member_id)?.role === "child" ? "The phone will no longer follow any rules, and its reports will be deleted. To connect it again, you have to reset it."
+      text={member(d.member_id)?.role === "child" ? "The phone will no longer follow any rules, and its reports will be deleted. gzook stays on the phone, so you can connect it again without a reset: open gzook on it and scan a new code."
         : "It will lose access to the family."}
       action={async () => { await call("device.remove", { device_id: d.device_id }); await loadFamily(); }} />;
   }

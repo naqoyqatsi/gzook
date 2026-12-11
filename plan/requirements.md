@@ -123,8 +123,11 @@ Decisions moved here from `open-questions.md`.
   `<server URL>/#/join/<token>`. A browser opens it as a link, and the child app
   reads the server's address and the token from it. For a child's phone, the link
   is part of Android's setup QR code.
-- **Removed phones.** A child's phone that is removed from the family lifts all
-  rules and gives up Device Owner. It must be reset to join again.
+- **Removed phones.** Only admins can remove a child's phone. The phone then lifts
+  all rules but stays managed by gzook, with factory reset, safe mode, new users and
+  app control still locked. To connect it again, a parent shows a new code, and the
+  phone scans it in gzook, without a reset. There is no way to free the phone from
+  gzook except a factory reset, or "Give up Device Owner" in debug builds.
 - On an iPhone or iPad, the parent app must be added to the Home Screen before it
   is connected. Otherwise it can't get pushes.
 

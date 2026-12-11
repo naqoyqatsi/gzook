@@ -1,29 +1,42 @@
 package org.gzook.child
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.format.DateUtils
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.gzook.design.Card
 import org.gzook.design.GzookTheme
@@ -33,7 +46,7 @@ import org.gzook.design.Note
 import org.gzook.design.Screen
 import org.gzook.design.Section
 
-private enum class Page { HOME, MESSAGES, PREFERENCES, APPS, ABOUT }
+private enum class Page { HOME, MESSAGES, PREFERENCES, APPS, ABOUT, SCAN }
 
 /** gzook's own screens: the phone's mode, gzook's messages, preferences, the gzook apps and About. */
 class MainActivity : ComponentActivity() {
@@ -50,6 +63,7 @@ class MainActivity : ComponentActivity() {
                     Page.PREFERENCES -> PreferencesPage(home)
                     Page.APPS -> AppsPage(home)
                     Page.ABOUT -> AboutPage(home)
+                    Page.SCAN -> ScanPage(home)
                 }
             }
         }
@@ -66,6 +80,13 @@ private fun HomePage(open: (Page) -> Unit) {
     Screen(stringResource(R.string.app_name), onBack = null) {
         if (!joined) {
             ModePanel(stringResource(R.string.home_not_joined), stringResource(R.string.home_not_joined_body), locked = null)
+            if (app.store.setupLink != null) {
+                Note(stringResource(R.string.scan_joining))
+            } else {
+                Button(onClick = { open(Page.SCAN) }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Text(stringResource(R.string.scan))
+                }
+            }
         } else {
             val text = Notifications.planText(context, plan)
             ModePanel(text ?: stringResource(R.string.home_waiting), null, locked = plan?.mode?.let { it == Mode.LOCKED })
@@ -247,6 +268,48 @@ private fun AboutPage(onBack: () -> Unit) {
                 })
             }
         }
+    }
+}
+
+/** Connects the phone to a family with the code a parent shows in the parent app. */
+@Composable
+private fun ScanPage(onDone: () -> Unit) {
+    val context = LocalContext.current
+    var granted by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+    LaunchedEffect(Unit) { if (!granted) ask.launch(Manifest.permission.CAMERA) }
+    var wrong by remember { mutableStateOf(false) }
+    var joined by remember { mutableStateOf(false) }
+    Screen(stringResource(R.string.scan_title), onDone, stringResource(R.string.app_name)) {
+        Note(stringResource(R.string.scan_body))
+        if (granted) {
+            Box(
+                Modifier
+                    .padding(16.dp)
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .clip(RoundedCornerShape(24.dp)),
+            ) {
+                QrScanner(
+                    onScanned = { text ->
+                        val link = SetupCode.fromScan(text)
+                        if (link == null) {
+                            wrong = true
+                        } else if (!joined) {
+                            joined = true
+                            context.app.join(link)
+                            onDone()
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        } else {
+            Note(stringResource(R.string.scan_no_camera))
+        }
+        if (wrong) Note(stringResource(R.string.scan_wrong))
     }
 }
 

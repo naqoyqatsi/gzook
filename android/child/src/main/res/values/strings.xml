@@ -20,9 +20,9 @@
     <string name="change_app_follow">%s follows the schedule now.</string>
 
     <string name="left_removed_title">This phone has left the family</string>
-    <string name="left_removed">It no longer follows a plan. You can uninstall gzook.</string>
+    <string name="left_removed">It no longer follows a plan. A parent can connect it again: open gzook and scan the code from the parent app.</string>
     <string name="left_not_joined_title">Setup didn\'t finish</string>
-    <string name="left_not_joined">The setup code has expired or was already used. Ask a parent to reset the phone and scan a new code.</string>
+    <string name="left_not_joined">The code has expired or was already used. Ask a parent for a new one, then open gzook and scan it.</string>
 
     <string name="app_launcher">gzook launcher</string>
 
@@ -31,8 +31,14 @@
     <string name="installed_title">%s was installed</string>
     <string name="updated_version">It is version %s now.</string>
 
-    <string name="home_not_joined">This phone isn\'t set up yet</string>
-    <string name="home_not_joined_body">A parent sets it up with the QR code from the gzook parent app.</string>
+    <string name="home_not_joined">Not connected to a family</string>
+    <string name="home_not_joined_body">A parent connects it: in the parent app, choose Connect phone and show the code, then scan it here.</string>
+    <string name="scan">Scan the parent\'s code</string>
+    <string name="scan_title">Scan the code</string>
+    <string name="scan_body">Point the camera at the code in the parent app.</string>
+    <string name="scan_wrong">That isn\'t a gzook code. Show the code from the parent app\'s Connect phone.</string>
+    <string name="scan_no_camera">gzook can\'t use the camera. Allow it in Android settings.</string>
+    <string name="scan_joining">Connecting to your family…</string>
     <string name="home_waiting">Waiting for the plan from your parents</string>
     <string name="home_section">gzook</string>
 

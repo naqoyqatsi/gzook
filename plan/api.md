@@ -66,8 +66,9 @@ loading the PWA's files, and downloading an APK.
 - `auth.logout` ends all sessions of the device.
 - `auth.login` fails with `device_removed` if the device was removed from its
   family, also when its member or the whole family was deleted. Only a correct
-  signature gets this answer. A child device then lifts all rules and gives up
-  Device Owner. Every other error leaves its rules in place.
+  signature gets this answer. A child device then lifts all rules but stays
+  Device Owner, and waits until a parent's setup code is scanned in gzook. Every
+  other error leaves its rules in place.
 
 ### Joining
 
@@ -254,7 +255,11 @@ If `command.finish` is called twice, the first result stays.
 The parent app shows Android's setup QR code. It names the APK's `url` and `sha256`
 from `release.latest`, and passes the setup code (`<server URL>/#/join/<token>`) to
 the child app under the key `join` of the admin extras. If the server rejects the
-setup code, the child app gives up Device Owner.
+setup code, the child app stays Device Owner and waits for another code.
+
+A phone that was removed from its family keeps gzook as Device Owner. gzook scans
+the same QR code (or a plain setup link) with the camera and joins again, without a
+reset.
 
 ## 3. WebSocket
 

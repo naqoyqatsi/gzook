@@ -66,18 +66,19 @@ class Connection(
     }
 
     /**
-     * Gives the phone back to its user. The identity goes last, so that this starts again if it is
-     * interrupted.
+     * Lifts the rules and forgets the family, but stays Device Owner with the [Restrictions], so a parent
+     * can connect the phone again by scanning a code in gzook. The identity goes last, so that this
+     * starts again if it is interrupted.
      */
     private fun leave(removed: Boolean) {
         Log.i(TAG, if (removed) "Removed from the family" else "Could not join the family")
         enforcer.release()
-        Restrictions.release(context)
         Alarms.cancelSync(context)
         store.reportedApps = null
         store.setupLink = null
         store.identity = null
         DeviceKey.delete()
+        StateProvider.changed(context)
         Notifications.showLeft(context, removed)
     }
 

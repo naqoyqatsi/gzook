@@ -20,7 +20,7 @@ const data = join(work, "data");
 const app = "org.gzook.child";
 const launcher = "org.gzook.launcher";
 const game = "com.android.calendar";
-let server, token, child;
+let server, token, child, sam;
 
 const adb = (...args) => execFileSync("adb", [...(process.env.ADB_SERIAL ? ["-s", process.env.ADB_SERIAL] : []), ...args], { encoding: "utf8" });
 const shell = (command) => adb("shell", command);
@@ -90,7 +90,9 @@ before(async () => {
   adb("reverse", `tcp:${port}`, `tcp:${port}`);
   // The phone installs the launcher from the server by itself.
   release(1, "launcher");
-  for (const name of [launcher, app]) try { adb("uninstall", name); } catch { /* not installed */ }
+  // A phone that gzook still manages keeps its apps, so version 1 goes over them.
+  for (const name of [launcher, app]) try { adb("uninstall", name); } catch { /* not installed, or kept by gzook */ }
+  if (shell("pm list packages").includes(`package:${launcher}`)) adb("install", "-r", "-t", "-d", join(work, "v1/launcher/launcher-debug.apk"));
   adb("install", "-r", "-t", "-d", join(work, "v1/child/child-debug.apk"));
   manage();
 
@@ -111,6 +113,7 @@ after(() => {
 
 test("joins and reports", async () => {
   const { member_id } = await rpc("member.add", { name: "Sam", role: "child" });
+  sam = member_id;
   const code = await rpc("enrollment.create", { member_id });
   shell(`am broadcast -n ${app}/.JoinReceiver -e link '${url}/#/join/${code.token}'`);
   const device = async () => (await rpc("family.get")).devices.find((d) => d.member_id === member_id);
@@ -195,25 +198,33 @@ test("keeps the rules after a restart", async () => {
   await until("an open app", is(game, false, false), 120);
 });
 
-test("a removed phone is free again", async () => {
+test("a removed phone lifts the rules but stays managed", async () => {
   await change("rules.setSchedule", { schedule: always });
   await change("rules.setAppMode", { package: game, mode: "blocked" });
   await until("a hidden app", () => state(game).hidden);
   await until("a suspended app", () => state("com.android.deskclock").suspended);
-  assert(shell("dumpsys user").includes("no_factory_reset"));
   await rpc("device.remove", { device_id: child });
-  await until("an unmanaged phone", () => !managed());
-  assert.deepEqual(state(game), { suspended: false, hidden: false });
-  assert.equal(state("com.android.deskclock").suspended, false);
-  assert(!shell("dumpsys user").includes("no_factory_reset"));
+  await until("open apps", () => !state(game).hidden && !state(game).suspended && !state("com.android.deskclock").suspended);
+  assert(managed(), "gzook stays Device Owner");
+  assert(shell("dumpsys user").includes("no_factory_reset"));
   await until("a notification", () => notifications().includes("This phone has left the family"));
   await until("the service to stop", () => !shell(`dumpsys activity services ${app}`).includes("ConnectionService"));
-  assert.match(shell(`pm uninstall ${launcher}`), /Success/);
 });
 
-test("a phone with a rejected setup code is free again", async () => {
-  manage();
+test("a removed phone joins again without a reset", async () => {
+  const code = await rpc("enrollment.create", { member_id: sam });
+  shell(`am broadcast -n ${app}/.JoinReceiver -e link '${url}/#/join/${code.token}'`);
+  child = await until("the phone to join again", async () => (await rpc("family.get")).devices.find((d) => d.member_id === sam)?.device_id);
+  await change("rules.setSchedule", { schedule: always });
+  await until("a suspended app", is(game, true, false));
+  await change("rules.setSchedule", { schedule: [] });
+  await until("an open app", is(game, false, false));
+});
+
+test("a rejected code leaves the phone waiting for another", async () => {
+  await rpc("device.remove", { device_id: child });
+  await until("the service to stop", () => !shell(`dumpsys activity services ${app}`).includes("ConnectionService"));
   shell(`am broadcast -n ${app}/.JoinReceiver -e link '${url}/#/join/wrong'`);
-  await until("an unmanaged phone", () => !managed());
   await until("a notification", () => notifications().includes("Setup didn't finish"));
+  assert(managed(), "gzook stays Device Owner");
 });

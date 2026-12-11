@@ -85,4 +85,15 @@ class ContractTest {
         assertNull(SetupCode.parse("https://gzook.am/#/join/"))
         assertNull(SetupCode.parse("gzook.am/#/join/t"))
     }
+
+    @Test
+    fun `scanned codes`() {
+        val link = "https://gzook.am/#/join/q1-w_2"
+        assertEquals(link, SetupCode.fromScan(" $link\n"))
+        val setup = """{"android.app.extra.PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME":"org.gzook.child/org.gzook.child.AdminReceiver",""" +
+            """"android.app.extra.PROVISIONING_ADMIN_EXTRAS_BUNDLE":{"join":"$link"}}"""
+        assertEquals(link, SetupCode.fromScan(setup))
+        assertNull(SetupCode.fromScan("""{"android.app.extra.PROVISIONING_ADMIN_EXTRAS_BUNDLE":{"join":"nope"}}"""))
+        assertNull(SetupCode.fromScan("WIFI:S:home;;"))
+    }
 }
