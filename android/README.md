@@ -12,7 +12,12 @@ screen has a "Check for updates" button. After an install, a notification and th
 Messages screen tell the child what was updated. It makes the launcher the home
 screen, so that it can't be changed in Settings, and blocks uninstalling it. The
 launcher reads the mode from the child app's `StateProvider`, which only apps signed
-with gzook's key may read. The build steps are in `../plan/child-steps.md`.
+with gzook's key may read.
+
+A parent can listen to the phone's microphone over WebRTC. The child sees "Alex is
+listening" for as long as it lasts, and a message afterwards. The end-to-end test
+plays the parent in headless Chrome and checks that sound arrives through the
+server's relay. The build steps are in `../plan/child-steps.md`.
 
 It needs JDK 17 and the Android SDK; `local.properties` names the SDK's directory
 (`sdk.dir=...`).

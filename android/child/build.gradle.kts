@@ -32,6 +32,8 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release")
+            // Phones are ARM. Debug builds keep the x86 WebRTC libraries for the emulator.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
     }
 
@@ -66,6 +68,7 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.zxing.core)
+    implementation(libs.webrtc)
 
     testImplementation(libs.junit)
 }

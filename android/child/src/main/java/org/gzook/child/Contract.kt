@@ -1,6 +1,8 @@
 // The messages of contract/api.json that the child app uses.
 package org.gzook.child
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -112,6 +114,63 @@ data class Release(
     val size: Long,
     val url: String,
 )
+
+/** A STUN or TURN server, as `RTCPeerConnection` takes it. */
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+data class IceServer(
+    val urls: List<String>,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val username: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val credential: String? = null,
+)
+
+@Serializable
+data class ListenRequested(
+    val event: String,
+    @SerialName("listen_id") val listenId: String,
+    @SerialName("by_member_id") val byMemberId: String,
+    @SerialName("by_name") val byName: String,
+    @SerialName("ice_servers") val iceServers: List<IceServer>,
+)
+
+/** WebRTC connection data: a session description or an ICE candidate, as the browser writes them. */
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+data class SignalData(
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val description: Description? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val candidate: Candidate? = null,
+) {
+    @Serializable
+    data class Description(val type: String, val sdp: String)
+
+    @Serializable
+    data class Candidate(
+        val candidate: String,
+        val sdpMid: String? = null,
+        val sdpMLineIndex: Int? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER) val usernameFragment: String? = null,
+    )
+}
+
+@Serializable
+data class ListenSignal(val event: String, @SerialName("listen_id") val listenId: String, val data: SignalData)
+
+@Serializable
+data class ListenEnded(
+    val event: String,
+    @SerialName("listen_id") val listenId: String,
+    @SerialName("device_id") val deviceId: String,
+    val reason: String,
+)
+
+@Serializable
+data class ListenParams(@SerialName("listen_id") val listenId: String)
+
+@Serializable
+data class ListenSignalParams(@SerialName("listen_id") val listenId: String, val data: SignalData)
+
+@Serializable
+data class ListenStopParams(@SerialName("listen_id") val listenId: String, val reason: String)
 
 @Serializable
 class Empty

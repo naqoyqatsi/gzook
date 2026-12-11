@@ -12,7 +12,11 @@
    Settings can't switch the home app (on Xiaomi too), and that installing works
    with `DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY`, which debug builds leave out.
 5. **Reports and commands:** app usage, relayed notifications, uninstalling apps.
-6. **Listening:** WebRTC, with the notification that shows who is listening.
+6. **Listening (done, except on a real phone):** WebRTC (`stream-webrtc-android`)
+   in a microphone foreground service, with the notification "Alex is listening"
+   for as long as it lasts and a message afterwards. gzook grants itself the
+   microphone as Device Owner. To check on the Xiaomi (Android 14): that the
+   service may start while gzook isn't on screen (C13).
 7. **Updates (done, except on a real phone):** the child app checks
    `release.list` every hour and on "Check for updates", and installs new versions
    of every gzook app silently as Device Owner, itself last. The child gets a

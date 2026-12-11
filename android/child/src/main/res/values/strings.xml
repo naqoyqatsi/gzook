@@ -27,6 +27,11 @@
     <string name="app_launcher">gzook launcher</string>
 
     <string name="channel_updates">App updates</string>
+    <string name="channel_listening">Listening</string>
+    <string name="listening_title">%s is listening</string>
+    <string name="listening_text">%s hears what is around your phone until they stop.</string>
+    <string name="listened_title">%s listened</string>
+    <string name="listened_text">From %1$s to %2$s.</string>
     <string name="updated_title">%s was updated</string>
     <string name="installed_title">%s was installed</string>
     <string name="updated_version">It is version %s now.</string>
@@ -83,7 +88,7 @@
     <string name="about_no_server">None yet</string>
     <string name="about_device">Device id</string>
     <string name="about_privacy">What your parents see</string>
-    <string name="about_privacy_body">Your parents see the plan for this phone, its battery, network and gzook version, and which apps are installed.</string>
+    <string name="about_privacy_body">Your parents see the plan for this phone, its battery, network and gzook version, and which apps are installed. A parent can listen to what is around the phone. You always see a notification while they do, and gzook stores no sound.</string>
     <string name="about_code">Open source</string>
     <string name="about_license">gzook is free software under the GNU General Public License, version 3. Anyone can read its code.</string>
     <string name="about_source">Source code</string>

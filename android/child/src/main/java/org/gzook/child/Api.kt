@@ -46,6 +46,19 @@ class Api(val server: String) {
         call<_, Empty>("report.apps", AppsParams(apps))
     }
 
+    suspend fun listenSignal(listenId: String, data: SignalData) {
+        call<_, Empty>("listen.signal", ListenSignalParams(listenId, data))
+    }
+
+    /** Fails with `not_found` if the session is over. */
+    suspend fun listenCheck(listenId: String) {
+        call<_, Empty>("listen.check", ListenParams(listenId))
+    }
+
+    suspend fun listenStop(listenId: String, reason: String) {
+        call<_, Empty>("listen.stop", ListenStopParams(listenId, reason))
+    }
+
     /** The latest version of each gzook app. Needs no login. */
     suspend fun releases(): List<Release> = call<_, ReleaseList>("release.list", ReleaseListParams("stable")).apps
 

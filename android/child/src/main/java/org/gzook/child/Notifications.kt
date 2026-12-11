@@ -14,6 +14,8 @@ object Notifications {
     const val PLAN_ID = 1
     private const val CHANGES_ID = 2
     private const val UPDATES = "updates"
+    const val LISTEN_ID = 4
+    private const val LISTENING = "listening"
     private const val UPDATES_ID = 3
     const val PLAN = "plan"
     const val CHANGES = "changes"
@@ -23,6 +25,7 @@ object Notifications {
             NotificationChannel(PLAN, context.getString(R.string.channel_plan), NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(CHANGES, context.getString(R.string.channel_changes), NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(UPDATES, context.getString(R.string.channel_updates), NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(LISTENING, context.getString(R.string.channel_listening), NotificationManager.IMPORTANCE_HIGH),
         ),
     )
 
@@ -48,6 +51,17 @@ object Notifications {
 
     /** Channels by id, for the Preferences screen. */
     val channels = listOf(PLAN to R.string.channel_plan, CHANGES to R.string.channel_changes, UPDATES to R.string.channel_updates)
+
+    /** Shows who listens for as long as it lasts. It can't be swiped away. */
+    fun listening(context: Context, by: String): Notification =
+        NotificationCompat.Builder(context, LISTENING)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.listening_title, by))
+            .setContentText(context.getString(R.string.listening_text, by))
+            .setOngoing(true)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setContentIntent(openApp(context))
+            .build()
 
     /**
      * Tells the child that gzook installed or updated [app], and keeps it in the messages. One

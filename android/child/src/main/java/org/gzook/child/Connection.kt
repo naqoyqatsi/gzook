@@ -28,6 +28,7 @@ class Connection(
     private val apps: Apps,
     private val enforcer: Enforcer,
     private val installer: Installer,
+    private val listening: Listening,
 ) {
     private val syncs = Channel<Unit>(Channel.CONFLATED)
 
@@ -49,12 +50,14 @@ class Connection(
                 try {
                     stayConnected { wait = MIN_WAIT_MS }
                 } catch (e: ApiException) {
+                    listening.disconnected()
                     if (e.code == REMOVED || (store.identity == null && e.code in REJECTED)) {
                         leave(e.code == REMOVED)
                         return@withContext
                     }
                     Log.i(TAG, "Not connected: ${e.message}")
                 } catch (e: IOException) {
+                    listening.disconnected()
                     Log.i(TAG, "Not connected: ${e.message}")
                 }
                 withTimeoutOrNull(wait) { syncs.receive() }
@@ -92,18 +95,28 @@ class Connection(
         val socket = api.openSocket(Listener(messages))
         try {
             while (true) {
-                val event = select<String> {
-                    messages.onReceive { json.decodeFromString<Event>(it).event }
-                    syncs.onReceive { "sync" }
+                val text = select<String?> {
+                    messages.onReceive { it }
+                    syncs.onReceive { null }
                 }
-                when (event) {
-                    "ready", "sync" -> {
+                when (text?.let { json.decodeFromString<Event>(it).event } ?: "sync") {
+                    "ready" -> {
+                        listening.reconnected(api)
+                        loadRules(api, identity)
+                        report(api)
+                        installer.check(manual = false)
+                        onReady()
+                    }
+                    "sync" -> {
                         loadRules(api, identity)
                         report(api)
                         installer.check(manual = false)
                         onReady()
                     }
                     "rules.changed" -> loadRules(api, identity)
+                    "listen.requested" -> listening.requested(json.decodeFromString(text!!), api)
+                    "listen.signal" -> listening.signal(json.decodeFromString(text!!))
+                    "listen.ended" -> listening.ended(json.decodeFromString(text!!))
                 }
             }
         } finally {

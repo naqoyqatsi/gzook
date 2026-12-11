@@ -10,9 +10,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { chromium } from "../../web/node_modules/playwright-core/index.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const port = 18544;
+const turnPort = 18546;
 const url = `http://localhost:${port}`;
 const work = mkdtempSync(join(tmpdir(), "gzook-android-"));
 const binary = join(work, "gzook-server");
@@ -67,7 +69,8 @@ const inSeconds = (n) => Math.floor(Date.now() / 1000) + n;
 const always = [{ weekdays: [1, 2, 3, 4, 5, 6, 7], from: "00:00", to: "00:00" }];
 
 async function startServer() {
-  server = spawn(binary, ["serve", "-data", data, "-listen", `127.0.0.1:${port}`, "-public-url", url], { stdio: ["ignore", "ignore", "pipe"] });
+  server = spawn(binary, ["serve", "-data", data, "-listen", `127.0.0.1:${port}`, "-public-url", url,
+    "-turn-listen", `127.0.0.1:${turnPort}`, "-turn-ip", "127.0.0.1", "-turn-ports", "49160-49260"], { stdio: ["ignore", "ignore", "pipe"] });
   let log = "";
   server.stderr.on("data", (d) => (log += d));
   await until("the server", () => log.includes("listening address"));
@@ -88,6 +91,8 @@ before(async () => {
   build(1);
   await startServer();
   adb("reverse", `tcp:${port}`, `tcp:${port}`);
+  // The emulator reaches the audio relay over TCP.
+  adb("reverse", `tcp:${turnPort}`, `tcp:${turnPort}`);
   // The phone installs the launcher from the server by itself.
   release(1, "launcher");
   // A phone that gzook still manages keeps its apps, so version 1 goes over them.
@@ -147,6 +152,53 @@ test("updates the gzook apps and itself, and tells the child", async () => {
     const n = notifications();
     return n.includes("gzook launcher was updated") && n.includes("gzook was updated");
   }, 30);
+});
+
+test("a parent hears the phone, and the child sees it", async () => {
+  // The parent: a WebSocket for events, and Chrome for WebRTC, as in the parent app.
+  const ws = new WebSocket(`ws://localhost:${port}/ws`);
+  const events = [];
+  ws.onmessage = (m) => events.push(JSON.parse(m.data));
+  await new Promise((r) => (ws.onopen = r));
+  ws.send(JSON.stringify({ token }));
+  await until("the parent's WebSocket", () => events.some((e) => e.event === "ready"));
+  const browser = await chromium.launch({ channel: "chrome" });
+  try {
+    const page = await browser.newPage();
+    const listenId = crypto.randomUUID();
+    await page.exposeFunction("signal", (data) => rpc("listen.signal", { listen_id: listenId, data }));
+    const { ice_servers } = await rpc("listen.start", { listen_id: listenId, device_id: child });
+    await page.evaluate((iceServers) => {
+      const pc = (window.pc = new RTCPeerConnection({ iceServers }));
+      pc.onicecandidate = (e) => { if (e.candidate) window.signal({ candidate: e.candidate.toJSON() }); };
+      window.queue = Promise.resolve();
+      window.receive = (data) => (window.queue = window.queue.then(async () => {
+        if (data.candidate) await pc.addIceCandidate(data.candidate);
+        if (data.description) {
+          await pc.setRemoteDescription(data.description);
+          await pc.setLocalDescription();
+          window.signal({ description: pc.localDescription.toJSON() });
+        }
+      }));
+    }, ice_servers);
+    await until("the notification", () => notifications().includes("Alex is listening"));
+    let seen = 0;
+    const heard = async () => {
+      for (const e of events.splice(seen)) if (e.event === "listen.signal" && e.listen_id === listenId) await page.evaluate((d) => window.receive(d), e.data);
+      return page.evaluate(async () => {
+        if (window.pc.connectionState !== "connected") return false;
+        const stats = [...(await window.pc.getStats()).values()];
+        return stats.some((s) => s.type === "inbound-rtp" && s.kind === "audio" && s.bytesReceived > 2000);
+      });
+    };
+    await until("sound from the phone", heard, 45);
+    await rpc("listen.stop", { listen_id: listenId, reason: "stopped" });
+    await until("the notification to go", () => !notifications().includes("Alex is listening"));
+    await until("the microphone service to stop", () => !shell(`dumpsys activity services ${app}`).includes("ListenService"));
+  } finally {
+    await browser.close();
+    ws.close();
+  }
 });
 
 test("locks and opens on the schedule within 2 seconds", async () => {

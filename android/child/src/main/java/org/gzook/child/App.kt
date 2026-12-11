@@ -14,7 +14,8 @@ class App : Application() {
     val enforcer by lazy { Enforcer(this, store, apps) }
     val installer by lazy { Installer(this, store) }
     val messages by lazy { MessageLog(store) }
-    val connection by lazy { Connection(this, store, apps, enforcer, installer) }
+    val listening by lazy { Listening(this) }
+    val connection by lazy { Connection(this, store, apps, enforcer, installer, listening) }
     private val worker = Executors.newSingleThreadExecutor()
 
     override fun onCreate() {

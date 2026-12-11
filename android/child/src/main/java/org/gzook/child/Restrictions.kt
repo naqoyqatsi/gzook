@@ -67,8 +67,10 @@ object Restrictions {
                 admin, context.packageName, Manifest.permission.POST_NOTIFICATIONS, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED,
             )
         }
-        // For scanning a parent's code to connect the phone again.
-        policy.setPermissionGrantState(admin, context.packageName, Manifest.permission.CAMERA, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
+        // For scanning a parent's code to connect the phone again, and for listening.
+        for (permission in listOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)) {
+            policy.setPermissionGrantState(admin, context.packageName, permission, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
+        }
     }
 
     /** The other gzook apps on the phone that are signed with gzook's key. */

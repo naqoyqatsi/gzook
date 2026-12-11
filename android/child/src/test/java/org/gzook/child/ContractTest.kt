@@ -44,6 +44,12 @@ class ContractTest {
         check<AppsParams>(example("report.apps", "params"))
         check<ReleaseListParams>(example("release.list", "params"))
         check<ReleaseList>(example("release.list", "result"))
+        check<ListenSignalParams>(example("listen.signal", "params"))
+        check<ListenParams>(example("listen.check", "params"))
+        check<ListenStopParams>(example("listen.stop", "params"))
+        check<ListenRequested>(contract.child("events").child("listen.requested").getValue("example"))
+        check<ListenSignal>(contract.child("events").child("listen.signal").getValue("example"))
+        check<ListenEnded>(contract.child("events").child("listen.ended").getValue("example"))
     }
 
     @Test
@@ -84,6 +90,14 @@ class ContractTest {
         assertEquals(SetupCode("http://10.0.2.2:8080", "t"), SetupCode.parse("http://10.0.2.2:8080/#/join/t"))
         assertNull(SetupCode.parse("https://gzook.am/#/join/"))
         assertNull(SetupCode.parse("gzook.am/#/join/t"))
+    }
+
+    @Test
+    fun `a candidate looks like the browser's`() {
+        val browser = """{"candidate":{"candidate":"candidate:1 1 udp 1 10.0.0.2 5000 typ host","sdpMid":"0","sdpMLineIndex":0,"usernameFragment":"ab"}}"""
+        val data = json.decodeFromString<SignalData>(browser)
+        assertEquals(json.parseToJsonElement(browser), json.parseToJsonElement(json.encodeToString(data)))
+        assertEquals("""{"description":{"type":"offer","sdp":"v=0"}}""", json.encodeToString(SignalData(description = SignalData.Description("offer", "v=0"))))
     }
 
     @Test
