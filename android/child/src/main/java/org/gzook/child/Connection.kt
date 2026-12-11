@@ -99,7 +99,7 @@ class Connection(
                     "ready", "sync" -> {
                         loadRules(api, identity)
                         report(api)
-                        installer.check(api)
+                        installer.check(manual = false)
                         onReady()
                     }
                     "rules.changed" -> loadRules(api, identity)

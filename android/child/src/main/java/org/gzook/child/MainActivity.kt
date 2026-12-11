@@ -11,6 +11,8 @@ import android.text.format.DateUtils
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -18,8 +20,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.gzook.design.Card
 import org.gzook.design.GzookTheme
@@ -148,16 +152,39 @@ private fun AppsPage(onBack: () -> Unit) {
     val installer = context.app.installer
     val offered by installer.offered.collectAsStateWithLifecycle()
     val progress by installer.progress.collectAsStateWithLifecycle()
+    val state by installer.state.collectAsStateWithLifecycle()
     Screen(stringResource(R.string.apps), onBack, stringResource(R.string.app_name)) {
         Note(stringResource(R.string.apps_intro))
         val others = offered.filter { gzookPackage(it.app) != context.packageName }
+        val self = offered.firstOrNull { gzookPackage(it.app) == context.packageName }
         Card {
-            ListRow(stringResource(R.string.app_name), stringResource(R.string.apps_this_app, BuildConfig.VERSION_NAME))
+            val selfState = when (val p = progress[context.packageName]) {
+                Installer.Progress.Installing -> stringResource(R.string.apps_this_app_installing, self?.versionName.orEmpty())
+                is Installer.Progress.Failed -> stringResource(R.string.apps_failed, p.reason)
+                null -> stringResource(R.string.apps_this_app, BuildConfig.VERSION_NAME)
+            }
+            ListRow(stringResource(R.string.app_name), selfState)
             AppRows(others, installer, progress)
         }
-        if (others.isEmpty()) {
+        if (others.isEmpty() && offered.isNotEmpty()) {
             Note(stringResource(R.string.apps_none))
         }
+        Note(
+            when (val s = state) {
+                Installer.CheckState.Checking -> stringResource(R.string.apps_checking)
+                Installer.CheckState.NotSetUp -> stringResource(R.string.apps_not_set_up)
+                is Installer.CheckState.Failed -> stringResource(R.string.apps_check_failed, s.reason)
+                is Installer.CheckState.Idle -> s.lastChecked?.let {
+                    stringResource(R.string.apps_checked, DateUtils.formatDateTime(context, it.toEpochMilli(), DateUtils.FORMAT_SHOW_TIME))
+                } ?: stringResource(R.string.apps_never_checked)
+            },
+            Modifier.padding(top = 8.dp),
+        )
+        Button(
+            onClick = { installer.check(manual = true) },
+            enabled = state != Installer.CheckState.Checking,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        ) { Text(stringResource(R.string.apps_check)) }
     }
 }
 

@@ -12,7 +12,7 @@ class App : Application() {
     val store by lazy { Store(this) }
     val apps by lazy { Apps(this) }
     val enforcer by lazy { Enforcer(this, store, apps) }
-    val installer by lazy { Installer(this) }
+    val installer by lazy { Installer(this, store) }
     val messages by lazy { MessageLog(store) }
     val connection by lazy { Connection(this, store, apps, enforcer, installer) }
     private val worker = Executors.newSingleThreadExecutor()
@@ -22,10 +22,20 @@ class App : Application() {
         Notifications.createChannels(this)
         watchApps()
         worker.execute {
+            noteVersion()
             Restrictions.apply(this)
             enforcer.apply()
             ConnectionService.start(this)
         }
+    }
+
+    /** Tells the child when gzook starts in a newer version than before, such as after updating itself. */
+    private fun noteVersion() {
+        val before = store.lastVersion
+        val now = BuildConfig.VERSION_CODE.toLong()
+        if (before == now) return
+        if (before != null && before < now) Notifications.showUpdated(this, getString(R.string.app_name), BuildConfig.VERSION_NAME, updating = true)
+        store.lastVersion = now
     }
 
     /** Runs [task] on the thread that applies the rules. */

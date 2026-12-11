@@ -13,8 +13,10 @@
    with `DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY`, which debug builds leave out.
 5. **Reports and commands:** app usage, relayed notifications, uninstalling apps.
 6. **Listening:** WebRTC, with the notification that shows who is listening.
-7. **Updates:** the child app updating itself while the phone is idle and
-   charging. The other gzook apps already update when they connect.
+7. **Updates (done, except on a real phone):** the child app checks
+   `release.list` every hour and on "Check for updates", and installs new versions
+   of every gzook app silently as Device Owner, itself last. The child gets a
+   notification and a message.
 8. **Battery test (postponed):** S14 in `requirements.md`, on a Xiaomi and one other
    phone. It decides the keepalive interval, which is 5 minutes until then.
 

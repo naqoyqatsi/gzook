@@ -1,10 +1,11 @@
 // Runs the real server and the debug builds of the child app and the launcher on an
-// emulator or a test phone without accounts, which becomes managed by gzook:
-//   ./gradlew :child:assembleDebug :launcher:assembleDebug && node --test test/e2e.mjs
+// emulator or a test phone without accounts, which becomes managed by gzook. It builds
+// version 1 and 2 of both apps itself, to test updates:
+//   node --test test/e2e.mjs
 // ADB_SERIAL chooses the device.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
@@ -72,14 +73,25 @@ async function startServer() {
   await until("the server", () => log.includes("listening address"));
 }
 
+/** Builds version [code] of both apps into work/v<code>/child and work/v<code>/launcher. */
+function build(code) {
+  execFileSync("./gradlew", ["--console=plain", "-q", `-Pgzook.versionCode=${code}`, ":child:assembleDebug", ":launcher:assembleDebug"],
+    { cwd: join(root, "android"), stdio: "inherit" });
+  for (const part of ["child", "launcher"]) cpSync(join(root, `android/${part}/build/outputs/apk/debug`), join(work, `v${code}/${part}`), { recursive: true });
+}
+const release = (code, part) => execFileSync(binary, ["release", "add", "-data", data, join(work, `v${code}/${part}`)], { stdio: "inherit" });
+const versionCode = (name) => (shell(`dumpsys package ${name}`).match(/versionCode=(\d+)/) ?? [])[1];
+
 before(async () => {
   execFileSync("go", ["build", "-o", binary, "./cmd/gzook-server"], { cwd: join(root, "server"), stdio: "inherit" });
+  build(2);
+  build(1);
   await startServer();
   adb("reverse", `tcp:${port}`, `tcp:${port}`);
   // The phone installs the launcher from the server by itself.
-  execFileSync(binary, ["release", "add", "-data", data, join(root, "android/launcher/build/outputs/apk/debug")], { stdio: "inherit" });
-  try { adb("uninstall", launcher); } catch { /* not installed */ }
-  adb("install", "-r", "-t", join(root, "android/child/build/outputs/apk/debug/child-debug.apk"));
+  release(1, "launcher");
+  for (const name of [launcher, app]) try { adb("uninstall", name); } catch { /* not installed */ }
+  adb("install", "-r", "-t", "-d", join(work, "v1/child/child-debug.apk"));
   manage();
 
   const invite = execFileSync(binary, ["invite", "create", "-data", data], { encoding: "utf8" }).match(/([A-Z2-7]{4}-){2}[A-Z2-7]{4}/)[0];
@@ -119,6 +131,19 @@ test("installs the launcher and makes it the home screen for good", async () => 
   assert(!apps.some((a) => a.package === launcher), "gzook's own apps aren't reported");
   shell("input keyevent KEYCODE_HOME");
   await until("the launcher on screen", () => shell("dumpsys activity activities").match(/topResumedActivity.*org\.gzook\.launcher/));
+});
+
+test("updates the gzook apps and itself, and tells the child", async () => {
+  release(2, "launcher");
+  release(2, "child");
+  shell(`am broadcast -n ${app}/.UpdateReceiver`);
+  await until("the new launcher", () => versionCode(launcher) === "2", 90);
+  await until("the new gzook", () => versionCode(app) === "2", 90);
+  await until("gzook running again", () => shell(`dumpsys activity services ${app}`).includes("ConnectionService"), 30);
+  await until("the notices", () => {
+    const n = notifications();
+    return n.includes("gzook launcher was updated") && n.includes("gzook was updated");
+  }, 30);
 });
 
 test("locks and opens on the schedule within 2 seconds", async () => {

@@ -13,6 +13,8 @@ import java.time.Instant
 object Notifications {
     const val PLAN_ID = 1
     private const val CHANGES_ID = 2
+    private const val UPDATES = "updates"
+    private const val UPDATES_ID = 3
     const val PLAN = "plan"
     const val CHANGES = "changes"
 
@@ -20,6 +22,7 @@ object Notifications {
         listOf(
             NotificationChannel(PLAN, context.getString(R.string.channel_plan), NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(CHANGES, context.getString(R.string.channel_changes), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(UPDATES, context.getString(R.string.channel_updates), NotificationManager.IMPORTANCE_LOW),
         ),
     )
 
@@ -44,7 +47,30 @@ object Notifications {
     }
 
     /** Channels by id, for the Preferences screen. */
-    val channels = listOf(PLAN to R.string.channel_plan, CHANGES to R.string.channel_changes)
+    val channels = listOf(PLAN to R.string.channel_plan, CHANGES to R.string.channel_changes, UPDATES to R.string.channel_updates)
+
+    /**
+     * Tells the child that gzook installed or updated [app], and keeps it in the messages. One
+     * notification lists the updates of the last hour: Android removes gzook's notifications when
+     * gzook updates itself, so it shows them again when it starts.
+     */
+    fun showUpdated(context: Context, app: String, version: String, updating: Boolean) {
+        val title = context.getString(if (updating) R.string.updated_title else R.string.installed_title, app)
+        context.app.messages.add(title, context.getString(R.string.updated_version, version), update = true)
+        val updates = context.app.messages.recentUpdates()
+        val style = NotificationCompat.InboxStyle()
+        updates.forEach { style.addLine("${it.title}. ${it.text}") }
+        manager(context).notify(
+            UPDATES_ID,
+            NotificationCompat.Builder(context, UPDATES)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentIntent(openApp(context))
+                .setContentTitle(title)
+                .setContentText(updates.drop(1).joinToString(", ") { it.title }.ifEmpty { context.getString(R.string.updated_version, version) })
+                .setStyle(style)
+                .build(),
+        )
+    }
 
     fun showPlan(context: Context, plan: Plan?) = manager(context).notify(PLAN_ID, plan(context, plan))
 

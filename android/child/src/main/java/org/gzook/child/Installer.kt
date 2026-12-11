@@ -10,6 +10,7 @@ import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -19,8 +20,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 
 /** The package of a gzook app, from its short name in releases. */
 fun gzookPackage(app: String) = "org.gzook.$app"
@@ -28,15 +33,35 @@ fun gzookPackage(app: String) = "org.gzook.$app"
 /** Whether a package belongs to gzook, such as the launcher. */
 fun isGzook(packageName: String) = packageName.startsWith("org.gzook.")
 
+/** How often gzook checks for updates by itself. A check by hand always runs. */
+val CHECK_INTERVAL: Duration = Duration.ofHours(1)
+
+/** Whether an automatic check is due: there was none yet, the last one is [CHECK_INTERVAL] old, or the clock went back. */
+fun isCheckDue(lastCheck: Long?, now: Instant): Boolean =
+    lastCheck == null || now.epochSecond < lastCheck || now.epochSecond - lastCheck >= CHECK_INTERVAL.seconds
+
+/** [releases] in the order to install them: gzook ([self]) last, because installing it restarts gzook. */
+fun installOrder(releases: List<Release>, self: String): List<Release> = releases.sortedBy { gzookPackage(it.app) == self }
+
 /**
- * Installs every gzook app that the server offers and keeps it up to date, except gzook itself.
+ * Installs every gzook app that the server offers and keeps it up to date, gzook itself included.
  * Installs without asking only as Device Owner.
  */
-class Installer(private val context: Context) {
+class Installer(private val context: Context, private val store: Store) {
     /** What happens to an app that isn't up to date. */
     sealed interface Progress {
         data object Installing : Progress
         data class Failed(val reason: String) : Progress
+    }
+
+    /** The last check for updates. [lastChecked] is when the last one succeeded. */
+    sealed interface CheckState {
+        data class Idle(val lastChecked: Instant?) : CheckState
+        data object Checking : CheckState
+        data class Failed(val reason: String, val lastChecked: Instant?) : CheckState
+
+        /** The phone has no server to ask yet. */
+        data object NotSetUp : CheckState
     }
 
     private val packages = context.packageManager
@@ -44,6 +69,10 @@ class Installer(private val context: Context) {
     private var job: Job? = null
     private val _offered = MutableStateFlow<List<Release>>(emptyList())
     private val _progress = MutableStateFlow<Map<String, Progress>>(emptyMap())
+    private val _state = MutableStateFlow<CheckState>(CheckState.Idle(lastChecked()))
+    private val results = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
+
+    val state: StateFlow<CheckState> = _state.asStateFlow()
 
     /** The apps the server offered at the last check. */
     val offered: StateFlow<List<Release>> = _offered.asStateFlow()
@@ -51,18 +80,33 @@ class Installer(private val context: Context) {
     /** By package name. An app that isn't here is installed or waits for the next check. */
     val progress: StateFlow<Map<String, Progress>> = _progress.asStateFlow()
 
-    /** Checks the server's apps in the background, unless a check is running. */
+    /**
+     * Checks for updates in the background and installs them, unless a check is running. An automatic
+     * check ([manual] false) waits until the last one is [CHECK_INTERVAL] old.
+     */
     @Synchronized
-    fun check(api: Api) {
+    fun check(manual: Boolean) {
         if (job?.isActive == true) return
+        val server = store.identity?.server ?: store.setupLink?.let { SetupCode.parse(it)?.server }
+        if (server == null) {
+            if (manual) _state.value = CheckState.NotSetUp
+            return
+        }
+        if (!manual && !isCheckDue(store.lastUpdateCheck, Instant.now())) return
         job = scope.launch {
+            _state.value = CheckState.Checking
             try {
-                update(api)
+                update(Api(server))
+                store.lastUpdateCheck = Instant.now().epochSecond
+                _state.value = CheckState.Idle(lastChecked())
             } catch (e: IOException) {
                 Log.i(TAG, "Could not check the apps: ${e.message}")
+                _state.value = CheckState.Failed(e.message ?: e.toString(), lastChecked())
             }
         }
     }
+
+    private fun lastChecked(): Instant? = store.lastUpdateCheck?.let(Instant::ofEpochSecond)
 
     /** An installed package, or null. */
     fun installedVersion(packageName: String): PackageInfo? =
@@ -72,10 +116,10 @@ class Installer(private val context: Context) {
         val releases = api.releases()
         _offered.value = releases
         val owner = context.getSystemService(DevicePolicyManager::class.java).isDeviceOwnerApp(context.packageName)
-        for (release in releases) {
+        for (release in installOrder(releases, context.packageName)) {
             val name = gzookPackage(release.app)
-            if (name == context.packageName) continue
-            if ((installedVersion(name)?.longVersionCode ?: 0) >= release.versionCode) {
+            val installed = installedVersion(name)
+            if ((installed?.longVersionCode ?: 0) >= release.versionCode) {
                 setProgress(name, null)
                 continue
             }
@@ -88,7 +132,11 @@ class Installer(private val context: Context) {
             try {
                 if (api.download(release.url, file) != release.sha256) throw IOException("The download is damaged")
                 checkArchive(file, name)
-                install(file, name)
+                // One install at a time: installing gzook itself restarts it, which would lose the
+                // result of an install still running.
+                val result = CompletableDeferred<Unit>().also { results[name] = it }
+                install(file, name, release.versionName, updating = installed != null)
+                if (withTimeoutOrNull(INSTALL_TIMEOUT.toMillis()) { result.await() } == null) Log.w(TAG, "No result for $name yet")
             } catch (e: IOException) {
                 Log.w(TAG, "Could not install $name", e)
                 setProgress(name, Progress.Failed(e.message ?: e.toString()))
@@ -108,7 +156,7 @@ class Installer(private val context: Context) {
         }
     }
 
-    private fun install(file: File, name: String) {
+    private fun install(file: File, name: String, version: String, updating: Boolean) {
         val installer = packages.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(name)
@@ -120,13 +168,14 @@ class Installer(private val context: Context) {
                 file.inputStream().use { it.copyTo(out) }
                 session.fsync(out)
             }
-            session.commit(InstallReceiver.target(context, name, file).intentSender)
+            session.commit(InstallReceiver.target(context, name, file, version, updating).intentSender)
         }
     }
 
     /** Called by [InstallReceiver] when Android has installed an app or refused to. */
     fun finished(name: String, error: String?) {
         setProgress(name, error?.let { Progress.Failed(it) })
+        results.remove(name)?.complete(Unit)
     }
 
     private fun setProgress(name: String, progress: Progress?) =
@@ -134,6 +183,7 @@ class Installer(private val context: Context) {
 
     private companion object {
         const val TAG = "gzook.installer"
+        val INSTALL_TIMEOUT: Duration = Duration.ofMinutes(2)
     }
 }
 
@@ -147,7 +197,12 @@ class InstallReceiver : BroadcastReceiver() {
         if (status == PackageInstaller.STATUS_SUCCESS) {
             Log.i(TAG, "Installed $name")
             app.installer.finished(name, null)
-            app.messages.add(context.getString(R.string.message_installed_title), context.getString(R.string.message_installed, app.apps.label(name)))
+            // gzook tells about its own update when it starts again, see App.noteVersion.
+            if (name != context.packageName) {
+                Notifications.showUpdated(
+                    context, app.apps.label(name), intent.getStringExtra(EXTRA_VERSION).orEmpty(), intent.getBooleanExtra(EXTRA_UPDATING, true),
+                )
+            }
         } else {
             val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "status $status"
             Log.w(TAG, "Android didn't install $name: $message")
@@ -159,12 +214,18 @@ class InstallReceiver : BroadcastReceiver() {
         private const val TAG = "gzook.installer"
         private const val EXTRA_NAME = "name"
         private const val EXTRA_FILE = "file"
+        private const val EXTRA_VERSION = "version"
+        private const val EXTRA_UPDATING = "updating"
 
         /** Android adds the result to this intent, so it must be mutable. */
-        fun target(context: Context, name: String, file: File): PendingIntent = PendingIntent.getBroadcast(
+        fun target(context: Context, name: String, file: File, version: String, updating: Boolean): PendingIntent = PendingIntent.getBroadcast(
             context,
             name.hashCode(),
-            Intent(context, InstallReceiver::class.java).putExtra(EXTRA_NAME, name).putExtra(EXTRA_FILE, file.path),
+            Intent(context, InstallReceiver::class.java)
+                .putExtra(EXTRA_NAME, name)
+                .putExtra(EXTRA_FILE, file.path)
+                .putExtra(EXTRA_VERSION, version)
+                .putExtra(EXTRA_UPDATING, updating),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
         )
     }

@@ -37,6 +37,16 @@ class Store(context: Context) {
         get() = read("messages")
         set(value) = write("messages", value)
 
+    /** When the last check for updates succeeded, as a Unix time in seconds. */
+    var lastUpdateCheck: Long?
+        get() = read("last_update_check")
+        set(value) = write("last_update_check", value)
+
+    /** The version code gzook last ran as. */
+    var lastVersion: Long?
+        get() = read("last_version")
+        set(value) = write("last_version", value)
+
     private inline fun <reified T> read(key: String): T? =
         prefs.getString(key, null)?.let { json.decodeFromString<T>(it) }
 

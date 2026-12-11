@@ -26,8 +26,10 @@
 
     <string name="app_launcher">gzook launcher</string>
 
-    <string name="message_installed_title">A gzook app was installed</string>
-    <string name="message_installed">%s is on this phone now.</string>
+    <string name="channel_updates">App updates</string>
+    <string name="updated_title">%s was updated</string>
+    <string name="installed_title">%s was installed</string>
+    <string name="updated_version">It is version %s now.</string>
 
     <string name="home_not_joined">This phone isn\'t set up yet</string>
     <string name="home_not_joined_body">A parent sets it up with the QR code from the gzook parent app.</string>
@@ -54,9 +56,16 @@
     <string name="apps_body">Installed and kept up to date by gzook</string>
     <string name="apps_intro">gzook installs these apps from your family\'s server and keeps them up to date.</string>
     <string name="apps_this_app">This app, version %s</string>
-    <string name="apps_none">No other apps yet. gzook checks again every time it connects.</string>
+    <string name="apps_none">The server offers no other apps yet.</string>
+    <string name="apps_check">Check for updates</string>
+    <string name="apps_checking">Checking for updates…</string>
+    <string name="apps_checked">Checked at %s. gzook checks every hour by itself.</string>
+    <string name="apps_never_checked">gzook checks every hour by itself.</string>
+    <string name="apps_check_failed">Couldn\'t check: %s</string>
+    <string name="apps_not_set_up">This phone isn\'t set up yet, so there is no server to ask.</string>
     <string name="apps_installing">Installing version %s…</string>
     <string name="apps_failed">Not installed: %s</string>
+    <string name="apps_this_app_installing">This app. Installing version %s…</string>
     <string name="apps_current">Version %s, up to date</string>
     <string name="apps_waiting">Version %s is installed at the next check</string>
 

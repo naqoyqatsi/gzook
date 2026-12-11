@@ -6,8 +6,10 @@
 | `launcher` | gzook launcher, the child's home screen: the clock and the mode above a torn edge, up to 8 favorite apps below it, and all apps with the most used first. The child chooses the theme, font, text size and whether icons show. |
 | `design` | The look both apps share: plain colors that follow the system's dark mode. |
 
-The child app installs every app the server offers (`release.list`) and keeps it up
-to date, but only an app signed with its own key. It makes the launcher the home
+The child app installs every app the server offers (`release.list`), itself included,
+but only an app signed with its own key. It checks every hour, and its gzook apps
+screen has a "Check for updates" button. After an install, a notification and the
+Messages screen tell the child what was updated. It makes the launcher the home
 screen, so that it can't be changed in Settings, and blocks uninstalling it. The
 launcher reads the mode from the child app's `StateProvider`, which only apps signed
 with gzook's key may read. The build steps are in `../plan/child-steps.md`.
@@ -18,7 +20,7 @@ It needs JDK 17 and the Android SDK; `local.properties` names the SDK's director
 ```sh
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk
 ./gradlew :child:testDebugUnitTest :launcher:testDebugUnitTest
-./gradlew :child:assembleDebug :launcher:assembleDebug && node --test test/e2e.mjs
+node --test test/e2e.mjs
 ```
 
 The second test needs Go, Node and an emulator or a test phone without accounts.
