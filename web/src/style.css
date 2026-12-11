@@ -326,6 +326,9 @@ input.time { width: auto; min-width: 0; font-variant-numeric: tabular-nums; }
 .start .lead { margin: -0.5rem 0 0; }
 .start .note { margin: 0; }
 .start .button.plain { justify-self: center; }
+.start.centered { text-align: center; }
+.start.centered .lead { margin-inline: auto; }
+.start.centered .steps { text-align: left; }
 .start-mark { display: flex; gap: 4px; height: 3.5rem; }
 .start-mark span { flex: 7; background: var(--night); border-radius: 8px 4px 4px 8px; }
 .start-mark span:nth-child(2) { flex: 14; background: var(--day); border-radius: 4px; }

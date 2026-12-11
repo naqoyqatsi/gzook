@@ -59,23 +59,53 @@
 .l-kinds p { color: var(--soft); }
 
 /* How a change travels */
-.l-net { position: relative; height: 19rem; margin: 1rem 0; }
-.l-net svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.l-net path { fill: none; stroke: var(--soft); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-dasharray: 2 7; stroke-linecap: round; }
-.l-node {
-  position: absolute; translate: -50% -50%; display: grid; place-content: center; text-align: center; width: 5.25rem; height: 5.25rem;
-  border-radius: 1.25rem; background: var(--raised); border: 2px solid var(--ink); line-height: 1.2; transition: background-color 0.3s, color 0.3s;
+.l-change { display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "alex alex" "wire wire" "sam kim"; gap: 0.75rem 1rem; margin: 2.5rem 0 3rem; align-items: start; }
+.l-who { margin: 0; display: grid; gap: 0.625rem; justify-items: center; }
+.l-who figcaption { font-size: 0.9375rem; font-weight: 650; color: var(--soft); text-align: center; }
+.l-who.alex { grid-area: alex; }
+.l-who.sam { grid-area: sam; }
+.l-who.kim { grid-area: kim; }
+.l-who > div { width: 100%; }
+.l-change .l-phone { display: block; padding: 1rem 0.75rem; border-width: 0.3rem; border-radius: 1.5rem; text-align: center; transition: background-color 0.35s, color 0.35s, box-shadow 0.35s; }
+.l-change .l-phone-time { font-size: 1.5rem; }
+.l-change .l-phone-text { margin: 0.25rem 0 0.75rem; font-size: 0.8125rem; }
+.l-change .l-phone ul { grid-template-columns: repeat(3, 1fr); gap: 0.5rem 0.25rem; }
+.l-change .l-phone li { font-size: 0.6875rem; }
+.l-change .l-phone .icon { width: 2.25rem; height: 2.25rem; padding: 0.5rem; border-radius: 0.75rem; }
+.l-who.sam .l-phone:has(li.away) { background: #1d1a3b; color: #fff; border-color: #0f0d26; }
+.l-who.sam .l-phone:has(li.away) .icon { background: var(--day); color: #1d1a3b; }
+
+/* The parent app, small. */
+.l-mini { display: grid; gap: 0.625rem; align-content: start; padding: 0.875rem 0.75rem 1rem; border: 0.3rem solid #1d1a3b; border-radius: 1.5rem; background: #eef0f8; color: #1d1a3b; position: relative; overflow: hidden; }
+.l-mini-top { display: flex; justify-content: space-between; font-size: 0.8125rem; padding: 0 0.25rem; }
+.l-mini-panel { display: grid; gap: 0.25rem; padding: 0.75rem; border-radius: 1rem; transition: background-color 0.35s, color 0.35s; }
+.l-mini-panel span { font-size: 0.75rem; font-weight: 600; }
+.l-mini-panel b { font-size: 1.125rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; margin-bottom: 0.375rem; font-variant-numeric: tabular-nums; }
+.l-mini-panel .ribbon { height: 1rem; }
+.l-mini-panel .ribbon i { top: -3px; bottom: -3px; width: 2px; margin-left: -1px; }
+.l-mini-panel.unlocked { background: var(--day); --pale: var(--day-pale); --ribbon-locked: #39348a; --around: var(--day); }
+.l-mini-panel.locked { background: #39348a; color: #fff; --ribbon-locked: #6f69cf; --around: #39348a; }
+.l-mini-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.375rem; }
+.l-mini-actions button {
+  min-height: 2.75rem; padding: 0.25rem 0.5rem; border: 0; border-radius: 1.375rem; background: #e0dff7; color: #1d1a3b;
+  font: inherit; font-size: 0.875rem; font-weight: 650; cursor: pointer; transition: background-color 0.2s, color 0.2s;
 }
-.l-node span { font-size: 0.875rem; }
-.l-node.child { border-color: transparent; }
-.l-node.unlocked { background: var(--day); color: #1d1a3b; }
-.l-node.locked { background: var(--night); color: #fff; }
-.l-dot { position: absolute; width: 1rem; height: 1rem; margin: -0.5rem; border-radius: 50%; background: var(--night-pale); animation: l-child 1.1s ease-in-out forwards; }
-.l-dot.to-parent { animation-name: l-parent; }
-@keyframes l-child { from { left: 15%; top: 50%; } 95% { opacity: 1; } to { left: 85%; top: 22%; opacity: 0; } }
-@keyframes l-parent { from { left: 15%; top: 50%; } 95% { opacity: 1; } to { left: 85%; top: 78%; opacity: 0; } }
-.l-told { position: absolute; right: calc(15% + 3.25rem); top: calc(78% + 0.75rem); padding: 0.5rem 0.875rem; border-radius: 0.875rem 0.25rem 0.875rem 0.875rem; background: var(--ink); color: var(--page); opacity: 0; translate: 0.5rem 0; transition: opacity 0.25s, translate 0.25s; }
-.l-told.shown { opacity: 1; translate: 0; }
+.l-mini-actions button:last-child { grid-column: 1 / -1; }
+.l-mini-actions button[aria-pressed="true"] { background: #39348a; color: #fff; }
+.l-mini-actions button:focus-visible { outline: 3px solid #39348a; outline-offset: 2px; }
+.l-mini-toast { padding: 0.625rem 0.75rem; border-radius: 0.75rem; background: #1d1a3b; color: #fff; font-size: 0.8125rem; line-height: 1.3; animation: l-toast 0.35s ease-out; }
+@keyframes l-toast { from { translate: 0 0.75rem; opacity: 0; } }
+.l-who.kim .l-mini { min-height: 100%; }
+
+/* The change on its way. */
+.l-wire { grid-area: wire; position: relative; height: 2rem; }
+.l-wire::before { content: ""; position: absolute; inset: 0 auto 0 50%; border-left: 2px dashed var(--soft); opacity: 0.6; }
+.l-wire i { position: absolute; left: 50%; width: 0.875rem; height: 0.875rem; margin-left: -0.4375rem; border-radius: 50%; background: var(--night-pale); animation: l-down 0.9s ease-in-out forwards; }
+@keyframes l-down { from { top: 0; } to { top: 100%; opacity: 0; } }
+
+.l-facts { display: grid; gap: 1.75rem; }
+.l-facts h3 { margin-bottom: 0.375rem; }
+.l-facts p { color: var(--soft); }
 
 /* Listening */
 .l-band { background: var(--night); color: var(--on-night); }
@@ -103,6 +133,18 @@
 .l-kept i { grid-column: 1 / -1; height: 0.75rem; border-radius: 3px; background: var(--night-pale); }
 .l-kept i.none { width: 100%; background: none; border: 1.5px dashed var(--soft); }
 
+/* Compared with Family Link */
+.l-compare { display: grid; gap: 1rem; margin-top: 2rem; }
+.l-side { padding: 1.5rem 1.25rem; border-radius: 1.5rem; }
+.l-side.ours { background: var(--night); color: var(--on-night); }
+.l-side.theirs { background: var(--raised); border: 1.5px solid var(--line); }
+.l-side h3 { margin-bottom: 0.75rem; font-size: 1.25rem; }
+.l-side li { display: grid; gap: 0.25rem; padding: 0.875rem 0; }
+.l-side li + li { border-top: 1px solid var(--line); }
+.l-side.ours li + li { border-color: rgb(255 255 255 / 0.18); }
+.l-side span { opacity: 0.8; }
+.l-side.theirs span { color: var(--soft); opacity: 1; }
+
 /* Open source */
 .l-open { background: var(--raised); }
 .l-code li { border-top: 1px solid var(--line); }
@@ -122,9 +164,15 @@
   .l-phone ul { grid-template-columns: repeat(3, 1fr); gap: 0.875rem 0.5rem; }
   .l-phone li { font-size: 0.8125rem; }
   .l-phone .icon { width: 3.25rem; height: 3.25rem; padding: 0.75rem; border-radius: 1rem; }
-  .l-net { height: 22rem; }
+  .l-change { grid-template-columns: 1fr 3rem 1fr 1fr; grid-template-areas: "alex wire sam kim"; gap: 1.25rem; align-items: stretch; }
+  .l-change .l-who { grid-template-rows: 1fr auto; }
+  .l-wire { height: auto; align-self: center; height: 1rem; }
+  .l-wire::before { inset: 50% 0 auto; border-left: 0; border-top: 2px dashed var(--soft); }
+  .l-wire i { top: 50%; left: 0; margin: -0.4375rem 0 0 -0.4375rem; animation-name: l-across; }
+  @keyframes l-across { from { left: 0; } to { left: 100%; opacity: 0; } }
+  .l-facts { grid-template-columns: repeat(3, 1fr); gap: 2.5rem; }
+  .l-compare { grid-template-columns: 1fr 1fr; gap: 1.5rem; align-items: start; }
+  .l-side { padding: 2rem; }
   .l-kinds { grid-template-columns: repeat(3, 1fr); gap: 2.5rem; }
   .l-split { grid-template-columns: 1fr 1fr; gap: 5rem; }
-  .l-node { width: 6.5rem; height: 6.5rem; }
-  .l-told { right: calc(15% + 4rem); }
 }

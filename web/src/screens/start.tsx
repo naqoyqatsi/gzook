@@ -29,10 +29,10 @@ const IosHint = () => isIos && !isInstalled ? (
 ) : null;
 
 /** A page before the family is set up, with a back arrow in its top bar. */
-const StartPage = ({ back, children }: { back?: string; children: ComponentChildren }) => (
+const StartPage = ({ back, centered, children }: { back?: string; centered?: boolean; children: ComponentChildren }) => (
   <div class="start-page">
     {back && <header class="start-bar"><a class="icon-button" href={back} aria-label="Back"><Icon name="back" /></a></header>}
-    <main class="start">{children}</main>
+    <main class={`start ${centered ? "centered" : ""}`}>{children}</main>
   </div>
 );
 
@@ -69,7 +69,7 @@ function InstallFirst() {
       </ol>
     ) : null;
   return (
-    <StartPage back="#/">
+    <StartPage back="#/" centered>
       <h1>Install gzook on your phone first</h1>
       {installedHere.value ? <p class="lead">gzook is installed. Open it from your home screen and set up your family there.</p>
         : isPhone ? <p class="lead">gzook works as an app on your phone. Installed, it keeps you in your family and tells you when something changes. A browser tab can lose both.</p>

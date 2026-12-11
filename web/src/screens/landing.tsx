@@ -1,7 +1,9 @@
 // The page that visitors see before they have a family. Its diagrams use the
 // same schedule code as the app.
+import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Schedule } from "../contract";
+import { rulesText } from "../messages";
 import { addTime, DAY, dayName, type Mode, showClock, Timeline } from "../time";
 import { Hours, Ribbon } from "../ui";
 import "./landing.css";
@@ -167,39 +169,98 @@ function Apps() {
   );
 }
 
+// The change demo happens at 18:00 on the example day, while the phone is open.
+const evening = day + 18 * 60;
+type Step = "bonus" | "break" | "schedule";
+const steps: [Step, string][] = [["bonus", "Bonus time"], ["break", "Break time"], ["schedule", "Back to schedule"]];
+
+function eveningAfter(step: Step): Timeline {
+  const rules = { schedule, override: null };
+  const override = step === "schedule" ? null : addTime(rules, step === "bonus" ? "unlocked" : "locked", 30, evening, base);
+  return new Timeline({ schedule, override }, evening, base);
+}
+
+const stateOf = (t: Timeline) => `${t.mode() === "locked" ? "Locked" : "Open"} until ${showClock(t.nextChange()!)}`;
+
+/** A small picture of the parent app's home page. */
+function ParentPhone({ who, timeline, children }: { who: string; timeline: Timeline; children?: ComponentChildren }) {
+  return (
+    <div class="l-mini">
+      <p class="l-mini-top"><b>{who}</b><span>{showClock(18 * 60)}</span></p>
+      <div class={`l-mini-panel ${timeline.mode()}`}>
+        <span>Sam, Sam's phone</span>
+        <b>{stateOf(timeline)}</b>
+        <Ribbon timeline={timeline} day={day} now={evening} label="Today" />
+      </div>
+      {children}
+    </div>
+  );
+}
+
 /** A change travels from one parent to the child and the other parent. */
 function Change() {
   const { ref, seen } = useSeen<HTMLDivElement>();
-  const [open, setOpen] = useState(false);
+  // What Alex chose, and whether it has reached the other phones yet.
+  const [chosen, setChosen] = useState<Step>("schedule");
+  const [arrived, setArrived] = useState<Step>("schedule");
   const [trip, setTrip] = useState(0);
-  const [arrived, setArrived] = useState(false);
-  const send = () => {
-    setArrived(false);
+  const choose = (step: Step) => {
+    setChosen(step);
     setTrip((n) => n + 1);
   };
-  useEffect(() => { if (seen) send(); }, [seen]);
+  // Shows the first change by itself once the section is in view.
+  useEffect(() => { if (seen) choose("bonus"); }, [seen]);
   useEffect(() => {
     if (!trip) return;
-    const t = setTimeout(() => {
-      setOpen((o) => !o);
-      setArrived(true);
-    }, calm ? 0 : 1100);
+    const t = setTimeout(() => setArrived(chosen), calm ? 0 : 900);
     return () => clearTimeout(t);
   }, [trip]);
-  const what = open ? "bonus time" : "break time";
+  const sent = eveningAfter(chosen);
+  const there = eveningAfter(arrived);
+  const travelling = chosen !== arrived;
   return (
     <section class="l-section">
       <h2>Plans change, and everyone knows</h2>
-      <p class="l-lead">Sam finished homework early? Alex gives bonus time, Sam's phone opens within moments, and Kim gets a message about it.</p>
-      <div class="l-net" ref={ref}>
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M15 50L85 22M15 50L85 78" /></svg>
-        {trip > 0 && !calm && <div key={trip} aria-hidden="true"><i class="l-dot to-child" /><i class="l-dot to-parent" /></div>}
-        <div class="l-node" style={{ left: "15%", top: "50%" }}><b>Alex</b><span>parent</span></div>
-        <div class="l-node" style={{ left: "85%", top: "78%" }}><b>Kim</b><span>parent</span></div>
-        <div class={`l-node child ${open ? "unlocked" : "locked"}`} style={{ left: "85%", top: "22%" }}><b>Sam</b><span>{open ? "open" : "locked"}</span></div>
-        <p class={`l-told ${arrived ? "shown" : ""}`} role="status">{arrived ? `Alex gave Sam ${what}` : ""}</p>
+      <p class="l-lead">Homework done early? Give bonus time. Dinner's ready? Start a break. Sam's phone follows within moments, and the other parents see the change, so nobody is surprised and nobody has to ask.</p>
+      <div ref={ref} class={`l-change ${travelling ? "travelling" : ""}`}>
+        <figure class="l-who alex">
+          <ParentPhone who="Alex" timeline={sent}>
+            <div class="l-mini-actions" role="group" aria-label="Try it: change Sam's evening">
+              {steps.map(([step, label]) => (
+                <button type="button" key={step} aria-pressed={chosen === step} onClick={() => choose(step)}>{label}</button>
+              ))}
+            </div>
+          </ParentPhone>
+          <figcaption>Alex changes the plan</figcaption>
+        </figure>
+        <div class="l-wire" aria-hidden="true">{travelling && <i key={trip} />}</div>
+        <figure class="l-who sam">
+          <ChildPhone mode={there.mode()} time={18 * 60} text={stateOf(there)} />
+          <figcaption>Sam's phone follows</figcaption>
+        </figure>
+        <figure class="l-who kim">
+          <ParentPhone who="Kim" timeline={there}>
+            {trip > 0 && !travelling && (
+              <p key={trip} class="l-mini-toast" role="status">{rulesText("Alex", "Sam's phone", ["override"])}</p>
+            )}
+          </ParentPhone>
+          <figcaption>Kim sees it too</figcaption>
+        </figure>
       </div>
-      <button type="button" class="button" disabled={trip > 0 && !arrived} onClick={send}>{open ? "Start break time" : "Give bonus time"}</button>
+      <ul class="l-facts">
+        <li>
+          <h3>Bonus and break time</h3>
+          <p>Add 15 minutes, up to 2 hours, or time until a clock time you choose. It ends by itself and the schedule carries on, or you go back to the schedule early.</p>
+        </li>
+        <li>
+          <h3>Even without internet</h3>
+          <p>Sam's phone keeps following the plan it has, on its own clock, and picks up changes as soon as it's back online.</p>
+        </li>
+        <li>
+          <h3>Two parents, one plan</h3>
+          <p>Every parent sees who changed what. If two of you edit the same schedule at once, gzook shows you the other one's version before you save yours.</p>
+        </li>
+      </ul>
     </section>
   );
 }
@@ -265,6 +326,40 @@ function Data() {
   );
 }
 
+const forGzook: [string, string][] = [
+  ["No Google account for your child", "The phone doesn't sign in to Google, and your family's data stays on a gzook server, not with Google."],
+  ["Any phone with Android 9 or later", "gzook doesn't need Google's services, so it also works on phones that come without them."],
+  ["It can't be switched off on the phone", "gzook runs the phone from its first setup screen. The phone can't remove it, reset itself or change its clock to get around the plan. Only a parent lets it go, by removing the phone in gzook."],
+  ["Open source", "Anyone can read what gzook does. You can run your own server and trust no one else with your family's data."],
+];
+
+const forFamilyLink: [string, string][] = [
+  ["Keep the phone as it is", "gzook needs a new phone or one reset to factory settings. Family Link supervises the phone your child already uses."],
+  ["Location, web filters and app approval", "gzook doesn't show where the phone is, filter websites or ask you before an app is installed."],
+  ["Daily time limits", "gzook works with a plan for when the phone is open, not with a number of hours per day."],
+  ["Proven at scale", "Family Link is made by Google and used by millions of families. gzook is new, and its app for the child's phone is still being built."],
+];
+
+/** An honest comparison with the tool most parents already know. */
+function Compare() {
+  return (
+    <section class="l-section">
+      <h2>Why gzook instead of Family Link?</h2>
+      <p class="l-lead">Google Family Link is free, polished and works well for many families. If it does what you need, keep it. gzook is for families who want something different.</p>
+      <div class="l-compare">
+        <div class="l-side ours">
+          <h3>Choose gzook for</h3>
+          <ul>{forGzook.map(([title, text]) => <li key={title}><b>{title}</b><span>{text}</span></li>)}</ul>
+        </div>
+        <div class="l-side theirs">
+          <h3>Family Link may suit you better for</h3>
+          <ul>{forFamilyLink.map(([title, text]) => <li key={title}><b>{title}</b><span>{text}</span></li>)}</ul>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 const code: [string, string, string][] = [
   ["The parent app", "What you see and tap", "/tree/main/web"],
   ["The server", "What keeps your family's data, and how to run your own", "/tree/main/server"],
@@ -297,6 +392,7 @@ export function Landing() {
       <Listening />
       <Reports />
       <Data />
+      <Compare />
       <OpenSource />
       <section class="l-end">
         <h2>Find a rhythm that fits your family</h2>
