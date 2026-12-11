@@ -523,20 +523,25 @@ func TestReleases(t *testing.T) {
 	d := f.newDevice()
 	latest := obj{"app": "child", "channel": "stable"}
 	d.fails("release.latest", latest, 404, "not_found")
+	f.equal(len(d.ok("release.list", obj{"channel": "stable"})["apps"].([]any)), 0)
 
 	apk := []byte("an APK")
 	if err := os.WriteFile(filepath.Join(f.server.cfg.DataDir, "a.apk"), apk, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	hash := sha256.Sum256(apk)
-	add := func(version int64) error {
-		return f.store.AddRelease(context.Background(), store.Release{App: "child", VersionCode: version, VersionName: "1.0",
+	addApp := func(app string, version int64) error {
+		return f.store.AddRelease(context.Background(), store.Release{App: app, VersionCode: version, VersionName: "1.0",
 			Path: "a.apk", SHA256: hash[:], Size: int64(len(apk))})
 	}
+	add := func(version int64) error { return addApp("child", version) }
 	for _, version := range []int64{1, 2} {
 		if err := add(version); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := addApp("launcher", 5); err != nil {
+		t.Fatal(err)
 	}
 	if err := add(2); !errors.Is(err, store.ErrOldRelease) {
 		t.Fatalf("the same version again: %v", err)
@@ -544,6 +549,11 @@ func TestReleases(t *testing.T) {
 	out := d.ok("release.latest", latest)
 	f.equal(out["url"], testURL+"/releases/child/2.apk")
 	f.equal(out["sha256"], fmt.Sprintf("%x", hash))
+	apps := d.ok("release.list", obj{"channel": "stable"})["apps"].([]any)
+	f.equal(len(apps), 2)
+	f.equal(apps[0].(map[string]any)["app"], "child")
+	f.equal(apps[0].(map[string]any)["url"], testURL+"/releases/child/2.apk")
+	f.equal(apps[1].(map[string]any)["url"], testURL+"/releases/launcher/5.apk")
 
 	get := func(path string) (int, string) {
 		res, err := http.Get(f.url + path)
@@ -557,7 +567,7 @@ func TestReleases(t *testing.T) {
 	status, body := get("/releases/child/2.apk")
 	f.equal(status, 200)
 	f.equal(body, string(apk))
-	for _, path := range []string{"/releases/child/3.apk", "/releases/launcher/2.apk", "/releases/child/2", "/releases/child/..%2fgzook.db"} {
+	for _, path := range []string{"/releases/child/3.apk", "/releases/launcher/2.apk", "/releases/launcher/6.apk", "/releases/child/2", "/releases/child/..%2fgzook.db"} {
 		if status, _ := get(path); status != 404 {
 			t.Errorf("%s: got %d, want 404", path, status)
 		}

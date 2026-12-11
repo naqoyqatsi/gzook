@@ -9,6 +9,7 @@ import { restorePush } from "./push";
 import { loadIdentity } from "./rpc";
 import { AppsPage } from "./screens/apps";
 import { DevicePage } from "./screens/device";
+import { Downloads } from "./screens/downloads";
 import { FamilyPage } from "./screens/family";
 import { Home } from "./screens/home";
 import { Landing } from "./screens/landing";
@@ -47,6 +48,7 @@ function ListeningBar() {
 
 function App() {
   const [first, token] = page.value;
+  if (first === "apps") return <Downloads />;
   if (!identity.value) {
     return first === "create" ? <CreateFamily /> : first === "join" ? <JoinFamily key={token} token={token} /> : first === "recover" ? <Recover /> : isInstalled ? <Welcome /> : <Landing />;
   }

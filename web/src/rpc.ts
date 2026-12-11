@@ -58,6 +58,11 @@ export function session(fresh = false): Promise<string> {
   return loggingIn;
 }
 
+/** Calls a method that anyone may call, without logging in. */
+export function callPublic<M extends keyof Methods>(method: M, params: Methods[M]["params"]): Promise<Methods[M]["result"]> {
+  return post(method, params);
+}
+
 export async function call<M extends keyof Methods>(method: M, params: Methods[M]["params"]): Promise<Methods[M]["result"]> {
   const used = await session();
   try {

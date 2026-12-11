@@ -176,3 +176,8 @@
   .l-kinds { grid-template-columns: repeat(3, 1fr); gap: 2.5rem; }
   .l-split { grid-template-columns: 1fr 1fr; gap: 5rem; }
 }
+
+.l-downloads { margin: 2rem 0; display: grid; gap: 1rem; }
+.l-downloads li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.25rem 0; border-top: 1.5px solid var(--soft); }
+.l-downloads p { max-width: 52ch; margin-top: 0.25rem; }
+.l-download-meta { color: var(--soft); font-size: 0.875rem; }

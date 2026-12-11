@@ -399,6 +399,7 @@ export function Landing() {
         <p class="l-lead">New families need an invite code from the person who runs this server.</p>
         <div class="l-actions">
           <a class="button main" href="#/create">I have an invite code</a>
+          <a class="button plain" href="#/apps">Download the Android apps</a>
         </div>
       </section>
     </main>

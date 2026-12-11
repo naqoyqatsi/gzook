@@ -26,10 +26,34 @@ func (s *Server) releaseLatest(ctx context.Context, _ *store.Caller, p struct {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{
+	return s.describeRelease(r, false), nil
+}
+
+func (s *Server) releaseList(ctx context.Context, _ *store.Caller, p struct {
+	Channel string `json:"channel"`
+}) (any, error) {
+	list, err := s.store.LatestReleases(ctx, p.Channel)
+	if err != nil {
+		return nil, err
+	}
+	apps := make([]map[string]any, 0, len(list))
+	for _, r := range list {
+		apps = append(apps, s.describeRelease(r, true))
+	}
+	return map[string]any{"apps": apps}, nil
+}
+
+// describeRelease is a release as the API returns it, with its app's name if
+// withApp is set.
+func (s *Server) describeRelease(r store.Release, withApp bool) map[string]any {
+	out := map[string]any{
 		"version_code": r.VersionCode, "version_name": r.VersionName, "sha256": hex.EncodeToString(r.SHA256), "size": r.Size,
 		"url": fmt.Sprintf("%s/releases/%s/%d.apk", s.cfg.PublicURL, r.App, r.VersionCode),
-	}, nil
+	}
+	if withApp {
+		out["app"] = r.App
+	}
+	return out
 }
 
 // serveRelease sends an APK. Its address contains the version, so the content

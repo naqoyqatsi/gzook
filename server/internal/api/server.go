@@ -113,6 +113,7 @@ func New(cfg Config, st *store.Store) (*Server, error) {
 		"listen.stop":   rpc(anyDevice, s.listenStop),
 
 		"release.latest": rpc(public, s.releaseLatest),
+		"release.list":   rpc(public, s.releaseList),
 
 		"push.getKey":      rpc(parent, s.pushGetKey),
 		"push.subscribe":   rpc(parent, s.pushSubscribe),

@@ -40,6 +40,29 @@ func (s *Store) LatestRelease(ctx context.Context, app, channel string) (Release
 	return s.release(ctx, "app = ? AND channel = ? AND yanked_at IS NULL ORDER BY version_code DESC LIMIT 1", app, channel)
 }
 
+// LatestReleases returns the newest version of each app that wasn't taken
+// back, ordered by app.
+func (s *Store) LatestReleases(ctx context.Context, channel string) ([]Release, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT app, version_code, version_name, file_path, sha256, size FROM releases r
+		WHERE channel = ?1 AND yanked_at IS NULL AND version_code = (
+			SELECT MAX(version_code) FROM releases WHERE app = r.app AND channel = ?1 AND yanked_at IS NULL)
+		ORDER BY app`, channel)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var list []Release
+	for rows.Next() {
+		var r Release
+		if err := rows.Scan(&r.App, &r.VersionCode, &r.VersionName, &r.Path, &r.SHA256, &r.Size); err != nil {
+			return nil, err
+		}
+		list = append(list, r)
+	}
+	return list, rows.Err()
+}
+
 func (s *Store) Release(ctx context.Context, app string, version int64) (Release, error) {
 	return s.release(ctx, "app = ? AND channel = ? AND version_code = ? AND yanked_at IS NULL", app, Channel, version)
 }

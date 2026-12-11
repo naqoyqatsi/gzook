@@ -238,10 +238,13 @@ If `command.finish` is called twice, the first result stays.
 | `push.subscribe` | parent | `endpoint`, `p256dh`, `auth`, `relayed_notifications` | |
 | `push.unsubscribe` | parent | | |
 | `release.latest` | public | `app`, `channel` | `version_code`, `version_name`, `sha256`, `size`, `url` |
+| `release.list` | public | `channel` | `apps`: the latest release of each app, as in `release.latest`, with `app` |
 
 - `release.latest` fails with `not_found` if the server has no release. `channel` is
   `stable`, `sha256` is in hex, and `url` is `/releases/<app>/<version_code>.apk`
   on the server.
+- The child's phone installs every app in `release.list` and keeps it up to date.
+  The gzook.am page `#/apps` lists them for download.
 - The operator offers an APK with `gzook-server release add`, which reads the version
   from Gradle's `output-metadata.json`. The server doesn't check the APK's signature
   yet.

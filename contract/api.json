@@ -2542,6 +2542,98 @@
           "url": "https://gzook.example.com/releases/child/3.apk"
         }
       }
+    },
+    "release.list": {
+      "who": "public",
+      "params": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "enum": [
+              "stable"
+            ]
+          }
+        },
+        "required": [
+          "channel"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "app": {
+                  "enum": [
+                    "child",
+                    "launcher"
+                  ]
+                },
+                "version_code": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "version_name": {
+                  "type": "string"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "size": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "app",
+                "version_code",
+                "version_name",
+                "sha256",
+                "size",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "apps"
+        ],
+        "additionalProperties": false
+      },
+      "example": {
+        "params": {
+          "channel": "stable"
+        },
+        "result": {
+          "apps": [
+            {
+              "app": "child",
+              "version_code": 3,
+              "version_name": "1.0.2",
+              "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+              "size": 2841733,
+              "url": "https://gzook.example.com/releases/child/3.apk"
+            },
+            {
+              "app": "launcher",
+              "version_code": 1,
+              "version_name": "1.0.0",
+              "sha256": "60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752",
+              "size": 5120394,
+              "url": "https://gzook.example.com/releases/launcher/1.apk"
+            }
+          ]
+        }
+      }
     }
   },
   "events": {
