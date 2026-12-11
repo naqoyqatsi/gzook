@@ -1,15 +1,16 @@
-import qrcode from "qrcode-generator";
 import { useState } from "preact/hooks";
 import type { Family, Session } from "../contract";
 import * as db from "../db";
 import * as live from "../live";
-import { isInstalled, isIos, pushAvailable, pushSettings, setPush } from "../push";
+import { isInstalled, isIos } from "../install";
+import { pushAvailable, pushSettings, setPush } from "../push";
 import { call, forget, RpcError } from "../rpc";
 import { phoneSetup, type Release } from "../setup";
 import { attempt, clock, device, family, identity, isAdmin, loadFamily, member, recoveryCode, toast } from "../state";
 import { showAgo } from "../time";
 import { useLoad } from "./device";
-import { Button, Choice, Confirm, Field, Form, Header, Sheet, Toggle } from "../ui";
+import { Qr } from "./start";
+import { Button, Choice, Confirm, Field, Form, Header, Icon, Sheet, Toggle } from "../ui";
 
 type Member = Family["members"][number];
 type Device = Family["devices"][number];
@@ -33,23 +34,29 @@ export function FamilyPage() {
       <div class="columns">
         <div>
           {f.members.map((m) => (
-            <section class="block" key={m.member_id}>
-              <h2>{m.name}{m.member_id === identity.value?.member_id ? " (you)" : ""}</h2>
-              <p class="hint">{roleNames[m.role]}</p>
-              <ul class="devices">
-                {f.devices.filter((d) => d.member_id === m.member_id).map((d) => (
-                  <li key={d.device_id}>
-                    <span>{d.name}<small>{d.device_id === identity.value?.device_id ? "This device" : d.last_seen_at ? `Seen ${showAgo(d.last_seen_at, clock.value)}` : "Just added"}</small></span>
-                    {admin && <button type="button" class="button plain small" aria-label={`Change ${d.name}`} onClick={() => setOpen({ sheet: "device", device: d })}>Change</button>}
+            <section class="block member" key={m.member_id}>
+              <div class="member-head">
+                <h2>{m.name}{m.member_id === identity.value?.member_id ? " (you)" : ""}<small>{roleNames[m.role]}</small></h2>
+                {admin && <Button kind="plain" action={() => setOpen({ sheet: "member", member: m })}>Change</Button>}
+              </div>
+              <ul class="items">
+                {f.devices.filter((d) => d.member_id === m.member_id).map((d) => {
+                  const text = <><Icon name={m.role === "child" ? "phone" : "screen"} /><span>{d.name}<small>{d.device_id === identity.value?.device_id ? "This device" : d.last_seen_at ? `Seen ${showAgo(d.last_seen_at, clock.value)}` : "Just added"}</small></span></>;
+                  return (
+                    <li key={d.device_id}>
+                      {admin ? <button type="button" class="item" aria-label={`Change ${d.name}`} onClick={() => setOpen({ sheet: "device", device: d })}>{text}<Icon name="next" /></button>
+                        : <div class="item">{text}</div>}
+                    </li>
+                  );
+                })}
+                {admin && (
+                  <li>
+                    <button type="button" class="item add" onClick={() => setOpen({ sheet: "connect", member: m })}>
+                      <Icon name="plus" /><span>{m.role === "child" ? "Connect a phone" : "Connect a device"}</span>
+                    </button>
                   </li>
-                ))}
+                )}
               </ul>
-              {admin && (
-                <div class="row">
-                  <Button action={() => setOpen({ sheet: "connect", member: m })}>{m.role === "child" ? "Connect a phone" : "Connect a device"}</Button>
-                  <Button kind="plain" action={() => setOpen({ sheet: "member", member: m })}>Change</Button>
-                </div>
-              )}
             </section>
           ))}
           {admin && <Button kind="main" action={() => setOpen({ sheet: "add" })}>Add someone</Button>}
@@ -59,15 +66,15 @@ export function FamilyPage() {
           {admin && (
             <section class="block">
               <h2>Your family's data</h2>
-              <div class="list">
-                <Button kind="plain" action={() => setOpen({ sheet: "rename" })}>Rename the family</Button>
-                <Button kind="plain" action={() => setOpen({ sheet: "code" })}>Get a new recovery code</Button>
-                <Button kind="plain" action={exportData}>Download all data</Button>
-                <Button kind="plain" action={() => setOpen({ sheet: "delete" })}>Delete the family</Button>
+              <div class="items">
+                <Button kind="item" action={() => setOpen({ sheet: "rename" })}>Rename the family</Button>
+                <Button kind="item" action={() => setOpen({ sheet: "code" })}>Get a new recovery code</Button>
+                <Button kind="item" action={exportData}>Download all data</Button>
+                <Button kind="item bad" action={() => setOpen({ sheet: "delete" })}>Delete the family</Button>
               </div>
             </section>
           )}
-          <section class="block"><div class="list"><Button kind="plain" action={() => setOpen({ sheet: "logout" })}>Log out on this device</Button></div></section>
+          <section class="block"><div class="items"><Button kind="item bad" action={() => setOpen({ sheet: "logout" })}>Log out on this device</Button></div></section>
         </div>
       </div>
       {open?.sheet === "add" && <AddMember close={close} done={(m) => setOpen({ sheet: "connect", member: m })} />}
@@ -189,10 +196,6 @@ function Connect({ member: m, close }: { member: Member; close: () => void }) {
   if (child && !release) {
     return <Sheet title={title} close={close}><p>This server doesn't offer the app for the child's phone yet.</p>{copy}</Sheet>;
   }
-  // Setup codes are long, so they get the level with the largest squares.
-  const qr = qrcode(0, release ? "L" : "M");
-  qr.addData(release ? phoneSetup(release, url) : url);
-  qr.make();
   const minutes = Math.min(60, Math.ceil((code.expires_at - clock.value / 1000) / 60));
   return (
     <Sheet title={title} close={close}>
@@ -203,7 +206,8 @@ function Connect({ member: m, close }: { member: Member; close: () => void }) {
           <li>Scan this code and follow the steps on the phone. Android says that the phone belongs to your organization. That means your family.</li>
         </ol>
       )}
-      <div class="qr" role="img" aria-label="QR code" dangerouslySetInnerHTML={{ __html: qr.createSvgTag({ scalable: true, margin: 4 }) }} />
+      {/* Setup codes are long, so they get the level with the largest squares. */}
+      <Qr text={release ? phoneSetup(release, url) : url} level={release ? "L" : "M"} />
       <p class="hint">{minutes > 0 ? `Works for another ${minutes} min. This window changes when the device is connected.` : "The code has expired. Close this window and get a new one."}</p>
       {!child && copy}
     </Sheet>

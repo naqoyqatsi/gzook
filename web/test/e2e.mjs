@@ -54,6 +54,14 @@ async function newParent(options = {}) {
   return page;
 }
 
+/** Makes the page believe that it runs as the installed app. */
+async function installed(page) {
+  await page.addInitScript(() => {
+    const original = window.matchMedia.bind(window);
+    window.matchMedia = (query) => original(query.includes("display-mode: standalone") ? "all" : query);
+  });
+}
+
 let shot = 0;
 async function screenshot(page, name, options) {
   if (!process.env.GZOOK_SHOTS) return;
@@ -155,7 +163,13 @@ test("a family from setup to removal", { timeout: 180_000 }, async () => {
   await time.fill("1290");
   await alex.getByText("21:30. Locked until 7:00.").waitFor();
   await screenshot(alex, "landing");
+  // A family is set up only from the installed app.
   await alex.getByRole("link", { name: "Set up a new family" }).click();
+  await alex.getByRole("heading", { name: "Install gzook on your phone first" }).waitFor();
+  await alex.getByRole("img", { name: "QR code" }).waitFor();
+  await screenshot(alex, "install-first");
+  await installed(alex);
+  await alex.reload();
   await alex.getByLabel("Invite code").fill("AAAA-AAAA-AAAA");
   await alex.getByLabel("Your name").fill("Alex");
   await alex.getByLabel("Family name").fill("Smith");

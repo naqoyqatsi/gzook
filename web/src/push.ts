@@ -10,8 +10,6 @@ export interface PushSettings {
 
 export const pushSettings = signal<PushSettings>({ on: false, relayed: false });
 
-export const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-export const isInstalled = matchMedia("(display-mode: standalone)").matches;
 export const pushAvailable = "serviceWorker" in navigator && "PushManager" in window;
 
 function decode(text: string): Uint8Array<ArrayBuffer> {

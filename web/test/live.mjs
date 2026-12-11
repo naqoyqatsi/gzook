@@ -11,6 +11,9 @@ page.on("pageerror", (e) => problems.push(String(e)));
 await page.addInitScript(() => {
   const Original = RTCPeerConnection;
   window.RTCPeerConnection = function (config) { return (window.peer = new Original({ ...config, iceTransportPolicy: "relay" })); };
+  // A family is set up only from the installed app.
+  const matchMedia = window.matchMedia.bind(window);
+  window.matchMedia = (query) => matchMedia(query.includes("display-mode: standalone") ? "all" : query);
 });
 const button = (name) => page.getByRole("button", { name, exact: true });
 

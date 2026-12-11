@@ -7,17 +7,41 @@ import { showClock, Timeline } from "./time";
 // Pages are addressed by the part of the URL after #, such as #/device/<id>.
 const readPage = () => location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
 export const page = signal(readPage());
+
+/** Deeper pages slide in from the right and back out to it. Tabs cross-fade. */
+function direction(from: string[], to: string[]): "forward" | "back" | "tab" {
+  const depth = (p: string[]) => p.filter(Boolean).length;
+  // A phone's pages belong to the Phones tab, whose address is empty.
+  const tab = (p: string[]) => (p[0] === "device" ? "" : p[0]);
+  if (tab(from) !== tab(to)) return "tab";
+  return depth(to) >= depth(from) ? "forward" : "back";
+}
+
 addEventListener("hashchange", () => {
-  page.value = readPage();
-  scrollTo(0, 0);
+  const next = readPage();
+  const show = async () => {
+    page.value = next;
+    scrollTo(0, 0);
+    // Preact renders after a microtask, and the new page must be in place before the transition takes its picture.
+    await new Promise((r) => setTimeout(r));
+  };
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!document.startViewTransition || reduced) return void show();
+  document.documentElement.dataset.nav = direction(page.value, next);
+  document.startViewTransition(show);
 });
+
+// The top bar gets a shadow once the page scrolls under it.
+addEventListener("scroll", () => document.documentElement.classList.toggle("scrolled", scrollY > 4), { passive: true });
 export const go = (hash: string) => (location.hash = hash);
 
 const icons = {
   back: "M15 5l-7 7 7 7",
   next: "M9 5l7 7-7 7",
+  plus: "M12 5v14M5 12h14",
   close: "M6 6l12 12M18 6L6 18",
   phone: "M7 3h10v18H7zM11 18h2",
+  screen: "M3 5h18v11H3zM8 20h8M12 16v4",
   bell: "M6 17V11a6 6 0 0112 0v6l1.500 1h-15zM10 21h4",
   people: "M8.500 11a3.500 3.500 0 100-7 3.500 3.500 0 000 7zM2.500 20c0-4 2.500-6 6-6s6 2 6 6M15.500 4.500a3.200 3.200 0 010 6M17.500 14.500c2.500.600 4 2.500 4 5.500",
 } as const;
@@ -29,7 +53,7 @@ export const Icon = ({ name }: { name: keyof typeof icons }) => (
 export function Header({ title, back }: { title: string; back?: string }) {
   useEffect(() => { document.title = `${title} - gzook`; }, [title]);
   return (
-    <header class="header">
+    <header class={`header ${back ? "" : "top"}`}>
       {back && <a class="icon-button" href={back} aria-label="Back"><Icon name="back" /></a>}
       <h1>{title}</h1>
     </header>
@@ -38,7 +62,7 @@ export function Header({ title, back }: { title: string; back?: string }) {
 
 /** A button that can't be pressed again until its action is done. */
 export function Button({ action, kind = "", disabled, children }: {
-  action: () => unknown; kind?: "" | "main" | "danger" | "plain"; disabled?: boolean; children: ComponentChildren;
+  action: () => unknown; kind?: "" | "main" | "danger" | "plain" | "item" | "item bad"; disabled?: boolean; children: ComponentChildren;
 }) {
   const [busy, setBusy] = useState(false);
   const press = async () => {
@@ -51,7 +75,7 @@ export function Button({ action, kind = "", disabled, children }: {
       setBusy(false);
     }
   };
-  return <button type="button" class={`button ${kind}`} disabled={disabled || busy} aria-busy={busy} onClick={press}>{children}</button>;
+  return <button type="button" class={`button ${kind}`} disabled={disabled || busy} aria-busy={busy} onClick={press}>{children}{kind === "item" && <Icon name="next" />}</button>;
 }
 
 /** A dialog that slides up from the bottom of a phone's screen. */
@@ -62,6 +86,7 @@ export function Sheet({ title, close, children }: { title: string; close: () => 
   return (
     <dialog ref={ref} class="sheet" aria-labelledby={id} onClose={close} onClick={(e) => { if (e.target === ref.current) close(); }}>
       <div class="sheet-body">
+        <span class="sheet-handle" aria-hidden="true" />
         <div class="sheet-head">
           <h2 id={id}>{title}</h2>
           <button type="button" class="icon-button" aria-label="Close" onClick={close}><Icon name="close" /></button>

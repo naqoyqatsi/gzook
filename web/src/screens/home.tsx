@@ -1,7 +1,7 @@
 import type { Family } from "../contract";
 import { childDevices, clearOverride, clock, family, isAdmin, member, rules } from "../state";
 import { localMoment, showAgo, showClock, showMoment, Timeline } from "../time";
-import { Button, Header, Hours, Ribbon } from "../ui";
+import { Button, Header, Hours, Icon, Ribbon } from "../ui";
 import { useState } from "preact/hooks";
 import { AddTime } from "./addtime";
 
@@ -38,7 +38,7 @@ export function Panel({ device: d, linked }: { device: Device; linked?: boolean 
   const who = `${member(d.member_id)?.name}, ${d.name}`;
   return (
     <section class={`panel ${t.mode()}`} aria-label={who}>
-      <p class="panel-who">{linked ? <a href={`#/device/${d.device_id}`}>{who}</a> : who}</p>
+      <p class="panel-who">{linked ? <a href={`#/device/${d.device_id}`}>{who}<Icon name="next" /></a> : who}</p>
       <h2>{sentence(t)}</h2>
       {t.active && <p class="status">{t.active.mode === "locked" ? "Break time" : "Bonus time"} until {showMoment(t.overrideEnd, t.now)}</p>}
       <Ribbon timeline={t} day={today} now={t.now} label="Today" />
