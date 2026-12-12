@@ -120,7 +120,7 @@ function Hero() {
             <a class="button" href="#/create">Set up a new family</a>
             <a class="button plain" href="#/recover">I have a recovery code</a>
           </div>
-          <p class="l-note">gzook is <a href={SOURCE}>open source</a>. The parent app is ready, and the app for the child's phone is still being built.</p>
+          <p class="l-note">gzook is <a href={SOURCE}>open source</a>, with an app for the parent's phone and one for the child's.</p>
         </div>
         <ChildPhone mode={mode} time={time} text={state} />
       </div>
@@ -337,7 +337,7 @@ const forFamilyLink: [string, string][] = [
   ["Keep the phone as it is", "gzook needs a new phone or one reset to factory settings. Family Link supervises the phone your child already uses."],
   ["Location, web filters and app approval", "gzook doesn't show where the phone is, filter websites or ask you before an app is installed."],
   ["Daily time limits", "gzook works with a plan for when the phone is open, not with a number of hours per day."],
-  ["Proven at scale", "Family Link is made by Google and used by millions of families. gzook is new, and its app for the child's phone is still being built."],
+  ["Proven at scale", "Family Link is made by Google and used by millions of families. gzook is new."],
 ];
 
 /** An honest comparison with the tool most parents already know. */
