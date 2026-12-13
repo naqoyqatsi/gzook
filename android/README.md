@@ -68,6 +68,14 @@ keytool -genkeypair -keystore ../gzook-release.jks -alias gzook -keyalg RSA -key
 Git ignores the file, but `git clean -x` deletes it. `GZOOK_KEYSTORE` names another
 file.
 
+`./live deploy` reads the key's password from `~/.config/gzook/keystore-password`
+(`GZOOK_KEYSTORE_PASSWORD_FILE`) if it exists, so a deploy doesn't ask for it.
+Only you should be able to read that file:
+
+```sh
+mkdir -p ~/.config/gzook && bash -c 'umask 077 && read -rsp "Password: " p && printf %s "$p" > ~/.config/gzook/keystore-password'; echo
+```
+
 ## Fonts
 
 The launcher bundles DM Sans, Manrope and Space Grotesk from
