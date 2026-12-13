@@ -67,6 +67,20 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  // The manifest comes from the network when it can, so Chrome installs and updates the app with
+  // its current name and icons.
+  if (request.destination === 'manifest' || url.pathname.endsWith('.webmanifest')) {
+    event.respondWith(
+      fetch(request).then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put('manifest.webmanifest', copy));
+        }
+        return response;
+      }).catch(() => caches.open(CACHE).then((cache) => cache.match('manifest.webmanifest'))),
+    );
+    return;
+  }
   // The page itself, whatever its hash or query, is the cached index.
   const key = request.mode === 'navigate' ? './' : request;
   event.respondWith(
