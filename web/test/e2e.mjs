@@ -291,7 +291,7 @@ test("a family from setup to removal", { timeout: 180_000 }, async () => {
   await button(alex, "Uninstall Telegram").click();
   await screenshot(alex, "uninstall");
   await button(alex, "Uninstall").click();
-  await alex.getByText("Waiting for the phone to uninstall it").waitFor();
+  await alex.getByText("Uninstalling…").waitFor();
   const [command] = (await sam.rpc("command.pending", {})).commands;
   await sam.rpc("command.finish", { command_id: command.command_id, status: "failed", error: "The app is protected" });
   await alex.getByText("Couldn't be uninstalled: The app is protected").waitFor();

@@ -50,14 +50,8 @@ fun addFavorite(list: List<String>, id: String, max: Int = MAX_FAVORITES): List<
 fun isFavoritesFull(list: List<String>, id: String, max: Int = MAX_FAVORITES): Boolean =
     id !in list && list.size >= max
 
-/** The [limit] apps opened most often, most first. Apps never opened aren't included. */
-fun <T> mostUsed(items: List<T>, launches: Map<String, Int>, limit: Int, id: (T) -> String): List<T> =
-    items.filter { (launches[id(it)] ?: 0) > 0 }
-        .sortedByDescending { launches[id(it)] }
-        .take(limit)
-
-/** Choices for how many most used apps the app list shows; 0 turns the section off. */
-val MOST_USED_CHOICES = listOf(0, 5, 10, 15, 20)
+/** [list] without [id] if it is there, or with [id] at the end if it isn't. */
+fun toggle(list: List<String>, id: String): List<String> = if (id in list) list - id else list + id
 
 enum class TimeFormat { SYSTEM, H24, H12 }
 

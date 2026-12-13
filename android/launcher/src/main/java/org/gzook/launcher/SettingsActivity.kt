@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -12,14 +13,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,7 +34,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -42,13 +43,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.gzook.design.Card
+import org.gzook.design.ChoiceRow
 import org.gzook.design.GzookTheme
 import org.gzook.design.ListRow
 import org.gzook.design.Note
 import org.gzook.design.Screen
 import org.gzook.design.Section
 
-/** The home screen's settings: which apps it shows, in which order, and the clock. */
+/** The home screen's settings: its theme, font, clock and icons, and the order of its apps. */
 class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -66,7 +68,6 @@ private fun Settings(onBack: () -> Unit) {
     val timeFormat by home.timeFormat.collectAsStateWithLifecycle()
     val theme by home.theme.collectAsStateWithLifecycle()
     val showIcons by home.showIcons.collectAsStateWithLifecycle()
-    val mostUsed by home.mostUsed.collectAsStateWithLifecycle()
     val iconPack by home.iconPack.collectAsStateWithLifecycle()
     val font by home.font.collectAsStateWithLifecycle()
     val textSize by home.textSize.collectAsStateWithLifecycle()
@@ -83,63 +84,31 @@ private fun Settings(onBack: () -> Unit) {
         }
         Section(stringResource(R.string.settings_look))
         Card {
-            ListRow(stringResource(R.string.show_icons), stringResource(R.string.show_icons_body), onClick = { home.setShowIcons(!showIcons) }, trailing = {
+            ChoiceRow(stringResource(R.string.settings_font), stringResource(font.label), LauncherFont.entries, font, home::setFont) {
+                Text(stringResource(it.label), fontFamily = it.family, fontSize = 20.sp)
+            }
+            ChoiceRow(stringResource(R.string.settings_text_size), stringResource(textSize.label), TextSize.entries, textSize, home::setTextSize) {
+                Text(stringResource(it.label), fontFamily = font.family, fontSize = 18.sp * it.scale)
+            }
+            val clocks = listOf(TimeFormat.SYSTEM to R.string.clock_system, TimeFormat.H24 to R.string.clock_24, TimeFormat.H12 to R.string.clock_12).toMap()
+            ChoiceRow(stringResource(R.string.settings_clock), stringResource(clocks.getValue(timeFormat)), clocks.keys.toList(), timeFormat, home::setTimeFormat) {
+                Text(stringResource(clocks.getValue(it)), style = MaterialTheme.typography.bodyLarge)
+            }
+            ListRow(stringResource(R.string.show_icons), onClick = { home.setShowIcons(!showIcons) }, trailing = {
                 Switch(checked = showIcons, onCheckedChange = home::setShowIcons)
             })
-        }
-        Section(stringResource(R.string.settings_font))
-        Card {
-            for (option in LauncherFont.entries) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectable(selected = option == font, role = Role.RadioButton) { home.setFont(option) }
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                ) {
-                    Text(stringResource(option.label), fontFamily = option.family, fontSize = 20.sp, modifier = Modifier.weight(1f))
-                    RadioButton(selected = option == font, onClick = null)
+            if (showIcons) {
+                if (iconPacks.isEmpty()) {
+                    ListRow(stringResource(R.string.settings_icon_pack), stringResource(R.string.icon_pack_none_installed))
+                } else {
+                    val current = iconPacks.firstOrNull { it.packageName == iconPack }
+                    val packs = listOf(null) + iconPacks
+                    ChoiceRow(
+                        stringResource(R.string.settings_icon_pack),
+                        current?.label ?: stringResource(R.string.icon_pack_off),
+                        packs, current, { home.setIconPack(it?.packageName) },
+                    ) { Text(it?.label ?: stringResource(R.string.icon_pack_off), style = MaterialTheme.typography.bodyLarge) }
                 }
-            }
-        }
-        Section(stringResource(R.string.settings_text_size))
-        Note(stringResource(R.string.settings_text_size_body))
-        Card {
-            for (option in TextSize.entries) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectable(selected = option == textSize, role = Role.RadioButton) { home.setTextSize(option) }
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                ) {
-                    Text(stringResource(option.label), fontFamily = font.family, fontSize = 18.sp * option.scale, modifier = Modifier.weight(1f))
-                    RadioButton(selected = option == textSize, onClick = null)
-                }
-            }
-        }
-        if (showIcons) {
-            Section(stringResource(R.string.settings_icon_pack))
-            Note(stringResource(if (iconPacks.isEmpty()) R.string.icon_pack_none_installed else R.string.icon_pack_body))
-            Card {
-                ListRow(stringResource(R.string.icon_pack_off), onClick = { home.setIconPack(null) }, trailing = {
-                    RadioButton(selected = iconPack == null || iconPacks.none { it.packageName == iconPack }, onClick = { home.setIconPack(null) })
-                })
-                for (pack in iconPacks) {
-                    ListRow(pack.label, onClick = { home.setIconPack(pack.packageName) }, trailing = {
-                        RadioButton(selected = pack.packageName == iconPack, onClick = { home.setIconPack(pack.packageName) })
-                    })
-                }
-            }
-        }
-        Section(stringResource(R.string.settings_most_used))
-        Note(stringResource(R.string.settings_most_used_body))
-        Card {
-            for (count in MOST_USED_CHOICES) {
-                val name = if (count == 0) stringResource(R.string.most_used_off) else pluralStringResource(R.plurals.most_used_count, count, count)
-                ListRow(name, onClick = { home.setMostUsed(count) }, trailing = {
-                    RadioButton(selected = count == mostUsed, onClick = { home.setMostUsed(count) })
-                })
             }
         }
         Section(stringResource(R.string.settings_apps))
@@ -147,31 +116,25 @@ private fun Settings(onBack: () -> Unit) {
         if (shown.isEmpty()) Note(stringResource(R.string.settings_apps_empty))
         if (shown.isNotEmpty()) {
             Card {
-            for (app in shown) {
-                ListRow(app.label, trailing = {
-                    Row {
-                        val up = stringResource(R.string.move_up, app.label)
-                        val down = stringResource(R.string.move_down, app.label)
-                        TextButton({ home.setFavorites(moveItem(favorites, app.id, up = true)) }, Modifier.semantics { contentDescription = up }) { Text("↑") }
-                        TextButton({ home.setFavorites(moveItem(favorites, app.id, up = false)) }, Modifier.semantics { contentDescription = down }) { Text("↓") }
-                        TextButton({ home.setFavorites(favorites - app.id) }) { Text(stringResource(R.string.remove)) }
-                    }
-                })
-            }
-            }
-        }
-        Section(stringResource(R.string.settings_clock))
-        Card {
-            for ((format, name) in listOf(TimeFormat.SYSTEM to R.string.clock_system, TimeFormat.H24 to R.string.clock_24, TimeFormat.H12 to R.string.clock_12)) {
-                ListRow(stringResource(name), onClick = { home.setTimeFormat(format) }, trailing = {
-                    RadioButton(selected = format == timeFormat, onClick = { home.setTimeFormat(format) })
-                })
+                for (app in shown) {
+                    ListRow(app.label, leading = {
+                        Image(app.icon, contentDescription = null, modifier = Modifier.size(32.dp))
+                    }, trailing = {
+                        Row {
+                            val up = stringResource(R.string.move_up, app.label)
+                            val down = stringResource(R.string.move_down, app.label)
+                            TextButton({ home.setFavorites(moveItem(favorites, app.id, up = true)) }, Modifier.semantics { contentDescription = up }) { Text("↑") }
+                            TextButton({ home.setFavorites(moveItem(favorites, app.id, up = false)) }, Modifier.semantics { contentDescription = down }) { Text("↓") }
+                            TextButton({ home.setFavorites(favorites - app.id) }) { Text(stringResource(R.string.remove)) }
+                        }
+                    })
+                }
             }
         }
         context.packageManager.getLaunchIntentForPackage(GZOOK)?.let { intent ->
-            Section(stringResource(R.string.settings_gzook))
+            Spacer(Modifier.height(16.dp))
             Card {
-                ListRow(stringResource(R.string.settings_gzook), stringResource(R.string.settings_gzook_body), onClick = { context.startActivity(intent) })
+                ListRow(stringResource(R.string.settings_gzook), onClick = { context.startActivity(intent) })
             }
         }
     }

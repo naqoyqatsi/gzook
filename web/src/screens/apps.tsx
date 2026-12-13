@@ -30,8 +30,7 @@ export function AppsPage({ id }: { id: string }) {
   return (
     <>
       <Header title="Apps" back={`#/device/${id}`} />
-      <p class="lead"><b>Allowed</b> apps work even when {d.name} is locked. <b>Schedule</b> apps work while it's open. <b>Blocked</b> apps never work.</p>
-      {list && !list.reported_at && <p class="empty">The phone hasn't sent its list of apps yet. It does so when it first connects.</p>}
+      {list && !list.reported_at && <p class="empty">No list of apps from the phone yet.</p>}
       {!!all.length && (
         <div class="tools">
           <Field label="Find an app" value={search} set={setSearch} autocomplete="off" />
@@ -46,7 +45,7 @@ export function AppsPage({ id }: { id: string }) {
               <div class="app-name">
                 <b>{a.label || a.package}</b>
                 {a.missing ? <small>Not installed</small>
-                  : last?.status === "pending" ? <small>Waiting for the phone to uninstall it</small>
+                  : last?.status === "pending" ? <small>Uninstalling…</small>
                   : last?.status === "failed" ? <small class="bad">Couldn't be uninstalled{last.error ? `: ${last.error}` : ""}</small> : null}
               </div>
               <Choice label={`When ${a.label} works`} options={modes} value={r.app_modes[a.package] ?? "follow"}
@@ -59,12 +58,12 @@ export function AppsPage({ id }: { id: string }) {
         })}
       </ul>
       {!!all.length && !shown.length && <p class="empty">No app matches "{search}".</p>}
-      {list?.reported_at && <p class="hint">List from {showAgo(list.reported_at, clock.value)}</p>}
+      {list?.reported_at && <p class="hint">Updated {showAgo(list.reported_at, clock.value)}</p>}
       {childDevices.value.length > 1 && <Button kind="plain" action={() => setCopying(true)}>Copy to other phones</Button>}
       {copying && <Copy from={id} part="app_modes" close={() => setCopying(false)} />}
       {removing && (
         <Confirm title={`Uninstall ${removing.label}?`} label="Uninstall" close={() => setRemoving(undefined)}
-          text={`${removing.label} and its data will be removed from ${d.name}. To keep it from being used if it's installed again, also set it to Blocked.`}
+          text={`${removing.label} and its data will be removed from ${d.name}. Set it to Blocked to keep it from working if it comes back.`}
           action={async () => { await uninstall(id, removing.package); toast(`${d.name} will uninstall ${removing.label}`); }} />
       )}
     </>

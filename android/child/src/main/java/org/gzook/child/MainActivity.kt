@@ -16,6 +16,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -121,30 +124,21 @@ private fun HomePage(open: (Page) -> Unit) {
             Card {
                 ListRow(
                     stringResource(R.string.ask),
-                    if (waiting > 0) pluralStringResource(R.plurals.ask_open_count, waiting, waiting) else stringResource(R.string.ask_body),
+                    if (waiting > 0) pluralStringResource(R.plurals.ask_open_count, waiting, waiting) else null,
                     onClick = { open(Page.ASK) },
                 )
             }
         }
-        Section(stringResource(R.string.home_section))
+        Spacer(Modifier.height(12.dp))
         Card {
-            ListRow(
-                stringResource(R.string.messages),
-                messages.firstOrNull()?.title ?: stringResource(R.string.messages_none),
-                onClick = { open(Page.MESSAGES) },
-            )
+            ListRow(stringResource(R.string.messages), messages.firstOrNull()?.title, onClick = { open(Page.MESSAGES) })
             if (joined) {
                 val family by app.family.family.collectAsStateWithLifecycle()
-                ListRow(
-                    stringResource(R.string.family),
-                    family?.let { pluralStringResource(R.plurals.family_count, it.members.size, it.name, it.members.size) }
-                        ?: stringResource(R.string.family_waiting),
-                    onClick = { open(Page.FAMILY) },
-                )
+                ListRow(stringResource(R.string.family), family?.name, onClick = { open(Page.FAMILY) })
             }
-            ListRow(stringResource(R.string.preferences), stringResource(R.string.preferences_body), onClick = { open(Page.PREFERENCES) })
-            ListRow(stringResource(R.string.apps), stringResource(R.string.apps_body), onClick = { open(Page.APPS) })
-            ListRow(stringResource(R.string.about), stringResource(R.string.about_body, BuildConfig.VERSION_NAME), onClick = { open(Page.ABOUT) })
+            ListRow(stringResource(R.string.preferences), onClick = { open(Page.PREFERENCES) })
+            ListRow(stringResource(R.string.apps), onClick = { open(Page.APPS) })
+            ListRow(stringResource(R.string.about), BuildConfig.VERSION_NAME, onClick = { open(Page.ABOUT) })
         }
     }
 }
@@ -154,7 +148,10 @@ private fun MessagesPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val log = context.app.messages
     val messages by log.messages.collectAsStateWithLifecycle()
-    Screen(stringResource(R.string.messages), onBack, stringResource(R.string.app_name)) {
+    val actions: @Composable RowScope.() -> Unit = {
+        if (messages.isNotEmpty()) TextButton(onClick = log::clear) { Text(stringResource(R.string.messages_clear)) }
+    }
+    Screen(stringResource(R.string.messages), onBack, stringResource(R.string.back), actions) {
         if (messages.isEmpty()) {
             Note(stringResource(R.string.messages_empty))
         }
@@ -168,10 +165,6 @@ private fun MessagesPage(onBack: () -> Unit) {
                 }
             }
         }
-        if (messages.isNotEmpty()) {
-            Note(stringResource(R.string.messages_kept))
-            TextButton(onClick = log::clear) { Text(stringResource(R.string.messages_clear)) }
-        }
     }
 }
 
@@ -183,9 +176,8 @@ private fun PreferencesPage(onBack: () -> Unit) {
     } catch (_: ActivityNotFoundException) {
     }
     val launcher = context.app.installer.installedVersion(Restrictions.LAUNCHER) != null
-    Screen(stringResource(R.string.preferences), onBack, stringResource(R.string.app_name)) {
+    Screen(stringResource(R.string.preferences), onBack, stringResource(R.string.back)) {
         Section(stringResource(R.string.preferences_notifications))
-        Note(stringResource(R.string.preferences_notifications_body))
         Card {
             for ((id, name) in Notifications.channels) {
                 ListRow(stringResource(name), onClick = {
@@ -200,11 +192,11 @@ private fun PreferencesPage(onBack: () -> Unit) {
         Section(stringResource(R.string.preferences_phone))
         Card {
             if (launcher) {
-                ListRow(stringResource(R.string.preferences_home_screen), stringResource(R.string.preferences_home_screen_body), onClick = {
+                ListRow(stringResource(R.string.preferences_home_screen), onClick = {
                     open(Intent().setComponent(ComponentName(Restrictions.LAUNCHER, "${Restrictions.LAUNCHER}.SettingsActivity")))
                 })
             }
-            ListRow(stringResource(R.string.preferences_android), stringResource(R.string.preferences_android_body), onClick = {
+            ListRow(stringResource(R.string.preferences_android), onClick = {
                 open(Intent(Settings.ACTION_SETTINGS))
             })
         }
@@ -219,8 +211,7 @@ private fun AppsPage(onBack: () -> Unit) {
     val chosen by installer.chosen.collectAsStateWithLifecycle()
     val progress by installer.progress.collectAsStateWithLifecycle()
     val state by installer.state.collectAsStateWithLifecycle()
-    Screen(stringResource(R.string.apps), onBack, stringResource(R.string.app_name)) {
-        Note(stringResource(R.string.apps_intro))
+    Screen(stringResource(R.string.apps), onBack, stringResource(R.string.back)) {
         val self = offered.firstOrNull { gzookPackage(it.app) == context.packageName }
         val mandatory = offered.filter { !it.optional && it != self }
         val optional = offered.filter { it.optional }
@@ -240,7 +231,6 @@ private fun AppsPage(onBack: () -> Unit) {
         }
         if (optional.isNotEmpty()) {
             Section(stringResource(R.string.apps_optional))
-            Note(stringResource(R.string.apps_optional_body))
             Card {
                 for (app in optional) {
                     if (app.web) {
@@ -256,22 +246,22 @@ private fun AppsPage(onBack: () -> Unit) {
                 }
             }
         }
-        Note(
-            when (val s = state) {
-                Installer.CheckState.Checking -> stringResource(R.string.apps_checking)
-                Installer.CheckState.NotSetUp -> stringResource(R.string.apps_not_set_up)
-                is Installer.CheckState.Failed -> stringResource(R.string.apps_check_failed, s.reason)
-                is Installer.CheckState.Idle -> s.lastChecked?.let {
-                    stringResource(R.string.apps_checked, DateUtils.formatDateTime(context, it.toEpochMilli(), DateUtils.FORMAT_SHOW_TIME))
-                } ?: stringResource(R.string.apps_never_checked)
-            },
-            Modifier.padding(top = 8.dp),
-        )
-        Button(
-            onClick = { installer.check(manual = true) },
-            enabled = state != Installer.CheckState.Checking,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        ) { Text(stringResource(R.string.apps_check)) }
+        Spacer(Modifier.height(12.dp))
+        Card {
+            val checking = state == Installer.CheckState.Checking
+            ListRow(
+                stringResource(R.string.apps_check),
+                when (val s = state) {
+                    Installer.CheckState.Checking -> stringResource(R.string.apps_checking)
+                    Installer.CheckState.NotSetUp -> stringResource(R.string.apps_not_set_up)
+                    is Installer.CheckState.Failed -> stringResource(R.string.apps_check_failed, s.reason)
+                    is Installer.CheckState.Idle -> s.lastChecked?.let {
+                        stringResource(R.string.apps_checked, DateUtils.formatDateTime(context, it.toEpochMilli(), DateUtils.FORMAT_SHOW_TIME))
+                    }
+                },
+                onClick = if (checking) null else ({ installer.check(manual = true) }),
+            )
+        }
     }
 }
 
@@ -322,7 +312,7 @@ private fun AboutPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val app = context.app
     val identity = app.store.identity
-    Screen(stringResource(R.string.about), onBack, stringResource(R.string.app_name)) {
+    Screen(stringResource(R.string.about), onBack, stringResource(R.string.back)) {
         Card {
             ListRow(stringResource(R.string.about_version), BuildConfig.VERSION_NAME)
             ListRow(stringResource(R.string.about_phone), "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
@@ -332,9 +322,8 @@ private fun AboutPage(onBack: () -> Unit) {
         Section(stringResource(R.string.about_privacy))
         Note(stringResource(R.string.about_privacy_body))
         Section(stringResource(R.string.about_code))
-        Note(stringResource(R.string.about_license))
         Card {
-            ListRow(stringResource(R.string.about_source), SOURCE, onClick = {
+            ListRow(stringResource(R.string.about_source), stringResource(R.string.about_license), onClick = {
                 try {
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SOURCE)))
                 } catch (_: ActivityNotFoundException) {
@@ -366,7 +355,7 @@ private fun ScanPage(onDone: () -> Unit) {
     LaunchedEffect(Unit) { if (!granted) ask.launch(Manifest.permission.CAMERA) }
     var wrong by remember { mutableStateOf(false) }
     var joined by remember { mutableStateOf(false) }
-    Screen(stringResource(R.string.scan_title), onDone, stringResource(R.string.app_name)) {
+    Screen(stringResource(R.string.scan_title), onDone, stringResource(R.string.back)) {
         Note(stringResource(R.string.scan_body))
         if (granted) {
             Box(

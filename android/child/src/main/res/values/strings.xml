@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">gzook</string>
+    <string name="back">Back</string>
 
     <string name="channel_plan">Today\'s plan</string>
     <string name="channel_changes">Changes to the plan</string>
@@ -37,40 +38,35 @@
     <string name="updated_version">It is version %s now.</string>
 
     <string name="home_not_joined">Not connected to a family</string>
-    <string name="home_not_joined_body">A parent connects it: in the parent app, choose Connect phone and show the code, then scan it here.</string>
+    <string name="home_not_joined_body">Scan the code a parent shows under Connect phone in the parent app.</string>
     <string name="scan">Scan the parent\'s code</string>
     <string name="scan_title">Scan the code</string>
     <string name="scan_body">Point the camera at the code in the parent app.</string>
-    <string name="scan_wrong">That isn\'t a gzook code. Show the code from the parent app\'s Connect phone.</string>
-    <string name="scan_no_camera">gzook can\'t use the camera. Allow it in Android settings.</string>
+    <string name="scan_wrong">That isn\'t a gzook code.</string>
+    <string name="scan_no_camera">Allow gzook to use the camera in Android settings.</string>
     <string name="scan_joining">Connecting to your family…</string>
-    <string name="home_waiting">Waiting for the plan from your parents</string>
-    <string name="home_section">gzook</string>
+    <string name="home_waiting">Waiting for the plan</string>
 
     <string name="ask">Ask your parents</string>
-    <string name="ask_body">For more time, an app or anything else</string>
     <plurals name="ask_open_count">
         <item quantity="one">Waiting for an answer</item>
         <item quantity="other">Waiting for %d answers</item>
     </plurals>
-    <string name="ask_intro">Your parents get your request on their phones and can say yes or no.</string>
-    <string name="ask_what">What do you want?</string>
     <string name="ask_time">More time</string>
     <string name="ask_app">An app</string>
     <string name="ask_other">Something else</string>
     <string name="ask_time_minutes">%d min bonus time</string>
     <string name="ask_app_named">To use %s</string>
-    <string name="ask_app_none">Every app you have works right now.</string>
+    <string name="ask_app_none">All your apps work right now.</string>
     <string name="ask_other_label">What would you like?</string>
     <string name="ask_note">Why? (optional)</string>
     <string name="ask_send">Send</string>
-    <string name="ask_sent">Sent. You\'ll get a notification when your parents answer.</string>
-    <string name="ask_offline">gzook can\'t reach your family right now. Try again when the phone is online.</string>
-    <string name="ask_wait">Wait for your parents to answer, or try again a little later.</string>
-    <string name="ask_failed">That didn\'t work. Try again in a moment.</string>
+    <string name="ask_sent">Sent. You\'ll be notified of the answer.</string>
+    <string name="ask_offline">Not connected. Try again when the phone is online.</string>
+    <string name="ask_wait">Wait for an answer, or try again later.</string>
+    <string name="ask_failed">That didn\'t work. Try again.</string>
     <string name="ask_yours">Your requests</string>
     <string name="ask_withdraw">Withdraw</string>
-    <string name="ask_kept">Requests are kept for 7 days.</string>
     <string name="ask_reply">“%s”</string>
     <string name="ask_a_parent">A parent</string>
     <string name="ask_yes_title">%s said yes</string>
@@ -80,50 +76,36 @@
     <string name="ask_open">Waiting for an answer</string>
 
     <string name="family">Family</string>
-    <plurals name="family_count">
-        <item quantity="one">%1$s, %2$d person</item>
-        <item quantity="other">%1$s, %2$d people</item>
-    </plurals>
-    <string name="family_waiting">gzook gets your family\'s names when it connects.</string>
+    <string name="family_waiting">Shown once gzook connects.</string>
     <string name="family_parents">Parents</string>
     <string name="family_children">Children</string>
     <string name="family_you">%s (you)</string>
     <string name="family_no_devices">No devices yet</string>
 
     <string name="messages">Messages</string>
-    <string name="messages_none">No messages</string>
-    <string name="messages_empty">When your plan changes, gzook tells you here.</string>
-    <string name="messages_kept">Messages are kept for 7 days.</string>
-    <string name="messages_clear">Clear messages</string>
+    <string name="messages_empty">Changes to your plan show here.</string>
+    <string name="messages_clear">Clear</string>
 
     <string name="preferences">Preferences</string>
-    <string name="preferences_body">Notifications, home screen and Android settings</string>
     <string name="preferences_notifications">Notifications</string>
-    <string name="preferences_notifications_body">Choose how gzook\'s notifications sound and look.</string>
     <string name="preferences_phone">Phone</string>
     <string name="preferences_home_screen">Home screen</string>
-    <string name="preferences_home_screen_body">Favorite apps and clock</string>
     <string name="preferences_android">Android settings</string>
-    <string name="preferences_android_body">Wi-Fi, sound, display and more</string>
 
     <string name="apps">gzook apps</string>
-    <string name="apps_body">Installed and kept up to date by gzook</string>
-    <string name="apps_intro">gzook puts these apps on the phone from your family\'s server and keeps them up to date.</string>
-    <string name="apps_this_app">This app, version %s</string>
-    <string name="apps_none">The server offers no other apps yet.</string>
+    <string name="apps_this_app">Version %s</string>
+    <string name="apps_none">No other apps yet.</string>
     <string name="apps_check">Check for updates</string>
     <string name="apps_checking">Checking for updates…</string>
-    <string name="apps_checked">Checked at %s. gzook checks every hour by itself.</string>
-    <string name="apps_never_checked">gzook checks every hour by itself.</string>
+    <string name="apps_checked">Checked at %s</string>
     <string name="apps_check_failed">Couldn\'t check: %s</string>
-    <string name="apps_not_set_up">This phone isn\'t set up yet, so there is no server to ask.</string>
+    <string name="apps_not_set_up">Not connected to a family yet</string>
     <string name="apps_installing">Installing version %s…</string>
     <string name="apps_failed">Not installed: %s</string>
-    <string name="apps_this_app_installing">This app. Installing version %s…</string>
-    <string name="apps_current">Version %s, up to date</string>
-    <string name="apps_waiting">Version %s is installed at the next check</string>
+    <string name="apps_this_app_installing">Installing version %s…</string>
+    <string name="apps_current">Version %s</string>
+    <string name="apps_waiting">Version %s comes at the next check</string>
     <string name="apps_optional">More apps</string>
-    <string name="apps_optional_body">Add the ones you want. A PWA opens in Chrome, where you can install it.</string>
     <string name="apps_add">Add</string>
     <string name="apps_remove">Remove</string>
     <string name="apps_removing">Removing…</string>
@@ -131,18 +113,17 @@
     <string name="apps_open">Open</string>
 
     <string name="about">About</string>
-    <string name="about_body">Version %s</string>
     <string name="about_version">Version</string>
     <string name="about_phone">This phone</string>
     <string name="about_server">Server</string>
     <string name="about_no_server">None yet</string>
     <string name="about_device">Device id</string>
     <string name="about_privacy">What your parents see</string>
-    <string name="about_privacy_body">Your parents see the plan for this phone, its battery, network and gzook version, and which apps are installed. A parent can listen to what is around the phone. You always see a notification while they do, and gzook stores no sound.</string>
+    <string name="about_privacy_body">The plan, battery, network, gzook version and installed apps. A parent can listen to what is around the phone. You always see it while they do, and no sound is stored.</string>
     <string name="about_code">Open source</string>
-    <string name="about_license">gzook is free software under the GNU General Public License, version 3. Anyone can read its code.</string>
+    <string name="about_license">Free software, GPL 3.0</string>
     <string name="about_source">Source code</string>
     <string name="about_debug">Debug build</string>
     <string name="about_release">Give up Device Owner</string>
-    <string name="about_release_body">Lifts the rules and restrictions, so the phone can leave gzook without a reset.</string>
+    <string name="about_release_body">Lifts the restrictions, so the phone can leave gzook without a reset.</string>
 </resources>

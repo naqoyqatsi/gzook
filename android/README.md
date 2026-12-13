@@ -3,7 +3,7 @@
 | Module | What |
 |---|---|
 | `child` | gzook on the child's phone. It is Device Owner, follows the rules, and shows the phone's mode, gzook's messages, preferences, the gzook apps and About. |
-| `launcher` | gzook launcher, the child's home screen: the clock and the mode above a torn edge, up to 8 favorite apps below it, and all apps with the most used first. The child chooses the theme, font, text size and whether icons show. |
+| `launcher` | gzook launcher, the child's home screen: the clock and the mode above a torn edge, up to 8 home apps below it, and all apps with the pinned ones first. Touching and holding an app adds it to the home screen, pins it or uninstalls it. The child chooses the theme, font, text size and whether icons show. The bundled fonts are listed in [`launcher/FONTS.md`](launcher/FONTS.md). |
 | `design` | The look both apps share: plain colors that follow the system's dark mode. |
 
 The child app reads the server's catalog (`app.list`) and installs every mandatory

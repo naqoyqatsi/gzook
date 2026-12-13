@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** The child's home screen choices, and how often each app was opened. */
+/** The child's home screen choices. */
 class HomeStore(context: Context) {
     private val prefs = context.getSharedPreferences("home", Context.MODE_PRIVATE)
 
@@ -35,20 +35,10 @@ class HomeStore(context: Context) {
     /** The package name of the icon pack, or null for the apps' own icons. */
     val iconPack: StateFlow<String?> = _iconPack.asStateFlow()
 
-    private val _mostUsed = MutableStateFlow(prefs.getInt(MOST_USED, 10))
+    private val _pinned = MutableStateFlow(prefs.getString(PINNED, null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty())
 
-    /** How many of the most used apps the app list shows above the others. */
-    val mostUsed: StateFlow<Int> = _mostUsed.asStateFlow()
-
-    private val _launches = MutableStateFlow(
-        prefs.getString(LAUNCHES, null).orEmpty().lines().mapNotNull { line ->
-            val (id, count) = line.split('\t').takeIf { it.size == 2 } ?: return@mapNotNull null
-            count.toIntOrNull()?.let { id to it }
-        }.toMap(),
-    )
-
-    /** By flattened component name. */
-    val launches: StateFlow<Map<String, Int>> = _launches.asStateFlow()
+    /** The apps above all others in the app list, in the order they were pinned. */
+    val pinned: StateFlow<List<String>> = _pinned.asStateFlow()
 
     fun setTheme(theme: LauncherTheme) {
         prefs.edit { putString(THEME, theme.id) }
@@ -75,15 +65,9 @@ class HomeStore(context: Context) {
         _iconPack.value = packageName
     }
 
-    fun setMostUsed(count: Int) {
-        prefs.edit { putInt(MOST_USED, count) }
-        _mostUsed.value = count
-    }
-
-    fun recordLaunch(id: String) {
-        val launches = _launches.value + (id to (_launches.value[id] ?: 0) + 1)
-        prefs.edit { putString(LAUNCHES, launches.entries.joinToString("\n") { "${it.key}\t${it.value}" }) }
-        _launches.value = launches
+    fun setPinned(pinned: List<String>) {
+        prefs.edit { putString(PINNED, pinned.joinToString("\n")) }
+        _pinned.value = pinned
     }
 
     fun setFavorites(favorites: List<String>) {
@@ -101,10 +85,9 @@ class HomeStore(context: Context) {
         const val TIME_FORMAT = "time_format"
         const val THEME = "theme"
         const val SHOW_ICONS = "show_icons"
-        const val MOST_USED = "most_used"
+        const val PINNED = "pinned"
         const val ICON_PACK = "icon_pack"
         const val FONT = "font"
         const val TEXT_SIZE = "text_size"
-        const val LAUNCHES = "launches"
     }
 }

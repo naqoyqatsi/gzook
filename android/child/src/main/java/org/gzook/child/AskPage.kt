@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -90,12 +89,13 @@ fun AskPage(onBack: () -> Unit) {
         }
     }
 
-    Screen(stringResource(R.string.ask), onBack, stringResource(R.string.app_name)) {
-        Note(stringResource(R.string.ask_intro))
-        Section(stringResource(R.string.ask_what))
-        Card {
+    Screen(stringResource(R.string.ask), onBack, stringResource(R.string.back)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             for ((k, name) in listOf(AskKind.TIME to R.string.ask_time, AskKind.APP to R.string.ask_app, AskKind.OTHER to R.string.ask_other)) {
-                ListRow(stringResource(name), onClick = { kind = k }, trailing = { RadioButton(selected = kind == k, onClick = { kind = k }) })
+                FilterChip(selected = kind == k, onClick = { kind = k }, label = { Text(stringResource(name)) })
             }
         }
         when (kind) {
@@ -148,9 +148,8 @@ fun AskPage(onBack: () -> Unit) {
                     val shown = if (ask.status == AskStatus.OPEN && !open) ask.copy(status = AskStatus.EXPIRED) else ask
                     val time = DateUtils.getRelativeTimeSpanString(ask.createdAt * 1000, now * 1000, DateUtils.MINUTE_IN_MILLIS)
                     val details = listOfNotNull(
-                        Notifications.answerTitle(context, shown),
+                        "${Notifications.answerTitle(context, shown)} · $time",
                         ask.reply?.let { context.getString(R.string.ask_reply, it) },
-                        time,
                     ).joinToString("\n")
                     ListRow(Notifications.asked(context, ask), details, trailing = if (open) {
                         {
@@ -164,7 +163,6 @@ fun AskPage(onBack: () -> Unit) {
                     } else null)
                 }
             }
-            Note(stringResource(R.string.ask_kept), Modifier.padding(top = 4.dp))
         }
     }
 }

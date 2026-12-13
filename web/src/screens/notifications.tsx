@@ -17,7 +17,6 @@ export function NotificationsPage() {
   return (
     <>
       <Header title="Notifications" />
-      <p class="lead">What your children's phones showed in the last 7 days.</p>
       {childDevices.value.length > 1 && (
         <div class="field">
           <label for="only">Phone</label>

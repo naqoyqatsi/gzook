@@ -36,7 +36,7 @@ export function SchedulePage({ id }: { id: string }) {
   return (
     <>
       <Header title="Schedule" back={`#/device/${id}`} />
-      <p class="lead">{d.name} is locked during these times, on its own clock. Outside them it's open.</p>
+      <p class="lead">Locked during these times, on the phone's clock.</p>
       <div class="columns">
         <div class="block"><Week timeline={new Timeline({ schedule: valid ? windows : [], override: null }, 0, 0)} /></div>
         <div>

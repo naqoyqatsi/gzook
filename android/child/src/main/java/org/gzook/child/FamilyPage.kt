@@ -17,7 +17,7 @@ fun FamilyPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val family by context.app.family.family.collectAsStateWithLifecycle()
     val me = context.app.store.identity?.deviceId?.let { id -> family?.devices?.firstOrNull { it.id == id }?.memberId }
-    Screen(family?.name ?: stringResource(R.string.family), onBack, stringResource(R.string.app_name)) {
+    Screen(family?.name ?: stringResource(R.string.family), onBack, stringResource(R.string.back)) {
         val f = family
         if (f == null) {
             Note(stringResource(R.string.family_waiting))

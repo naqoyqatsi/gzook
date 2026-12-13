@@ -24,11 +24,11 @@ function Status({ device: d, now }: { device: Device; now: number }) {
   const s = d.last_status;
   const here = localMoment(null, clock.value);
   const parts = [
-    s?.battery != null && `${s.battery}% battery${s.charging ? ", charging" : ""}`,
+    s?.battery != null && `${s.battery}%${s.charging ? " charging" : ""}`,
     d.last_seen_at ? `seen ${showAgo(d.last_seen_at, clock.value)}` : "never connected",
     Math.abs(here - now) > 1 && `${showClock(now)} there`,
   ].filter(Boolean);
-  return <p class="status">{parts.join(", ")}</p>;
+  return <p class="status">{parts.join(" · ")}</p>;
 }
 
 /** The state of one phone. The panel is yellow when the phone is open. */
@@ -65,7 +65,7 @@ export function Home() {
       {!childDevices.value.length && (
         <div class="empty">
           <h2>No phones yet</h2>
-          <p>{isAdmin.value ? "Add your child to the family, then connect their phone." : "Ask a parent who manages the family to add your child's phone."}</p>
+          <p>{isAdmin.value ? "Add your child in Family, then connect their phone." : "A parent who manages the family can add one."}</p>
           {isAdmin.value && <a class="button main" href="#/family">Go to Family</a>}
         </div>
       )}

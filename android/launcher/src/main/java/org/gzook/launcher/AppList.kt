@@ -3,9 +3,11 @@ package org.gzook.launcher
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -26,7 +28,8 @@ import kotlinx.coroutines.flow.map
 /**
  * An app on the home screen or in the list. [suspended] means gzook has locked it for now.
  * A [shortcut] is a pinned shortcut of the app [component] belongs to, such as a web app Chrome
- * added to the home screen; it is locked when that app is.
+ * added to the home screen; it is locked when that app is. [removable] means the child can
+ * uninstall the app or remove the shortcut: system apps and the gzook apps can't be.
  */
 data class AppEntry(
     val label: String,
@@ -34,6 +37,7 @@ data class AppEntry(
     val suspended: Boolean,
     val icon: ImageBitmap,
     val shortcut: String? = null,
+    val removable: Boolean = false,
 ) {
     val id: String get() = shortcut?.let { "shortcut:${component.packageName}/$it" } ?: component.flattenToString()
 }
@@ -95,6 +99,33 @@ class AppList(private val context: Context, private val iconPack: Flow<String?>)
             false
         }
 
+    /**
+     * Asks Android to uninstall the app, which shows its own confirmation, or removes the shortcut
+     * at once. Returns false if that can't be done.
+     */
+    fun uninstall(entry: AppEntry): Boolean {
+        val packageName = entry.component.packageName
+        if (entry.shortcut == null) {
+            return try {
+                context.startActivity(
+                    Intent(Intent.ACTION_DELETE, Uri.fromParts("package", packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+                true
+            } catch (_: ActivityNotFoundException) {
+                false
+            }
+        }
+        val others = pinnedShortcuts().filter { it.`package` == packageName && it.id != entry.shortcut }.map { it.id }
+        return try {
+            launcherApps.pinShortcuts(packageName, others, user)
+            true
+        } catch (_: IllegalStateException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
     private fun load(iconPack: String?): List<AppEntry> {
         val collator = Collator.getInstance()
         val pack = iconPack?.let(iconPacks::icons)
@@ -110,6 +141,7 @@ class AppList(private val context: Context, private val iconPack: Flow<String?>)
                 it.componentName,
                 it.applicationInfo.packageName in suspended,
                 (pack?.icon(it.componentName, it.getIcon(density), density, iconPx) ?: it.getIcon(density).toBitmap(iconPx, iconPx)).asImageBitmap(),
+                removable = it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM == 0 && !it.applicationInfo.packageName.startsWith(GZOOK_PREFIX),
             )
         }
         val shortcuts = pinnedShortcuts().mapNotNull { shortcut ->
@@ -121,6 +153,7 @@ class AppList(private val context: Context, private val iconPack: Flow<String?>)
                 shortcut.`package` in suspended,
                 icon.toBitmap(iconPx, iconPx).asImageBitmap(),
                 shortcut.id,
+                removable = true,
             )
         }
         return (apps + shortcuts).sortedWith { a, b -> collator.compare(a.label, b.label) }
@@ -142,3 +175,5 @@ class AppList(private val context: Context, private val iconPack: Flow<String?>)
         }
     }
 }
+
+private const val GZOOK_PREFIX = "org.gzook."

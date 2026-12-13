@@ -3,6 +3,8 @@
 
     <!-- Reads the phone's mode from gzook. Granted only to apps signed with gzook's key. -->
     <uses-permission android:name="org.gzook.permission.STATE" />
+    <!-- Lets the child uninstall an app from its menu. Android asks first. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <queries>
         <package android:name="org.gzook.child" />

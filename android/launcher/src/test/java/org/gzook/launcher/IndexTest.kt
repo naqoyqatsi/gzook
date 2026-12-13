@@ -65,11 +65,9 @@ class IndexTest {
     }
 
     @Test
-    fun mostUsedSkipsUnopenedApps() {
-        val apps = listOf("a", "b", "c", "d")
-        val launches = mapOf("a" to 2, "c" to 9, "d" to 4, "x" to 50)
-        assertEquals(listOf("c", "d", "a"), mostUsed(apps, launches, 10) { it })
-        assertEquals(listOf("c", "d"), mostUsed(apps, launches, 2) { it })
-        assertEquals(emptyList<String>(), mostUsed(apps, launches, 0) { it })
+    fun toggleAddsAtTheEndAndRemoves() {
+        assertEquals(listOf("a", "b", "c"), toggle(listOf("a", "b"), "c"))
+        assertEquals(listOf("a", "c"), toggle(listOf("a", "b", "c"), "b"))
+        assertEquals(listOf("x"), toggle(emptyList(), "x"))
     }
 }

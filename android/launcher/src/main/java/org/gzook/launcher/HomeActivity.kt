@@ -1,6 +1,7 @@
 package org.gzook.launcher
 
 import android.content.Context
+import androidx.annotation.StringRes
 import android.content.Intent
 import android.os.Bundle
 import android.text.format.DateFormat
@@ -45,6 +46,8 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -71,10 +74,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -87,6 +92,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
@@ -104,7 +110,7 @@ import org.gzook.design.GzookTheme
 private const val HOME_PAGE = 0
 private const val APPS_PAGE = 1
 
-/** The home screen: the clock above a torn edge and the favorite apps below it, with all apps to the right. */
+/** The home screen: the clock above a torn edge and the home apps below it, with all apps to the right. */
 class HomeActivity : ComponentActivity() {
     private val homePresses = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
@@ -140,8 +146,7 @@ private fun Launcher(homePresses: Flow<Unit>, bars: (Boolean, Boolean) -> Unit) 
     val timeFormat by home.timeFormat.collectAsStateWithLifecycle()
     val theme by home.theme.collectAsStateWithLifecycle()
     val showIcons by home.showIcons.collectAsStateWithLifecycle()
-    val mostUsedCount by home.mostUsed.collectAsStateWithLifecycle()
-    val launches by home.launches.collectAsStateWithLifecycle()
+    val pinnedIds by home.pinned.collectAsStateWithLifecycle()
     val font by home.font.collectAsStateWithLifecycle()
     val textSize by home.textSize.collectAsStateWithLifecycle()
     var state by remember { mutableStateOf<ChildState?>(null) }
@@ -204,10 +209,32 @@ private fun Launcher(homePresses: Flow<Unit>, bars: (Boolean, Boolean) -> Unit) 
             hideKeyboard()
             lockedApp = app
         } else if (launcher.appList.launch(app)) {
-            home.recordLaunch(app.id)
             query = ""
         }
     }
+    // Apps uninstalled since they were added don't take up room on the home screen.
+    val homeIds = apps?.let { list -> favoriteIds.filter { id -> list.any { it.id == id } } } ?: favoriteIds
+    val actions = AppActions(
+        onHome = { app -> app.id in favoriteIds },
+        pinned = { app -> app.id in pinnedIds },
+        toggleHome = { app ->
+            when {
+                app.id in favoriteIds -> home.setFavorites(favoriteIds - app.id)
+                isFavoritesFull(homeIds, app.id) -> {
+                    hideKeyboard()
+                    full = true
+                }
+                else -> home.setFavorites(addFavorite(homeIds, app.id))
+            }
+        },
+        togglePin = { app ->
+            val pinning = app.id !in pinnedIds
+            home.setPinned(toggle(pinnedIds, app.id))
+            // The list keeps its place, which would leave the new pin out of sight above it.
+            if (pinning) scope.launch { list.scrollToItem(0) }
+        },
+        uninstall = { app -> launcher.appList.uninstall(app) },
+    )
     val openSettings = { context.startActivity(Intent(context, SettingsActivity::class.java)) }
 
     lockedApp?.let { app ->
@@ -254,6 +281,7 @@ private fun Launcher(homePresses: Flow<Unit>, bars: (Boolean, Boolean) -> Unit) 
                     showIcons = showIcons,
                     favorites = favoriteIds.mapNotNull { id -> apps?.firstOrNull { it.id == id } },
                     onOpen = open,
+                    actions = actions,
                     onAllApps = { showApps(searching = false) },
                     onSearch = { showApps(searching = true) },
                     onSettings = openSettings,
@@ -262,24 +290,14 @@ private fun Launcher(homePresses: Flow<Unit>, bars: (Boolean, Boolean) -> Unit) 
                     theme = theme,
                     locked = locked,
                     apps = apps,
-                    mostUsed = mostUsed(apps.orEmpty(), launches, mostUsedCount) { it.id },
+                    pinned = pinnedIds.mapNotNull { id -> apps?.firstOrNull { it.id == id } },
                     showIcons = showIcons,
-                    favoriteIds = favoriteIds,
                     query = query,
                     onQuery = { query = it },
                     search = search,
                     list = list,
                     onOpen = open,
-                    onToggleFavorite = { app ->
-                        when {
-                            app.id in favoriteIds -> home.setFavorites(favoriteIds - app.id)
-                            isFavoritesFull(favoriteIds, app.id) -> {
-                                hideKeyboard()
-                                full = true
-                            }
-                            else -> home.setFavorites(addFavorite(favoriteIds, app.id))
-                        }
-                    },
+                    actions = actions,
                 )
             }
         }
@@ -319,6 +337,7 @@ private fun HomePage(
     showIcons: Boolean,
     favorites: List<AppEntry>,
     onOpen: (AppEntry) -> Unit,
+    actions: AppActions,
     onAllApps: () -> Unit,
     onSearch: () -> Unit,
     onSettings: () -> Unit,
@@ -425,19 +444,14 @@ private fun HomePage(
                     Text(stringResource(R.string.home_empty), style = TextStyle(color = onBottom.copy(alpha = 0.75f), fontSize = 16.sp, shadow = textShadow).look())
                 }
                 for (app in favorites) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .alpha(if (app.suspended) 0.45f else 1f)
-                            .clickable(role = Role.Button) { onOpen(app) }
-                            .padding(vertical = 8.dp),
-                    ) {
-                        if (showIcons) {
-                            Image(app.icon, contentDescription = null, modifier = Modifier.size(34.dp * LocalLook.current.scale))
-                            Spacer(Modifier.width(16.dp))
+                    WithMenu(app, actions, onOpen = { onOpen(app) }, Modifier.alpha(if (app.suspended) 0.45f else 1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                            if (showIcons) {
+                                Image(app.icon, contentDescription = null, modifier = Modifier.size(34.dp * LocalLook.current.scale))
+                                Spacer(Modifier.width(16.dp))
+                            }
+                            Text(app.label, style = TextStyle(color = onBottom, fontSize = 24.sp, fontWeight = FontWeight.Medium, shadow = textShadow).look())
                         }
-                        Text(app.label, style = TextStyle(color = onBottom, fontSize = 24.sp, fontWeight = FontWeight.Medium, shadow = textShadow).look())
                     }
                 }
             }
@@ -470,24 +484,23 @@ private fun AppsPage(
     theme: LauncherTheme,
     locked: Boolean,
     apps: List<AppEntry>?,
-    mostUsed: List<AppEntry>,
+    pinned: List<AppEntry>,
     showIcons: Boolean,
-    favoriteIds: List<String>,
     query: String,
     onQuery: (String) -> Unit,
     search: FocusRequester,
     list: LazyListState,
     onOpen: (AppEntry) -> Unit,
-    onToggleFavorite: (AppEntry) -> Unit,
+    actions: AppActions,
 ) {
     val shown = filterApps(apps.orEmpty(), query) { it.label }
-    val mostUsedShown = if (query.isBlank()) mostUsed else emptyList()
+    val pinnedShown = if (query.isBlank()) pinned else emptyList()
     val scope = rememberCoroutineScope()
     val ink = theme.onBottom
     val (top, onTop) = theme.top(locked)
     val density = LocalDensity.current
-    // Rows above the alphabetical list: the most used apps with their heading, and the list's own heading.
-    val before = if (mostUsedShown.isEmpty()) 0 else mostUsedShown.size + 2
+    // Rows above the alphabetical list: the pinned apps with their heading, and the list's own heading.
+    val before = if (pinnedShown.isEmpty()) 0 else pinnedShown.size + 2
     Column(
         Modifier
             .fillMaxSize()
@@ -534,16 +547,12 @@ private fun AppsPage(
         }
         Row(Modifier.fillMaxSize()) {
             LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxHeight()) {
-                if (mostUsedShown.isNotEmpty()) {
-                    item(key = "most-used") { ListHeading(stringResource(R.string.most_used), theme) }
-                    items(mostUsedShown, key = { "top:${it.id}" }) { app ->
-                        AppRow(app, theme, showIcons, app.id in favoriteIds, { onOpen(app) }, { onToggleFavorite(app) })
-                    }
+                if (pinnedShown.isNotEmpty()) {
+                    item(key = "pinned") { ListHeading(stringResource(R.string.pinned), theme) }
+                    items(pinnedShown, key = { "pinned:${it.id}" }) { app -> AppRow(app, theme, showIcons, actions) { onOpen(app) } }
                     item(key = "all") { ListHeading(stringResource(R.string.all_apps), theme) }
                 }
-                items(shown, key = { it.id }) { app ->
-                    AppRow(app, theme, showIcons, app.id in favoriteIds, { onOpen(app) }, { onToggleFavorite(app) })
-                }
+                items(shown, key = { it.id }) { app -> AppRow(app, theme, showIcons, actions) { onOpen(app) } }
             }
             if (query.isBlank()) {
                 val index = indexLetters(shown) { it.label }
@@ -567,30 +576,66 @@ private fun ListHeading(text: String, theme: LauncherTheme) {
 }
 
 @Composable
-private fun AppRow(app: AppEntry, theme: LauncherTheme, showIcons: Boolean, favorite: Boolean, onOpen: () -> Unit, onToggleFavorite: () -> Unit) {
-    val label = stringResource(if (favorite) R.string.remove_favorite else R.string.add_favorite, app.label)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .clickable(role = Role.Button, onClick = onOpen)
-            .padding(start = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        if (showIcons) {
-            Image(app.icon, contentDescription = null, modifier = Modifier.size(32.dp * LocalLook.current.scale).alpha(if (app.suspended) 0.45f else 1f))
-            Spacer(Modifier.width(16.dp))
-        }
-        Text(
-            app.label,
-            style = TextStyle(color = theme.onBottom.copy(alpha = if (app.suspended) 0.45f else 1f), fontSize = 18.sp).look(),
-            modifier = Modifier.weight(1f),
-        )
-        TextButton(onClick = onToggleFavorite, modifier = Modifier.semantics { contentDescription = label }) {
-            Text(if (favorite) "★" else "☆", fontSize = 20.sp, color = if (favorite) theme.accent else theme.onBottom.copy(alpha = 0.45f))
+private fun AppRow(app: AppEntry, theme: LauncherTheme, showIcons: Boolean, actions: AppActions, onOpen: () -> Unit) {
+    WithMenu(app, actions, onOpen) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (showIcons) {
+                Image(app.icon, contentDescription = null, modifier = Modifier.size(32.dp * LocalLook.current.scale).alpha(if (app.suspended) 0.45f else 1f))
+                Spacer(Modifier.width(16.dp))
+            }
+            Text(
+                app.label,
+                style = TextStyle(color = theme.onBottom.copy(alpha = if (app.suspended) 0.45f else 1f), fontSize = 18.sp).look(),
+                modifier = Modifier.weight(1f),
+            )
         }
     }
+}
+
+/** What touching and holding an app can do with it. */
+private class AppActions(
+    val onHome: (AppEntry) -> Boolean,
+    val pinned: (AppEntry) -> Boolean,
+    val toggleHome: (AppEntry) -> Unit,
+    val togglePin: (AppEntry) -> Unit,
+    val uninstall: (AppEntry) -> Unit,
+)
+
+/** [content] opens [app] when tapped, and touching and holding it shows a menu of [actions]. */
+@Composable
+private fun WithMenu(app: AppEntry, actions: AppActions, onOpen: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    Box(modifier) {
+        Box(
+            Modifier.combinedClickable(
+                role = Role.Button,
+                onLongClickLabel = stringResource(R.string.menu_label),
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    menu = true
+                },
+                onClick = onOpen,
+            ),
+        ) { content() }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, offset = DpOffset(20.dp, 0.dp)) {
+            val choose = { action: (AppEntry) -> Unit -> menu = false; action(app) }
+            MenuItem(if (actions.onHome(app)) R.string.menu_remove_home else R.string.menu_add_home) { choose(actions.toggleHome) }
+            MenuItem(if (actions.pinned(app)) R.string.menu_unpin else R.string.menu_pin) { choose(actions.togglePin) }
+            if (app.removable) MenuItem(if (app.shortcut != null) R.string.menu_remove else R.string.menu_uninstall) { choose(actions.uninstall) }
+        }
+    }
+}
+
+@Composable
+private fun MenuItem(@StringRes label: Int, onClick: () -> Unit) {
+    DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = onClick)
 }
 
 /** The letters of the list down the right edge. Tapping or dragging over one jumps to it. */

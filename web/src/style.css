@@ -52,6 +52,7 @@ body {
   background: var(--page);
   color: var(--ink);
   font: 400 1rem/1.45 "Wix Madefor Display Variable", system-ui, sans-serif;
+  font-synthesis: none;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -74,7 +75,7 @@ small { display: block; font-size: 0.875rem; color: var(--soft); font-weight: 40
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .hint, .lead { color: var(--soft); }
 .hint { font-size: 0.875rem; }
-.lead { margin: 0.25rem 0 1rem; }
+.lead { margin: 0 0 0.75rem; font-size: 0.9375rem; }
 .error, .bad { color: var(--alert); }
 .icon { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 

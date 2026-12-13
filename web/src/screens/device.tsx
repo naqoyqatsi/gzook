@@ -16,11 +16,11 @@ function Listen({ id }: { id: string }) {
   const l = listening.value?.device === id ? listening.value : undefined;
   const busy = l && l.state !== "ended";
   const child = member(device(id)!.member_id)?.name;
-  const text = !l ? `You hear what the phone's microphone picks up. ${child} sees a notification with your name the whole time, and the other parents are told.`
+  const text = !l ? `Hear the phone's microphone. ${child} sees that you're listening.`
     : l.state === "ended" ? l.text
-    : l.state === "connecting" ? "Connecting to the phone"
-    : l.state === "lost" ? "The sound was interrupted. Waiting for the phone"
-    : `You're listening now. ${child} can see it.`;
+    : l.state === "connecting" ? "Connecting…"
+    : l.state === "lost" ? "Interrupted. Reconnecting…"
+    : `You're listening now. ${child} sees it.`;
   return (
     <section class={`block listen ${busy ? "on" : ""}`}>
       <h2>Listen</h2>
@@ -45,16 +45,16 @@ export function DevicePage({ id }: { id: string }) {
       <div class="columns">
         <a class="block link" href={`#/device/${id}/schedule`}>
           <h2>Schedule <Icon name="next" /></h2>
-          {r.schedule.length ? <Week timeline={week} /> : <p>The phone is always open. Set the times when it should be locked.</p>}
+          {r.schedule.length ? <Week timeline={week} /> : <p>Always open</p>}
         </a>
         <div>
           <a class="block link" href={`#/device/${id}/apps`}>
             <h2>Apps <Icon name="next" /></h2>
-            <p>{modes.length ? `${[count("allowed") && `${count("allowed")} allowed`, count("blocked") && `${count("blocked")} blocked`].filter(Boolean).join(", ")}. The rest follow the schedule.` : "All apps follow the schedule."}</p>
+            <p>{modes.length ? [count("allowed") && `${count("allowed")} allowed`, count("blocked") && `${count("blocked")} blocked`].filter(Boolean).join(", ") : "All follow the schedule"}</p>
           </a>
           <a class="block link" href={`#/device/${id}/usage`}>
             <h2>Screen time <Icon name="next" /></h2>
-            <p>How long each app was used in the last 7 days.</p>
+            <p>Last 7 days</p>
           </a>
           <Listen id={id} />
         </div>

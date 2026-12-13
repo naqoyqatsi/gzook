@@ -24,7 +24,8 @@ object Restrictions {
         add(UserManager.DISALLOW_SAFE_BOOT)
         add(UserManager.DISALLOW_ADD_USER)
         add(UserManager.DISALLOW_USER_SWITCH)
-        add(UserManager.DISALLOW_APPS_CONTROL)
+        // Before Android 11 it is the only way to keep the gzook apps from being force stopped or cleared.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) add(UserManager.DISALLOW_APPS_CONTROL)
         add(UserManager.DISALLOW_CONFIG_DATE_TIME)
         add(UserManager.DISALLOW_CONFIG_MOBILE_NETWORKS)
         add(UserManager.DISALLOW_AIRPLANE_MODE)
@@ -35,10 +36,14 @@ object Restrictions {
         if (!BuildConfig.DEBUG) add(UserManager.DISALLOW_DEBUGGING_FEATURES)
     }
 
-    /** Restrictions that stay off, so the child can install apps from outside the Play Store. Each [apply] lifts them. */
+    /**
+     * Restrictions that stay off, so the child can install apps from outside the Play Store and
+     * uninstall apps from the home screen. Each [apply] lifts them.
+     */
     private val lifted = buildList {
         add(UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) add(UserManager.DISALLOW_APPS_CONTROL)
     }
 
     /** Safe to call repeatedly. Does nothing unless gzook is Device Owner. */
