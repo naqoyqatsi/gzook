@@ -674,6 +674,7 @@
                 "unknown_method",
                 "version_conflict",
                 "device_offline",
+                "already_answered",
                 "rate_limited",
                 "internal"
               ]
@@ -686,6 +687,9 @@
               "items": {
                 "$ref": "#/$defs/rules"
               }
+            },
+            "request": {
+              "$ref": "#/$defs/request"
             }
           },
           "required": [
@@ -725,6 +729,176 @@
         "additionalProperties": false
       },
       "description": "Passed to RTCPeerConnection as iceServers."
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "#/$defs/client_id"
+        },
+        "member_id": {
+          "$ref": "#/$defs/id"
+        },
+        "device_id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "enum": [
+            "time",
+            "app",
+            "other"
+          ]
+        },
+        "minutes": {
+          "anyOf": [
+            {
+              "enum": [
+                15,
+                30,
+                60
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "package": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/package"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "open",
+            "approved",
+            "declined",
+            "cancelled",
+            "expired"
+          ]
+        },
+        "reply": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "app_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "allowed",
+                "follow"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "until": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "answered_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "$ref": "#/$defs/time"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/time"
+        },
+        "answered_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "request_id",
+        "member_id",
+        "device_id",
+        "kind",
+        "minutes",
+        "package",
+        "label",
+        "text",
+        "note",
+        "status",
+        "reply",
+        "app_mode",
+        "until",
+        "answered_by",
+        "created_at",
+        "expires_at",
+        "answered_at"
+      ],
+      "additionalProperties": false,
+      "description": "label is the app's name on the phone, for kind app. until is the end of the bonus time that an approval of kind time gave, or null if it changed nothing. An open request that has expired has the status expired."
     }
   },
   "methods": {
@@ -1135,13 +1309,20 @@
             "items": {
               "$ref": "#/$defs/notification"
             }
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/request"
+            }
           }
         },
         "required": [
           "exported_at",
           "family",
           "child_devices",
-          "notifications"
+          "notifications",
+          "requests"
         ],
         "additionalProperties": false
       },
@@ -1256,7 +1437,8 @@
               "text": "See you at 5",
               "posted_at": 1796925600
             }
-          ]
+          ],
+          "requests": []
         }
       }
     },
@@ -2230,6 +2412,241 @@
         "result": {}
       }
     },
+    "request.create": {
+      "who": "child",
+      "params": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "$ref": "#/$defs/client_id"
+          },
+          "kind": {
+            "enum": [
+              "time",
+              "app",
+              "other"
+            ]
+          },
+          "minutes": {
+            "enum": [
+              15,
+              30,
+              60
+            ]
+          },
+          "package": {
+            "$ref": "#/$defs/package"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "request_id",
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "$ref": "#/$defs/request"
+      },
+      "example": {
+        "params": {
+          "request_id": "c41a7e09b2d84f13",
+          "kind": "time",
+          "minutes": 30,
+          "note": "I'm finishing a level"
+        },
+        "result": {
+          "request_id": "c41a7e09b2d84f13",
+          "member_id": "000000000000000000000000000000a3",
+          "device_id": "000000000000000000000000000000d2",
+          "kind": "time",
+          "minutes": 30,
+          "package": null,
+          "label": null,
+          "text": null,
+          "note": "I'm finishing a level",
+          "status": "open",
+          "reply": null,
+          "app_mode": null,
+          "until": null,
+          "answered_by": null,
+          "created_at": 1796925600,
+          "expires_at": 1796929200,
+          "answered_at": null
+        }
+      }
+    },
+    "request.cancel": {
+      "who": "child",
+      "params": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "$ref": "#/$defs/client_id"
+          }
+        },
+        "required": [
+          "request_id"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": {
+        "params": {
+          "request_id": "c41a7e09b2d84f13"
+        },
+        "result": {}
+      }
+    },
+    "request.list": {
+      "who": "any",
+      "params": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/request"
+            }
+          }
+        },
+        "required": [
+          "requests"
+        ],
+        "additionalProperties": false
+      },
+      "example": {
+        "params": {},
+        "result": {
+          "requests": [
+            {
+              "request_id": "c41a7e09b2d84f13",
+              "member_id": "000000000000000000000000000000a3",
+              "device_id": "000000000000000000000000000000d2",
+              "kind": "time",
+              "minutes": 30,
+              "package": null,
+              "label": null,
+              "text": null,
+              "note": "I'm finishing a level",
+              "status": "open",
+              "reply": null,
+              "app_mode": null,
+              "until": null,
+              "answered_by": null,
+              "created_at": 1796925600,
+              "expires_at": 1796929200,
+              "answered_at": null
+            }
+          ]
+        }
+      }
+    },
+    "request.answer": {
+      "who": "parent",
+      "params": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "$ref": "#/$defs/client_id"
+          },
+          "answer": {
+            "enum": [
+              "approved",
+              "declined"
+            ]
+          },
+          "reply": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "rules_version": {
+            "$ref": "#/$defs/rules_version"
+          },
+          "until": {
+            "$ref": "#/$defs/time"
+          },
+          "app_mode": {
+            "enum": [
+              "allowed",
+              "follow"
+            ]
+          }
+        },
+        "required": [
+          "request_id",
+          "answer"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "$ref": "#/$defs/request"
+          },
+          "rules_version": {
+            "$ref": "#/$defs/rules_version"
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "example": {
+        "params": {
+          "request_id": "c41a7e09b2d84f13",
+          "answer": "approved",
+          "reply": "Have fun!",
+          "rules_version": 7,
+          "until": 1796929800
+        },
+        "result": {
+          "request": {
+            "request_id": "c41a7e09b2d84f13",
+            "member_id": "000000000000000000000000000000a3",
+            "device_id": "000000000000000000000000000000d2",
+            "kind": "time",
+            "minutes": 30,
+            "package": null,
+            "label": null,
+            "text": null,
+            "note": "I'm finishing a level",
+            "status": "approved",
+            "reply": "Have fun!",
+            "app_mode": null,
+            "until": 1796929800,
+            "answered_by": "000000000000000000000000000000a1",
+            "created_at": 1796925600,
+            "expires_at": 1796929200,
+            "answered_at": 1796925660
+          },
+          "rules_version": 8
+        }
+      }
+    },
     "listen.start": {
       "who": "parent",
       "params": {
@@ -2865,6 +3282,74 @@
         "status": "done"
       }
     },
+    "request.added": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "const": "request.added"
+          },
+          "request_id": {
+            "$ref": "#/$defs/client_id"
+          },
+          "device_id": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "required": [
+          "event",
+          "request_id",
+          "device_id"
+        ],
+        "additionalProperties": false
+      },
+      "example": {
+        "event": "request.added",
+        "request_id": "c41a7e09b2d84f13",
+        "device_id": "000000000000000000000000000000d2"
+      }
+    },
+    "request.changed": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "const": "request.changed"
+          },
+          "request_id": {
+            "$ref": "#/$defs/client_id"
+          },
+          "device_id": {
+            "$ref": "#/$defs/id"
+          },
+          "status": {
+            "enum": [
+              "approved",
+              "declined",
+              "cancelled"
+            ]
+          },
+          "by_member_id": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "required": [
+          "event",
+          "request_id",
+          "device_id",
+          "status",
+          "by_member_id"
+        ],
+        "additionalProperties": false
+      },
+      "example": {
+        "event": "request.changed",
+        "request_id": "c41a7e09b2d84f13",
+        "device_id": "000000000000000000000000000000d2",
+        "status": "approved",
+        "by_member_id": "000000000000000000000000000000a1"
+      }
+    },
     "listen.requested": {
       "schema": {
         "type": "object",
@@ -3213,6 +3698,71 @@
         "title": "Max",
         "text": "See you at 5",
         "count": 1
+      }
+    },
+    "request.added": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "const": "request.added"
+          },
+          "request_id": {
+            "$ref": "#/$defs/client_id"
+          },
+          "member_name": {
+            "$ref": "#/$defs/name"
+          },
+          "device_name": {
+            "$ref": "#/$defs/name"
+          },
+          "device_id": {
+            "$ref": "#/$defs/id"
+          },
+          "kind": {
+            "enum": [
+              "time",
+              "app",
+              "other"
+            ]
+          },
+          "minutes": {
+            "enum": [
+              15,
+              30,
+              60
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "event",
+          "request_id",
+          "member_name",
+          "device_name",
+          "device_id",
+          "kind"
+        ],
+        "additionalProperties": false,
+        "description": "title is the app's name for kind app, and text is the request for kind other."
+      },
+      "example": {
+        "event": "request.added",
+        "request_id": "c41a7e09b2d84f13",
+        "member_name": "Sam",
+        "device_name": "Sam's tablet",
+        "device_id": "000000000000000000000000000000d2",
+        "kind": "time",
+        "minutes": 30,
+        "note": "I'm finishing a level"
       }
     }
   },

@@ -123,11 +123,18 @@ func (s *Server) rulesSetOverride(ctx context.Context, c *store.Caller, p struct
 	if p.Mode != "locked" && p.Mode != "unlocked" {
 		return nil, invalid("mode must be locked or unlocked")
 	}
-	now := s.store.Now()
-	if p.Until <= now.Unix() || p.Until > now.Add(maxOverride).Unix() {
-		return nil, invalid("until must be a Unix time in seconds, in the future and at most a year away")
+	if err := checkUntil(s.store.Now(), p.Until); err != nil {
+		return nil, err
 	}
 	return s.changeRules(ctx, c, p.rulesTarget, partOverride, func(r *store.Rules) { r.Override = &p.Override })
+}
+
+// checkUntil checks the end of an override.
+func checkUntil(now time.Time, until int64) error {
+	if until <= now.Unix() || until > now.Add(maxOverride).Unix() {
+		return invalid("until must be a Unix time in seconds, in the future and at most a year away")
+	}
+	return nil
 }
 
 func (s *Server) rulesClearOverride(ctx context.Context, c *store.Caller, p rulesTarget) (any, error) {

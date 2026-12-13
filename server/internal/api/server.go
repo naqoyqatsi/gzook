@@ -107,6 +107,11 @@ func New(cfg Config, st *store.Store) (*Server, error) {
 		"command.pending": rpc(child, s.commandPending),
 		"command.finish":  rpc(child, s.commandFinish),
 
+		"request.create": rpc(child, s.requestCreate),
+		"request.cancel": rpc(child, s.requestCancel),
+		"request.list":   rpc(anyDevice, s.requestList),
+		"request.answer": rpc(parent, s.requestAnswer),
+
 		"listen.start":  rpc(parent, s.listenStart),
 		"listen.signal": rpc(anyDevice, s.listenSignal),
 		"listen.check":  rpc(anyDevice, s.listenCheck),
@@ -186,9 +191,10 @@ func rpc[P any](a access, fn func(context.Context, *store.Caller, P) (any, error
 // apiError is an error whose text is safe to send to the client.
 type apiError struct {
 	status  int
-	Code    string        `json:"code"`
-	Message string        `json:"message"`
-	Rules   []store.Rules `json:"rules,omitempty"`
+	Code    string         `json:"code"`
+	Message string         `json:"message"`
+	Rules   []store.Rules  `json:"rules,omitempty"`
+	Request *store.Request `json:"request,omitempty"`
 }
 
 func (e *apiError) Error() string { return e.Code + ": " + e.Message }
@@ -206,11 +212,14 @@ var (
 func toAPIError(err error) *apiError {
 	var api *apiError
 	var conflict *store.ConflictError
+	var answered *store.AnsweredError
 	switch {
 	case errors.As(err, &api):
 		return api
 	case errors.As(err, &conflict):
-		return &apiError{http.StatusConflict, "version_conflict", "The rules have changed", conflict.Rules}
+		return &apiError{status: http.StatusConflict, Code: "version_conflict", Message: "The rules have changed", Rules: conflict.Rules}
+	case errors.As(err, &answered):
+		return alreadyAnswered(answered.Request)
 	case errors.Is(err, store.ErrNotFound):
 		return &apiError{status: http.StatusNotFound, Code: "not_found", Message: "Not found"}
 	case errors.Is(err, store.ErrInvalidToken):
@@ -221,6 +230,12 @@ func toAPIError(err error) *apiError {
 		return &apiError{status: http.StatusBadRequest, Code: "last_admin", Message: "The family needs at least one admin"}
 	case errors.Is(err, store.ErrCommandIDInUse):
 		return &apiError{status: http.StatusBadRequest, Code: "invalid_params", Message: "command_id is already used for another command"}
+	case errors.Is(err, store.ErrRequestIDInUse):
+		return &apiError{status: http.StatusBadRequest, Code: "invalid_params", Message: "request_id is already used for another request"}
+	case errors.Is(err, store.ErrTooManyRequests):
+		return &apiError{status: http.StatusTooManyRequests, Code: "rate_limited", Message: "Wait for an answer to the open requests first"}
+	case errors.Is(err, store.ErrAskedTooSoon):
+		return &apiError{status: http.StatusTooManyRequests, Code: "rate_limited", Message: "This was just declined. Try again in 15 minutes"}
 	case errors.Is(err, store.ErrRoleChange):
 		return &apiError{status: http.StatusBadRequest, Code: "invalid_params", Message: "A child can't become a parent, or the reverse"}
 	}

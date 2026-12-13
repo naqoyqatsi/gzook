@@ -47,6 +47,10 @@ type pushMessage struct {
 	Title      string   `json:"title,omitempty"`
 	Text       string   `json:"text,omitempty"`
 	Count      int64    `json:"count,omitempty"`
+	RequestID  string   `json:"request_id,omitempty"`
+	Kind       string   `json:"kind,omitempty"`
+	Minutes    int64    `json:"minutes,omitempty"`
+	Note       string   `json:"note,omitempty"`
 }
 
 type pushJob struct {

@@ -228,6 +228,7 @@ func (s *Store) DeleteOld(ctx context.Context) error {
 		}{
 			{"DELETE FROM notifications WHERE posted_at < ?", now.Add(-NotificationTTL).Unix()},
 			{"DELETE FROM commands WHERE finished_at < ?", now.Add(-CommandTTL).Unix()},
+			{"DELETE FROM requests WHERE created_at < ?", now.Add(-RequestTTL).Unix()},
 			{"DELETE FROM app_usage WHERE day < ?", now.Add(-UsageTTL).UTC().Format(dayFormat)},
 			{"DELETE FROM usage_counters WHERE day < ?", now.Add(-countersTTL).UTC().Format(dayFormat)},
 			{"DELETE FROM removed_devices WHERE removed_at < ?", now.Add(-removedTTL).Unix()},

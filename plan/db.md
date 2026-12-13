@@ -152,6 +152,37 @@ CREATE TABLE commands (
 
 CREATE INDEX commands_by_target ON commands (target_device_id, status);
 
+-- Child -> parent requests -----------------------------------------------
+
+CREATE TABLE requests (
+  id           TEXT PRIMARY KEY,       -- chosen by the child device
+  family_id    TEXT NOT NULL,
+  member_id    TEXT NOT NULL,          -- the child
+  device_id    TEXT NOT NULL,          -- the device that asked
+  kind         TEXT NOT NULL CHECK (kind IN ('time', 'app', 'other')),
+  minutes      INTEGER,                -- time
+  package      TEXT,                   -- app
+  text         TEXT,                   -- other
+  note         TEXT,
+  status       TEXT NOT NULL DEFAULT 'open'
+               CHECK (status IN ('open', 'approved', 'declined', 'cancelled')),
+                                       -- an open request past expires_at has expired
+  reply        TEXT,
+  app_mode     TEXT,                   -- what an approved app request set
+  until        INTEGER,                -- the bonus time an approved time request gave
+  answered_by  TEXT,                   -- member ID of the parent
+  created_at   INTEGER NOT NULL,
+  expires_at   INTEGER NOT NULL,
+  answered_at  INTEGER,
+  FOREIGN KEY (family_id, member_id)
+    REFERENCES members (family_id, id) ON DELETE CASCADE,
+  FOREIGN KEY (family_id, device_id)
+    REFERENCES devices (family_id, id) ON DELETE CASCADE
+) STRICT;
+
+CREATE INDEX requests_by_family ON requests (family_id, created_at);
+CREATE INDEX requests_by_device ON requests (device_id, status);
+
 -- Push -------------------------------------------------------------------
 
 CREATE TABLE push_subscriptions (
@@ -288,12 +319,13 @@ Reports don't change `rules_version`.
 ## 4. Retention
 
 A daily job deletes `notifications` older than 7 days, `commands` that finished
-more than 7 days ago and `app_usage` older than 90 days.
+more than 7 days ago, `requests` made more than 7 days ago and `app_usage` older
+than 90 days.
 
 It also deletes `usage_counters` older than a year.
 
-Removing a device deletes its rules, reports, commands, sessions and push
-subscription. The row in `devices` stays, so that the key stays rejected. SQLite
+Removing a device deletes its rules, reports, commands, requests, sessions and
+push subscription. The row in `devices` stays, so that the key stays rejected. SQLite
 overwrites deleted data (`PRAGMA secure_delete`).
 
 When a row in `devices` is deleted with its member or family, a trigger keeps the

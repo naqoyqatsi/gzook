@@ -21,7 +21,10 @@
    `release.list` every hour and on "Check for updates", and installs new versions
    of every gzook app silently as Device Owner, itself last. The child gets a
    notification and a message.
-8. **Battery test (postponed):** S14 in `requirements.md`, on a Xiaomi and one other
+8. **Requests (in progress):** the child asks for bonus time, an app or anything
+   else from gzook's Ask page, which the launcher opens from the phone's mode. The
+   child gets a notification and a message with each answer.
+9. **Battery test (postponed):** S14 in `requirements.md`, on a Xiaomi and one other
    phone. It decides the keepalive interval, which is 5 minutes until then.
 
 ## Open points

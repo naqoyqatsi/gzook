@@ -192,3 +192,21 @@ Decisions moved here from `open-questions.md`.
   - `blocked`: hidden even when the phone is unlocked.
   - `follow` (the default): works when unlocked. When locked, its icon stays in
     place but is grayed out, and Android refuses to open it.
+
+## Requests
+
+`child-features.md` explains why gzook also has to work for the child.
+
+- **K1. Nothing takes anything away.** A request can only add bonus time, let an
+  app work or ask for something in words. It never locks the phone.
+- **K3. A parent decides.** Every request goes to all parents, with a push if
+  their app is closed. The first answer counts.
+- **Kinds.** Bonus time of 15, 30 or 60 minutes; an app; or anything else in the
+  child's words. The child can add a note, and the parent a reply.
+- **Approving** time gives bonus time, like "Add time", and the parent can change
+  the minutes first. Approving an app sets its mode to "follows the schedule" or
+  "always allowed", for good.
+- **Limits.** A phone has at most 3 open requests. A declined request can't be
+  sent again for 15 minutes. The child can withdraw an open request.
+- **Expiry.** A request for time expires after an hour, others after 24 hours.
+- The child is told about every answer and every expired request.

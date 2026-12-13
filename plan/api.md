@@ -28,7 +28,7 @@ Success is HTTP 200, and the body is the result. A failed call returns:
 | 401 | `unauthenticated`, `device_removed` |
 | 403 | `forbidden` |
 | 404 | `not_found`, `unknown_method` |
-| 409 | `version_conflict`, `device_offline` |
+| 409 | `version_conflict`, `device_offline`, `already_answered` |
 | 429 | `rate_limited` |
 | 500 | `internal` |
 
@@ -195,6 +195,46 @@ updated or none is:
 The parent app chooses `command_id`, so sending a command twice creates it once.
 If `command.finish` is called twice, the first result stays.
 
+### Requests
+
+| Method | Who | Parameters | Result |
+|---|---|---|---|
+| `request.create` | child | `request_id`, `kind`, `minutes`, `package`, `text`, `note` | the request |
+| `request.cancel` | child | `request_id` | |
+| `request.list` | parent, child | | `requests` |
+| `request.answer` | parent | `request_id`, `answer`, `reply`, `rules_version`, `until`, `app_mode` | `request`, `rules_version` |
+
+A child asks from their phone, and a parent answers. `../plan/child-features.md`
+explains why.
+
+- `kind` is `time` with `minutes` (15, 30 or 60), `app` with `package`, or
+  `other` with `text`. `note`, `text` and `reply` have 1 to 200 characters.
+- The child device chooses `request_id`, so sending a request twice creates it once.
+- A device has at most 3 open requests. After a decline, the same request (the
+  same kind, and for `app` the same package) can't be sent again for 15 minutes.
+  Both fail with `rate_limited`.
+- A request for time expires after an hour, the others after 24 hours. An open
+  request past `expires_at` has the status `expired`. The server doesn't tell
+  anyone; the apps see it in the list.
+- `request.list` gives a parent the family's requests and a child device those of
+  its member, from the last 7 days, oldest first. `label` is the app's name from
+  the device's app list.
+- `request.answer` with `approved`:
+  - for `time`, takes `rules_version` and `until`, and gives the device bonus time
+    until then. The parent app computes `until` the same way as for "Add time",
+    because the server doesn't compute the schedule. Without `until`, nothing
+    changes, for a phone that is open all the time.
+  - for `app`, takes `rules_version` and `app_mode` (`follow` or `allowed`), and
+    sets the app's mode.
+
+  The answer and the change to the rules are saved together. An out-of-date
+  `rules_version` gives `version_conflict` and saves nothing. A change to the rules
+  is also announced with `rules.changed`. The result has the new `rules_version`
+  only when the rules changed.
+- An answer to a request that is no longer open fails with `already_answered`. The
+  error includes the request in `request`, so the parent app can show who
+  answered first.
+
 ### Listening
 
 | Method | Who | Parameters | Result |
@@ -288,6 +328,8 @@ state, so a lost event does no harm.
 | `notifications.added` | parents | `device_id` |
 | `command.added` | that child device | |
 | `command.finished` | parents | `command_id`, `device_id`, `status` |
+| `request.added` | parents | `request_id`, `device_id` |
+| `request.changed` | parents, the device that asked | `request_id`, `device_id`, `status`, `by_member_id` |
 | `listen.requested` | that child device | `listen_id`, `by_member_id`, `by_name`, `ice_servers` |
 | `listen.signal` | the other side | `listen_id`, `data` |
 | `listen.started` | other parents | `device_id`, `by_member_id` |
@@ -296,6 +338,8 @@ state, so a lost event does no harm.
 ```json
 { "event": "rules.changed", "device_id": "d2", "rules_version": 8, "parts": ["schedule"], "by_member_id": "m1" }
 ```
+
+`status` in `request.changed` is `approved`, `declined` or `cancelled`.
 
 `reason` in `listen.ended` is `stopped`, `mic_unavailable`, `connection_lost`,
 `replaced`, `device_removed` or `server_stopping`.
@@ -315,10 +359,10 @@ the parent app must close it when the app is hidden, except while listening.
 
 | Event | Push |
 |---|---|
-| `rules.changed`, `family.changed`, `listen.started` | yes |
+| `rules.changed`, `family.changed`, `listen.started`, `request.added` | yes |
 | `command.finished` | only if the command failed |
 | `notifications.added` | only if `relayed_notifications` is on (default: off) |
-| `status.changed`, `apps.changed`, `listen.ended` | no |
+| `status.changed`, `apps.changed`, `listen.ended`, `request.changed` | no |
 
 - `relayed_notifications` is set per parent device. Calling `push.subscribe`
   again replaces the device's subscription and setting.

@@ -8,6 +8,7 @@ type Export struct {
 	Family        Family         `json:"family"`
 	ChildDevices  []ChildExport  `json:"child_devices"`
 	Notifications []Notification `json:"notifications"`
+	Requests      []Request      `json:"requests"`
 }
 
 type ChildExport struct {
@@ -46,6 +47,9 @@ func (s *Store) Export(ctx context.Context, family string) (Export, error) {
 		}
 		e.ChildDevices = append(e.ChildDevices, c)
 	}
-	e.Notifications, err = s.Notifications(ctx, family, 0, -1)
+	if e.Notifications, err = s.Notifications(ctx, family, 0, -1); err != nil {
+		return e, err
+	}
+	e.Requests, err = s.Requests(ctx, family, "")
 	return e, err
 }

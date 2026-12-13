@@ -398,6 +398,7 @@ func (s *Store) RemoveDevice(ctx context.Context, family, device string) error {
 			"DELETE FROM app_usage WHERE device_id = ?",
 			"DELETE FROM notifications WHERE device_id = ?",
 			"DELETE FROM commands WHERE target_device_id = ?",
+			"DELETE FROM requests WHERE device_id = ?",
 		} {
 			if _, err := tx.ExecContext(ctx, q, device); err != nil {
 				return err
