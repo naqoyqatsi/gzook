@@ -59,6 +59,15 @@ class Api(val server: String) {
         call<_, Empty>("listen.stop", ListenStopParams(listenId, reason))
     }
 
+    suspend fun ask(params: AskParams): Ask = call("request.create", params)
+
+    suspend fun cancelAsk(id: String) {
+        call<_, Empty>("request.cancel", AskIdParams(id))
+    }
+
+    /** The requests of this child from the last 7 days, oldest first. */
+    suspend fun asks(): List<Ask> = call<_, AskList>("request.list", Empty()).requests
+
     /** The latest version of each gzook app. Needs no login. */
     suspend fun releases(): List<Release> = call<_, ReleaseList>("release.list", ReleaseListParams("stable")).apps
 

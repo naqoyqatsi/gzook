@@ -173,6 +173,62 @@ data class ListenSignalParams(@SerialName("listen_id") val listenId: String, val
 data class ListenStopParams(@SerialName("listen_id") val listenId: String, val reason: String)
 
 @Serializable
+enum class AskKind {
+    @SerialName("time") TIME,
+    @SerialName("app") APP,
+    @SerialName("other") OTHER,
+}
+
+@Serializable
+enum class AskStatus {
+    @SerialName("open") OPEN,
+    @SerialName("approved") APPROVED,
+    @SerialName("declined") DECLINED,
+    @SerialName("cancelled") CANCELLED,
+    @SerialName("expired") EXPIRED,
+}
+
+/** Something the child asked the parents for: a request in the API. [label] is the app's name. */
+@Serializable
+data class Ask(
+    @SerialName("request_id") val id: String,
+    @SerialName("member_id") val memberId: String,
+    @SerialName("device_id") val deviceId: String,
+    val kind: AskKind,
+    val minutes: Int?,
+    @SerialName("package") val packageName: String?,
+    val label: String?,
+    val text: String?,
+    val note: String?,
+    val status: AskStatus,
+    val reply: String?,
+    @SerialName("app_mode") val appMode: String?,
+    val until: Long?,
+    @SerialName("answered_by") val answeredBy: String?,
+    @SerialName("answered_by_name") val answeredByName: String?,
+    @SerialName("created_at") val createdAt: Long,
+    @SerialName("expires_at") val expiresAt: Long,
+    @SerialName("answered_at") val answeredAt: Long?,
+)
+
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+data class AskParams(
+    @SerialName("request_id") val id: String,
+    val kind: AskKind,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val minutes: Int? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) @SerialName("package") val packageName: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val text: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val note: String? = null,
+)
+
+@Serializable
+data class AskIdParams(@SerialName("request_id") val id: String)
+
+@Serializable
+data class AskList(val requests: List<Ask>)
+
+@Serializable
 class Empty
 
 @Serializable

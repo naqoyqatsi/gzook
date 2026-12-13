@@ -29,8 +29,28 @@ class Connection(
     private val enforcer: Enforcer,
     private val installer: Installer,
     private val listening: Listening,
+    private val asks: AskLog,
 ) {
     private val syncs = Channel<Unit>(Channel.CONFLATED)
+
+    /** The logged-in connection to the server, while there is one. */
+    @Volatile
+    private var current: Api? = null
+
+    /** Thrown by [call] while the phone isn't connected to its family. */
+    class NotConnected : IOException("Not connected")
+
+    /** Makes a call for a screen, such as sending a request. A session that has ended is renewed once. */
+    suspend fun <T> call(block: suspend (Api) -> T): T = withContext(Dispatchers.IO) {
+        val api = current ?: throw NotConnected()
+        try {
+            block(api)
+        } catch (e: ApiException) {
+            if (e.code != UNAUTHENTICATED) throw e
+            api.logIn(store.identity?.deviceId ?: throw NotConnected())
+            block(api)
+        }
+    }
 
     /** Loads the rules and sends reports now, or connects now if the phone is waiting to try again. */
     fun sync() {
@@ -93,6 +113,7 @@ class Connection(
         api.logIn(identity.deviceId)
         val messages = Channel<String>(Channel.UNLIMITED)
         val socket = api.openSocket(Listener(messages))
+        current = api
         try {
             while (true) {
                 val text = select<String?> {
@@ -103,23 +124,27 @@ class Connection(
                     "ready" -> {
                         listening.reconnected(api)
                         loadRules(api, identity)
+                        asks.load(api)
                         report(api)
                         installer.check(manual = false)
                         onReady()
                     }
                     "sync" -> {
                         loadRules(api, identity)
+                        asks.load(api)
                         report(api)
                         installer.check(manual = false)
                         onReady()
                     }
                     "rules.changed" -> loadRules(api, identity)
+                    "request.changed" -> asks.load(api)
                     "listen.requested" -> listening.requested(json.decodeFromString(text!!), api)
                     "listen.signal" -> listening.signal(json.decodeFromString(text!!))
                     "listen.ended" -> listening.ended(json.decodeFromString(text!!))
                 }
             }
         } finally {
+            current = null
             socket.cancel()
         }
     }
@@ -206,6 +231,7 @@ class Connection(
         const val MAX_WAIT_MS = 5 * 60_000L
         const val WAKE_MS = 10_000L
         const val REMOVED = "device_removed"
+        private const val UNAUTHENTICATED = "unauthenticated"
         val REJECTED = setOf("invalid_token", "key_in_use", "invalid_params")
     }
 }

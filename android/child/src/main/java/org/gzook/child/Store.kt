@@ -37,6 +37,11 @@ class Store(context: Context) {
         get() = read("messages")
         set(value) = write("messages", value)
 
+    /** The child's requests as the server last gave them. */
+    var asks: List<Ask>?
+        get() = read("asks")
+        set(value) = write("asks", value)
+
     /** When the last check for updates succeeded, as a Unix time in seconds. */
     var lastUpdateCheck: Long?
         get() = read("last_update_check")

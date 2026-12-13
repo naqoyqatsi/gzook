@@ -17,6 +17,7 @@ object Notifications {
     const val LISTEN_ID = 4
     private const val LISTENING = "listening"
     private const val UPDATES_ID = 3
+    private const val ANSWERS = "answers"
     const val PLAN = "plan"
     const val CHANGES = "changes"
 
@@ -26,6 +27,7 @@ object Notifications {
             NotificationChannel(CHANGES, context.getString(R.string.channel_changes), NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(UPDATES, context.getString(R.string.channel_updates), NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(LISTENING, context.getString(R.string.channel_listening), NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(ANSWERS, context.getString(R.string.channel_answers), NotificationManager.IMPORTANCE_DEFAULT),
         ),
     )
 
@@ -50,7 +52,12 @@ object Notifications {
     }
 
     /** Channels by id, for the Preferences screen. */
-    val channels = listOf(PLAN to R.string.channel_plan, CHANGES to R.string.channel_changes, UPDATES to R.string.channel_updates)
+    val channels = listOf(
+        PLAN to R.string.channel_plan,
+        CHANGES to R.string.channel_changes,
+        ANSWERS to R.string.channel_answers,
+        UPDATES to R.string.channel_updates,
+    )
 
     /** Shows who listens for as long as it lasts. It can't be swiped away. */
     fun listening(context: Context, by: String): Notification =
@@ -105,6 +112,43 @@ object Notifications {
         )
     }
 
+    /** Tells the child how a parent answered, or that a request expired, and keeps it in the messages. */
+    fun showAnswer(context: Context, ask: Ask) {
+        val title = answerTitle(context, ask)
+        val text = listOfNotNull(asked(context, ask), ask.reply?.let { context.getString(R.string.ask_reply, it) }).joinToString("\n")
+        context.app.messages.add(title, text)
+        manager(context).notify(
+            "answer:${ask.id}",
+            ANSWER_ID,
+            NotificationCompat.Builder(context, ANSWERS)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentIntent(openApp(context, ask = true))
+                .setAutoCancel(true)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .build(),
+        )
+    }
+
+    fun answerTitle(context: Context, ask: Ask): String {
+        val by = ask.answeredByName ?: context.getString(R.string.ask_a_parent)
+        return when (ask.status) {
+            AskStatus.APPROVED -> context.getString(R.string.ask_yes_title, by)
+            AskStatus.DECLINED -> context.getString(R.string.ask_no_title, by)
+            AskStatus.EXPIRED -> context.getString(R.string.ask_expired_title)
+            AskStatus.CANCELLED -> context.getString(R.string.ask_cancelled)
+            AskStatus.OPEN -> context.getString(R.string.ask_open)
+        }
+    }
+
+    /** What the child asked for, such as "30 min bonus time". */
+    fun asked(context: Context, ask: Ask): String = when (ask.kind) {
+        AskKind.TIME -> context.getString(R.string.ask_time_minutes, ask.minutes ?: 0)
+        AskKind.APP -> context.getString(R.string.ask_app_named, ask.label ?: ask.packageName.orEmpty())
+        AskKind.OTHER -> ask.text.orEmpty()
+    }
+
     /** Tells the child that gzook no longer manages the phone. */
     fun showLeft(context: Context, removed: Boolean) {
         val text = context.getString(if (removed) R.string.left_removed else R.string.left_not_joined)
@@ -146,8 +190,13 @@ object Notifications {
         return DateUtils.formatDateTime(context, ms, DateUtils.FORMAT_SHOW_TIME or day)
     }
 
-    private fun openApp(context: Context) = PendingIntent.getActivity(
-        context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+    private const val ANSWER_ID = 5
+
+    private fun openApp(context: Context, ask: Boolean = false) = PendingIntent.getActivity(
+        context,
+        if (ask) 1 else 0,
+        Intent(context, MainActivity::class.java).apply { if (ask) putExtra(MainActivity.PAGE, MainActivity.ASK) },
+        PendingIntent.FLAG_IMMUTABLE,
     )
 
     private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)

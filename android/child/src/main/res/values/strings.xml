@@ -28,6 +28,7 @@
 
     <string name="channel_updates">App updates</string>
     <string name="channel_listening">Listening</string>
+    <string name="channel_answers">Answers from your parents</string>
     <string name="listening_title">%s is listening</string>
     <string name="listening_text">%s hears what is around your phone until they stop.</string>
     <string name="listened_title">%s listened</string>
@@ -46,6 +47,38 @@
     <string name="scan_joining">Connecting to your family…</string>
     <string name="home_waiting">Waiting for the plan from your parents</string>
     <string name="home_section">gzook</string>
+
+    <string name="ask">Ask your parents</string>
+    <string name="ask_body">For more time, an app or anything else</string>
+    <plurals name="ask_open_count">
+        <item quantity="one">Waiting for an answer</item>
+        <item quantity="other">Waiting for %d answers</item>
+    </plurals>
+    <string name="ask_intro">Your parents get your request on their phones and can say yes or no.</string>
+    <string name="ask_what">What do you want?</string>
+    <string name="ask_time">More time</string>
+    <string name="ask_app">An app</string>
+    <string name="ask_other">Something else</string>
+    <string name="ask_time_minutes">%d min bonus time</string>
+    <string name="ask_app_named">To use %s</string>
+    <string name="ask_app_none">Every app you have works right now.</string>
+    <string name="ask_other_label">What would you like?</string>
+    <string name="ask_note">Why? (optional)</string>
+    <string name="ask_send">Send</string>
+    <string name="ask_sent">Sent. You\'ll get a notification when your parents answer.</string>
+    <string name="ask_offline">gzook can\'t reach your family right now. Try again when the phone is online.</string>
+    <string name="ask_wait">Wait for your parents to answer, or try again a little later.</string>
+    <string name="ask_failed">That didn\'t work. Try again in a moment.</string>
+    <string name="ask_yours">Your requests</string>
+    <string name="ask_withdraw">Withdraw</string>
+    <string name="ask_kept">Requests are kept for 7 days.</string>
+    <string name="ask_reply">“%s”</string>
+    <string name="ask_a_parent">A parent</string>
+    <string name="ask_yes_title">%s said yes</string>
+    <string name="ask_no_title">%s said no</string>
+    <string name="ask_expired_title">No answer in time</string>
+    <string name="ask_cancelled">Withdrawn</string>
+    <string name="ask_open">Waiting for an answer</string>
 
     <string name="messages">Messages</string>
     <string name="messages_none">No messages</string>

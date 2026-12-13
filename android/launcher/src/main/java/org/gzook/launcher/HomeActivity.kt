@@ -212,11 +212,20 @@ private fun Launcher(homePresses: Flow<Unit>, bars: (Boolean, Boolean) -> Unit) 
 
     lockedApp?.let { app ->
         val until = state?.until?.let { time(context, it) }
+        val ask = askIntent(context)
         AlertDialog(
             onDismissRequest = { lockedApp = null },
             title = { Text(stringResource(R.string.locked_title, app.label)) },
             text = { Text(until?.let { stringResource(R.string.locked_until, it) } ?: stringResource(R.string.locked_body)) },
             confirmButton = { TextButton(onClick = { lockedApp = null }) { Text(stringResource(R.string.ok)) } },
+            dismissButton = ask?.let {
+                {
+                    TextButton(onClick = {
+                        lockedApp = null
+                        context.startActivity(it)
+                    }) { Text(stringResource(R.string.ask_time)) }
+                }
+            },
         )
     }
     if (full) {
@@ -391,6 +400,8 @@ private fun HomePage(
                     }
                 }
                 modeText(state)?.let {
+                    val ask = askIntent(context)
+                    val askLabel = stringResource(R.string.ask_time)
                     Text(
                         it,
                         style = TextStyle(color = onTop, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, shadow = textShadow).look(),
@@ -398,6 +409,7 @@ private fun HomePage(
                             .padding(top = 16.dp)
                             .clip(RoundedCornerShape(50))
                             .background(onTop.copy(alpha = 0.14f))
+                            .then(if (ask != null) Modifier.clickable(onClickLabel = askLabel, role = Role.Button) { context.startActivity(ask) } else Modifier)
                             .padding(horizontal = 14.dp, vertical = 6.dp),
                     )
                 }
@@ -432,6 +444,12 @@ private fun HomePage(
         }
     }
 }
+
+/** Opens gzook's page for asking the parents, or null without gzook. */
+private fun askIntent(context: Context): Intent? =
+    context.packageManager.getLaunchIntentForPackage(GZOOK_CHILD)?.putExtra("page", "ask")
+
+private const val GZOOK_CHILD = "org.gzook.child"
 
 @Composable
 private fun modeText(state: ChildState?): String? {

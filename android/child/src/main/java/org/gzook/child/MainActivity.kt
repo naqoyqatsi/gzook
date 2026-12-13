@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -45,20 +46,30 @@ import org.gzook.design.ModePanel
 import org.gzook.design.Note
 import org.gzook.design.Screen
 import org.gzook.design.Section
+import java.time.Instant
 
-private enum class Page { HOME, MESSAGES, PREFERENCES, APPS, ABOUT, SCAN }
+private enum class Page { HOME, ASK, MESSAGES, PREFERENCES, APPS, ABOUT, SCAN }
 
 /** gzook's own screens: the phone's mode, gzook's messages, preferences, the gzook apps and About. */
 class MainActivity : ComponentActivity() {
+    /** The page that an intent asked for, such as the Ask page from the home screen. */
+    private val requested = mutableStateOf<Page?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) requested.value = pageOf(intent)
         setContent {
             GzookTheme {
                 var page by rememberSaveable { mutableStateOf(Page.HOME) }
+                LaunchedEffect(requested.value) {
+                    requested.value?.let { page = it }
+                    requested.value = null
+                }
                 val home = { page = Page.HOME }
                 when (page) {
                     Page.HOME -> HomePage { page = it }
+                    Page.ASK -> AskPage(home)
                     Page.MESSAGES -> MessagesPage(home)
                     Page.PREFERENCES -> PreferencesPage(home)
                     Page.APPS -> AppsPage(home)
@@ -67,6 +78,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        requested.value = pageOf(intent)
+    }
+
+    private fun pageOf(intent: Intent?): Page? = if (intent?.getStringExtra(PAGE) == ASK) Page.ASK else null
+
+    companion object {
+        /** An extra that opens a page: [ASK] opens the Ask page. */
+        const val PAGE = "page"
+        const val ASK = "ask"
     }
 }
 
@@ -90,6 +114,16 @@ private fun HomePage(open: (Page) -> Unit) {
         } else {
             val text = Notifications.planText(context, plan)
             ModePanel(text ?: stringResource(R.string.home_waiting), null, locked = plan?.mode?.let { it == Mode.LOCKED })
+            val asks by app.asks.asks.collectAsStateWithLifecycle()
+            val now = Instant.now().epochSecond
+            val waiting = asks.count { it.status == AskStatus.OPEN && it.expiresAt > now }
+            Card {
+                ListRow(
+                    stringResource(R.string.ask),
+                    if (waiting > 0) pluralStringResource(R.plurals.ask_open_count, waiting, waiting) else stringResource(R.string.ask_body),
+                    onClick = { open(Page.ASK) },
+                )
+            }
         }
         Section(stringResource(R.string.home_section))
         Card {

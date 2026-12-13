@@ -6,6 +6,7 @@
     <string name="mode_locked_until">Locked until %s</string>
     <string name="mode_open">Open</string>
     <string name="mode_open_until">Open until %s</string>
+    <string name="ask_time">Ask for more time</string>
 
     <string name="all_apps">All apps</string>
     <string name="most_used">Most used</string>
