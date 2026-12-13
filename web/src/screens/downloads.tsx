@@ -62,7 +62,7 @@ export function Downloads() {
             />
             <Group
               title="For parents"
-              lead="Open them in the phone's browser and install them from there."
+              lead="Open the web apps in the phone's browser and install them from there. Download an Android app on the phone and open the file to install it."
               apps={apps.filter((a) => a.for !== "child")}
             />
           </>

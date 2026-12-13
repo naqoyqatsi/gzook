@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.text.HtmlCompat
+import org.gzook.ohanyan.BuildConfig
 import org.gzook.ohanyan.data.model.Child
 import org.gzook.ohanyan.data.model.ChildNotification
 import org.gzook.ohanyan.ui.ErrorBox
@@ -140,7 +141,8 @@ fun NotificationCard(
                 )
             }
             if (expanded) {
-                child?.takeIf { it.fullName.isNotBlank() }?.let {
+                // Only the parent app has several children to tell apart.
+                child?.takeIf { it.fullName.isNotBlank() && !BuildConfig.STUDENT }?.let {
                     Text(
                         it.fullName,
                         style = MaterialTheme.typography.labelLarge,

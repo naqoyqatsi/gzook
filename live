@@ -13,7 +13,7 @@ usage() {
   cat <<END
 Usage:
   ./live setup                                      prepare the machine (once; asks for the sudo password)
-  ./live deploy server|childapp|ohanyanapp|parentapp|ohanyan|all
+  ./live deploy server|childapp|ohanyanapp|ohanyanparentapp|parentapp|ohanyan|all
                                                     test, build and put online
   ./live rollback server|parentapp|ohanyan-parent|ohanyan-student
                                                     go back to the version before
@@ -174,12 +174,15 @@ deploy_ohanyan() {
 latest_release() { curl -fsS -m 10 -X POST -d "{\"app\":\"$1\",\"channel\":\"stable\"}" "https://$domain/rpc/release.latest" 2>/dev/null; }
 field() { sed -nE "s/.*\"$1\":\"?([^\",}]+).*/\1/p"; }
 
-# Builds, signs and publishes an Android app: child, which holds the home screen
-# too, or ohanyan, the student's Ohanyan app. The key's password comes from GZOOK_KEYSTORE_PASSWORD, else from the file
-# GZOOK_KEYSTORE_PASSWORD_FILE, else it is asked for.
+# deploy_androidapp <app> [<module> <flavor>] builds, signs and publishes an
+# Android app: child, which holds the home screen too, or the Ohanyan apps,
+# ohanyan for the student and ohanyanparent for parents, the student and parent
+# flavors of the ohanyan module. The key's password comes from
+# GZOOK_KEYSTORE_PASSWORD, else from the file GZOOK_KEYSTORE_PASSWORD_FILE, else
+# it is asked for.
 deploy_androidapp() {
-  local app=$1 keystore=${GZOOK_KEYSTORE:-$root/gzook-release.jks} sdk code name apk cert known=$root/android/signing-certificate.sha256
-  local upload=/opt/gzook/releases/${app}app before hash
+  local app=$1 module=${2:-$1} flavor=${3:-} keystore=${GZOOK_KEYSTORE:-$root/gzook-release.jks} sdk code name apk cert known=$root/android/signing-certificate.sha256
+  local upload=/opt/gzook/releases/${module}app before hash variant=${flavor^}
   local password_file=${GZOOK_KEYSTORE_PASSWORD_FILE:-$HOME/.config/gzook/keystore-password}
   [[ -f $keystore ]] || fail "The signing key $keystore doesn't exist. See android/README.md."
   ssh "$host" sudo -n -l | grep -qF "release add -data /var/lib/gzook $upload" ||
@@ -198,8 +201,8 @@ deploy_androidapp() {
   say "Testing and building the $app app $name"
   (cd "$root/android" && GZOOK_KEYSTORE=$keystore GZOOK_KEYSTORE_PASSWORD=$GZOOK_KEYSTORE_PASSWORD \
     JAVA_HOME=${GZOOK_JAVA_HOME:-/usr/lib/jvm/java-17-openjdk} \
-    ./gradlew --console=plain -q "-Pgzook.versionCode=$code" ":$app:testDebugUnitTest" ":$app:assembleRelease")
-  apk=$root/android/$app/build/outputs/apk/release/$app-release.apk
+    ./gradlew --console=plain -q "-Pgzook.versionCode=$code" ":$module:test${variant}DebugUnitTest" ":$module:assemble${variant}Release")
+  apk=$root/android/$module/build/outputs/apk/${flavor:+$flavor/}release/$module-${flavor:+$flavor-}release.apk
 
   # Phones accept an update only if it has the same certificate.
   sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
@@ -215,7 +218,7 @@ deploy_androidapp() {
 
   say "Deploying the $app app"
   hash=$(sha256sum "$apk" | cut -d' ' -f1)
-  tar -C "$(dirname "$apk")" --mode=u=rwX,go=rX -cz "$app-release.apk" output-metadata.json |
+  tar -C "$(dirname "$apk")" --mode=u=rwX,go=rX -cz "$(basename "$apk")" output-metadata.json |
     ssh "$host" "rm -rf $upload && mkdir $upload && tar -C $upload -xz &&
       sudo -n -u gzook /opt/gzook/server/gzook-server release add -data /var/lib/gzook $upload && rm -r $upload"
   [[ $(curl -fsS "$(latest_release "$app" | field url)" | sha256sum | cut -d' ' -f1) == "$hash" ]] ||
@@ -244,7 +247,8 @@ case "${1:-} ${2:-}" in
   "deploy server") require_setup; deploy_server ;;
   "deploy parentapp") require_setup; deploy_parentapp ;;
   "deploy childapp") require_setup; deploy_androidapp child ;;
-  "deploy ohanyanapp") require_setup; deploy_androidapp ohanyan ;;
+  "deploy ohanyanapp") require_setup; deploy_androidapp ohanyan ohanyan student ;;
+  "deploy ohanyanparentapp") require_setup; deploy_androidapp ohanyanparent ohanyan parent ;;
   "deploy ohanyan") require_setup; deploy_ohanyan ;;
   "deploy all") require_setup; deploy_server; deploy_parentapp; deploy_ohanyan; deploy_androidapp child ;;
   "rollback server") rollback server ;;

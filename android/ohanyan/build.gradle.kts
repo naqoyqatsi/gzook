@@ -10,15 +10,30 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "org.gzook.ohanyan"
         minSdk = 28
         targetSdk = 36
-        // `./live deploy ohanyanapp` numbers the releases.
+        // `./live deploy ohanyanapp` and `ohanyanparentapp` number the releases.
         versionCode = providers.gradleProperty("gzook.versionCode").orNull?.toInt() ?: 1
         versionName = "1.0.${versionCode!! - 1}"
 
         // Base URL of the school portal API, with its language segment.
         buildConfigField("String", "API_BASE_URL", "\"https://ohanyan.schoolm.store/api/am/\"")
+    }
+
+    // Two apps from one code base: the student's, signed in to their own account,
+    // and the parent's, with several students. BuildConfig.STUDENT tells them apart.
+    flavorDimensions += "audience"
+    productFlavors {
+        create("student") {
+            dimension = "audience"
+            applicationId = "org.gzook.ohanyan"
+            buildConfigField("boolean", "STUDENT", "true")
+        }
+        create("parent") {
+            dimension = "audience"
+            applicationId = "org.gzook.ohanyan.parent"
+            buildConfigField("boolean", "STUDENT", "false")
+        }
     }
 
     signingConfigs {

@@ -1,5 +1,6 @@
 package org.gzook.ohanyan.ui
 
+import org.gzook.ohanyan.BuildConfig
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -7,7 +8,16 @@ import java.time.format.DateTimeFormatter
 /** All UI copy, in Armenian. */
 object Str {
     const val school = "Օհանյան կրթահամալիր"
+    const val addChild = "Ավելացնել աշակերտ"
+    const val noChildrenTitle = "Դեռ աշակերտ չկա"
+    const val noChildrenBody = "Ավելացրեք աշակերտին՝ դպրոցի կայքի նրա օգտանունով և գաղտնաբառով։"
 
+    const val newChild = "Նոր աշակերտ"
+    const val newChildHint =
+        "Մուտքագրեք այն տվյալները, որոնցով աշակերտը մտնում է դպրոցի կայք։ Նրա անունը կվերցվի կայքից։ Տվյալները պահվում են միայն այս սարքում՝ գաղտնագրված։"
+    const val add = "Ավելացնել"
+    const val editChild = "Խմբագրել աշակերտին"
+    const val save = "Պահպանել"
     const val userName = "Օգտանուն"
     const val password = "Գաղտնաբառ"
     const val showPassword = "Ցույց տալ գաղտնաբառը"
@@ -19,6 +29,10 @@ object Str {
     const val homework = "Տնային"
     const val absences = "Բացականեր"
     const val journal = "Մատյան"
+    const val edit = "Խմբագրել"
+    const val remove = "Հեռացնել"
+    const val removeTitle = "Հեռացնե՞լ աշակերտին"
+    fun removeBody(name: String) = "«$name» — մուտքի տվյալները կջնջվեն այս սարքից։"
     const val cancel = "Չեղարկել"
     const val choose = "Ընտրել"
 
@@ -65,6 +79,8 @@ object Str {
 
     const val settings = "Կարգավորումներ"
     const val theme = "Թեմա"
+    const val mainScreen = "Գլխավոր էկրան"
+    const val childrenList = "Աշակերտների ցուցակ"
     const val themeSystem = "Համակարգային"
     const val themeLight = "Լուսավոր"
     const val themeDark = "Մութ"
@@ -77,7 +93,9 @@ object Str {
     const val installed = "Տեղադրվել է"
     const val updated = "Թարմացվել է"
     const val sourceCode = "Ելակետային կոդը GitHub-ում"
-    const val aboutNote = "Այս հավելվածը բաց կոդով է՝ ստեղծված ծնողի կողմից աշակերտների համար։ Հաջողություն ուսման մեջ։"
+    val aboutNote =
+        if (BuildConfig.STUDENT) "Այս հավելվածը բաց կոդով է՝ ստեղծված ծնողի կողմից աշակերտների համար։ Հաջողություն ուսման մեջ։"
+        else "Այս հավելվածը բաց կոդով է՝ ստեղծված ծնողի կողմից ծնողների համար։ Հաջողություն ձեզ և ձեր երեխաներին։"
 
     const val signIn = "Մուտք"
     const val signInHint =
@@ -90,7 +108,7 @@ object Str {
     const val retry = "Կրկնել"
     const val fillAll = "Լրացրեք բոլոր դաշտերը"
     const val wrongCredentials = "Սխալ օգտանուն կամ գաղտնաբառ"
-    const val duplicate = "Այս երեխան արդեն ավելացված է"
+    const val duplicate = "Այս աշակերտն արդեն ավելացված է"
     const val noNetwork = "Կապ չկա։ Ստուգեք ինտերնետը և փորձեք կրկին։"
     const val noToken = "Սերվերը մուտքի բանալի չվերադարձրեց"
     const val unknownError = "Ինչ-որ բան սխալ ստացվեց"

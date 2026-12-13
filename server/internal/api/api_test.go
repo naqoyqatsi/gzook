@@ -603,6 +603,23 @@ func TestReleases(t *testing.T) {
 	if !offered {
 		t.Error("the catalog doesn't offer the student's Ohanyan app after its release")
 	}
+	if err := addApp("ohanyanparent", 1); err != nil {
+		t.Fatal(err)
+	}
+	offered = false
+	for _, a := range d.ok("app.list", obj{"channel": "stable"})["apps"].([]any) {
+		if a := a.(map[string]any); a["app"] == "ohanyanparent" {
+			offered = true
+			f.equal(a["for"], "parent")
+			f.equal(a["url"], testURL+"/releases/ohanyanparent/1.apk")
+			if _, ok := a["install"]; ok {
+				t.Error("a parent's Android app has an install flag")
+			}
+		}
+	}
+	if !offered {
+		t.Error("the catalog doesn't offer the parent's Ohanyan app after its release")
+	}
 	f.equal(byID["parent"]["url"], testURL+"/")
 	if _, ok := byID["parent"]["install"]; ok {
 		t.Error("a parent's app has an install flag")

@@ -4,7 +4,7 @@
 |---|---|
 | `child` | gzook on the child's phone. It is Device Owner, follows the rules and is the child's home screen: the clock and the mode above a torn edge, up to 8 home apps below it, and all apps with the pinned ones first. Touching and holding an app adds it to the home screen, pins it or uninstalls it. A raised hand next to the mode opens Ask, with a dot while a request waits. Touching and holding the home screen opens the gzook hub: Ask, Appearance (colors, text size, font, clock and icons), the home apps, the phone's settings, the family, the gzook apps and About. The bundled fonts are listed in [`child/FONTS.md`](child/FONTS.md). |
 | `design` | The look of gzook's screens: plain colors that follow the system's dark mode. |
-| `ohanyan` | Ohanyan - Student, an optional gzook app for students of the Ohanyan Educational Complex, backed by the school's SchoolM portal (`ohanyan.schoolm.store`). The student signs in with their portal account, kept on the phone encrypted with a Keystore key, and sees their schedule, homework, journal and absences under the school's name, with a bell for the school's notifications and a menu of Settings (theme), About and Sign out. It works offline from the last copy. Its name is in English; its screens are in Armenian only. As a gzook app it is never blocked, so it works without Chrome, which its web app needs. |
+| `ohanyan` | The Ohanyan Educational Complex apps, backed by the school's SchoolM portal (`ohanyan.schoolm.store`): two flavors of one code base, told apart by `BuildConfig.STUDENT`. Portal accounts are kept on the phone encrypted with a Keystore key, and the screens work offline from the last copy. Their names are in English; their screens are in Armenian only. The `student` flavor, Ohanyan - Student (`org.gzook.ohanyan`), is an optional gzook app for the child's phone: the student signs in and sees their schedule, homework, journal and absences under the school's name, with a bell for the school's notifications and a menu of Settings (theme), About and Sign out. As a gzook app it is never blocked, so it works without Chrome, which its web app needs. The `parent` flavor, Ohanyan - Parent (`org.gzook.ohanyan.parent`), is for the parent's phone, which downloads it from the server's downloads page: the parent adds each student with the portal username and password, and the student's name comes from the portal, which gives it only with the absences. |
 
 The child app reads the server's catalog (`app.list`) and installs every mandatory
 Android app for a child, itself included, but only an app signed with its own key.
@@ -53,8 +53,9 @@ builds accept it over adb.
 ## Release
 
 `../live deploy childapp` builds, signs and publishes the child app. After that, the
-parent app shows the QR code that sets up a new phone. `../live deploy ohanyanapp` does
-the same for the Ohanyan app.
+parent app shows the QR code that sets up a new phone. `../live deploy ohanyanapp` and
+`../live deploy ohanyanparentapp` do the same for the student's and the parent's
+Ohanyan apps.
 
 Every release must be signed with the same key. Without it, phones can't be updated
 and have to be reset. Create it once and keep a backup away from the server:

@@ -114,7 +114,7 @@ func createInvite(args []string) error {
 }
 
 // apps are the Android apps by application ID.
-var apps = map[string]string{"org.gzook.child": "child", "org.gzook.ohanyan": "ohanyan"}
+var apps = map[string]string{"org.gzook.child": "child", "org.gzook.ohanyan": "ohanyan", "org.gzook.ohanyan.parent": "ohanyanparent"}
 
 // readBuild returns the APK in a directory that Gradle wrote, and what
 // output-metadata.json says about it.

@@ -24,6 +24,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.gzook.ohanyan.BuildConfig
 import org.gzook.ohanyan.SchoolApp
+import org.gzook.ohanyan.data.model.Child
 import org.gzook.ohanyan.data.settings.AppTheme
 import org.gzook.ohanyan.ui.Panel
 import org.gzook.ohanyan.ui.Str
@@ -53,7 +59,10 @@ import org.gzook.ohanyan.ui.theme.colorScheme
 
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = (app as SchoolApp).settings
+    val children = (app as SchoolApp).repository.children
     val theme = settings.theme
+    val startChild = settings.startChild
+    fun setStartChild(childId: String?) = settings.setStartChild(childId)
     fun setTheme(theme: AppTheme) = settings.setTheme(theme)
 }
 
@@ -68,6 +77,8 @@ private fun AppTheme.label() = when (this) {
 @Composable
 fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = viewModel()) {
     val theme by vm.theme.collectAsStateWithLifecycle()
+    val children by vm.children.collectAsStateWithLifecycle()
+    val startChild by vm.startChild.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -90,6 +101,15 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = viewModel()) {
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // The student app always opens on the student's own tabs.
+            if (children.isNotEmpty() && !BuildConfig.STUDENT) {
+                StartScreenPicker(
+                    children = children,
+                    current = children.find { it.id == startChild },
+                    onSelect = { vm.setStartChild(it?.id) },
+                )
+                Spacer(Modifier.height(12.dp))
+            }
             OptionGroup(
                 title = Str.theme,
                 options = AppTheme.entries,
@@ -98,6 +118,52 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = viewModel()) {
                 onSelect = vm::setTheme,
                 leading = { ThemeSwatch(it) },
             )
+        }
+    }
+}
+
+/** Dropdown of the screen the app opens on: the children list (null) or one child. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StartScreenPicker(children: List<Child>, current: Child?, onSelect: (Child?) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    Text(
+        Str.mainScreen,
+        style = MaterialTheme.typography.labelLarge,
+        color = colors.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp),
+    )
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = current?.fullName ?: Str.childrenList,
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+            shape = MaterialTheme.shapes.large,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = colors.surfaceContainerLow,
+                unfocusedContainerColor = colors.surfaceContainerLow,
+                unfocusedBorderColor = colors.outlineVariant,
+            ),
+            modifier = Modifier
+                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                .fillMaxWidth(),
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            (listOf<Child?>(null) + children).forEach { child ->
+                DropdownMenuItem(
+                    text = { Text(child?.fullName ?: Str.childrenList) },
+                    onClick = {
+                        expanded = false
+                        onSelect(child)
+                    },
+                    trailingIcon = if (child?.id == current?.id) {
+                        { Icon(Icons.Filled.Check, null, tint = colors.primary) }
+                    } else null,
+                )
+            }
         }
     }
 }

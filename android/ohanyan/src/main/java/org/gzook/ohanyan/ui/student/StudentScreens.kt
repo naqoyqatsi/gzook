@@ -34,8 +34,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -72,6 +70,7 @@ import org.gzook.ohanyan.SchoolApp
 import org.gzook.ohanyan.ui.AppError
 import org.gzook.ohanyan.ui.Str
 import org.gzook.ohanyan.ui.UiState
+import org.gzook.ohanyan.ui.add.Field
 import org.gzook.ohanyan.ui.child.ChildTabs
 import org.gzook.ohanyan.ui.child.ChildViewModel
 import org.gzook.ohanyan.ui.notifications.NotificationsViewModel
@@ -84,7 +83,7 @@ data class SignInState(
     val error: AppError? = null,
 )
 
-/** Signs the student in: their account is kept as the app's one child, under no name. */
+/** Signs the student in: their account is kept as the app's one child. */
 class SignInViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = (app as SchoolApp).repository
 
@@ -103,7 +102,7 @@ class SignInViewModel(app: Application) : AndroidViewModel(app) {
         }
         _state.update { it.copy(loading = true, error = null) }
         viewModelScope.launch {
-            runCatching { repo.addChild("", s.userName, s.password) }
+            runCatching { repo.addChild(s.userName, s.password) }
                 .onSuccess { _state.update { it.copy(loading = false) } }
                 .onFailure { e -> _state.update { it.copy(loading = false, error = e.toAppError()) } }
         }
@@ -286,38 +285,4 @@ fun StudentHomeScreen(
             },
         )
     }
-}
-
-/** A one-line text field in the app's form style. */
-@Composable
-private fun Field(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    enabled: Boolean,
-    keyboardOptions: KeyboardOptions,
-    keyboardActions: KeyboardActions = KeyboardActions.Default,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
-    trailingIcon: (@Composable () -> Unit)? = null,
-) {
-    val colors = MaterialTheme.colorScheme
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label) },
-        singleLine = true,
-        enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
-        keyboardOptions = keyboardOptions,
-        keyboardActions = keyboardActions,
-        visualTransformation = visualTransformation,
-        trailingIcon = trailingIcon,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = colors.surfaceContainerLow,
-            unfocusedContainerColor = colors.surfaceContainerLow,
-            disabledContainerColor = colors.surfaceContainerLow,
-            unfocusedBorderColor = colors.outlineVariant,
-        ),
-        modifier = Modifier.fillMaxWidth(),
-    )
 }

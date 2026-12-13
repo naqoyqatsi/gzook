@@ -34,6 +34,8 @@ var catalog = []catalogApp{
 		description: "Schedule, homework, marks and absences."},
 	{id: "ohanyan-parent", name: "Ohanyan - Parent", audience: "parent", kind: "web", host: "ohanyan-parent",
 		description: "Schedule, homework, marks and absences of every child at the Ohanyan Educational Complex."},
+	{id: "ohanyanparent", name: "Ohanyan - Parent", audience: "parent", kind: "android",
+		description: "Schedule, homework, marks and absences of every child at the Ohanyan Educational Complex."},
 }
 
 // webURL is the address of a web app: the server's own for "", otherwise

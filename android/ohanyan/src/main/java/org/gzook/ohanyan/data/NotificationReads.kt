@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Which notifications the student has opened on this device, by
+ * Which notifications the parent or the student has opened on this device, by
  * [org.gzook.ohanyan.data.model.ChildNotification.key].
  * A bare content key also counts, for every child's copy of that notice.
  * The portal's own read flag belongs to the child's account, so it is not used.

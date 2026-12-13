@@ -12,8 +12,8 @@ import kotlinx.serialization.json.Json
 import org.gzook.ohanyan.data.model.Child
 
 /**
- * The signed-in student's account, as a list of at most one child, persisted as
- * one Keystore-encrypted JSON blob.
+ * The parent's children, or the signed-in student's own account as the one
+ * child, persisted as one Keystore-encrypted JSON blob.
  * A blob that can no longer be decrypted (e.g. the key was wiped) reads as an
  * empty list.
  */

@@ -48,6 +48,10 @@ fun JsonElement.toAbsenceReport(): AbsenceReport {
     return AbsenceReport(total, subjects)
 }
 
+/** The student's full name in an absences response (see [toAbsenceReport]), or null. */
+fun JsonElement.studentName(): String? =
+    (this as? JsonObject)?.get("studentName")?.primitiveText()?.trim()?.takeIf { it.isNotEmpty() }
+
 private fun JsonElement.primitiveText(): String? = (this as? JsonPrimitive)?.contentOrNull
 
 /** A cell count; the portal sends numbers, occasionally as strings. */

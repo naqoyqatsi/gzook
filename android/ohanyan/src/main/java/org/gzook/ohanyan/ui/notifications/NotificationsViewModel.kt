@@ -24,7 +24,10 @@ import org.gzook.ohanyan.ui.AppError
 import org.gzook.ohanyan.ui.UiState
 import org.gzook.ohanyan.ui.toAppError
 
-/** The student's notifications, for the bell on the home screen and the notifications screen. */
+/**
+ * Every child's notifications in one list: the parent's children list and its
+ * notifications screen, or the student's bell and notifications screen.
+ */
 class NotificationsViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = (app as SchoolApp).repository
     private val reads = (app as SchoolApp).notificationReads

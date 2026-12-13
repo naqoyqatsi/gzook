@@ -7,6 +7,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.coroutines.CancellationException
 import retrofit2.HttpException
 import org.gzook.ohanyan.data.model.AbsenceReport
 import org.gzook.ohanyan.data.model.Child
@@ -18,6 +19,7 @@ import org.gzook.ohanyan.data.model.ScheduleGrid
 import org.gzook.ohanyan.data.model.Semester
 import org.gzook.ohanyan.data.model.TaskDto
 import org.gzook.ohanyan.data.model.findToken
+import org.gzook.ohanyan.data.model.studentName
 import org.gzook.ohanyan.data.model.toAbsenceReport
 import org.gzook.ohanyan.data.model.toJournal
 import org.gzook.ohanyan.data.model.toJournalMonths
@@ -41,14 +43,65 @@ class Repository(
 
     fun child(id: String): Flow<Child?> = store.children.map { list -> list.find { it.id == id } }
 
-    /** Signs in with the given credentials first, so only working accounts are saved. */
-    suspend fun addChild(fullName: String, userName: String, password: String) {
+    /**
+     * Signs in with the given credentials first, so only working accounts are
+     * saved, under the name the portal gives, else the username.
+     */
+    suspend fun addChild(userName: String, password: String) {
         val user = userName.trim()
         if (store.children.value.any { it.userName.equals(user, ignoreCase = true) }) {
             throw DuplicateChildException()
         }
         val token = login(user, password)
-        store.update { it + Child(UUID.randomUUID().toString(), fullName.trim(), user, password, token) }
+        val fullName = tryNameOf(token) ?: user
+        store.update { it + Child(UUID.randomUUID().toString(), fullName, user, password, token) }
+    }
+
+    /**
+     * Saves new credentials for child [id]. Changed credentials are checked by
+     * signing in first; a different account also drops the old account's cached
+     * data. The name is read from the portal again.
+     */
+    suspend fun updateChild(id: String, userName: String, password: String) {
+        val user = userName.trim()
+        val children = store.children.value
+        val current = children.find { it.id == id } ?: throw ChildNotFoundException()
+        if (children.any { it.id != id && it.userName.equals(user, ignoreCase = true) }) {
+            throw DuplicateChildException()
+        }
+        val sameAccount = user.equals(current.userName, ignoreCase = true)
+        val token = if (user != current.userName || password != current.password) login(user, password) else current.token
+        if (!sameAccount) cache.clear(id)
+        val fullName = token?.let { tryNameOf(it) } ?: if (sameAccount) current.fullName else user
+        store.update { list ->
+            list.map {
+                if (it.id == id) it.copy(fullName = fullName, userName = user, password = password, token = token)
+                else it
+            }
+        }
+    }
+
+    /**
+     * The student's full name, from the portal: only the absences carry it, and
+     * they need a semester, so the semester the portal preselects is asked for.
+     * Null when the portal doesn't say or asking fails, so a name never stands
+     * in the way of an account.
+     */
+    private suspend fun tryNameOf(token: String): String? = try {
+        val auth = "Bearer $token"
+        val semesters = api.semesters(auth).arrayUnder("semesters").toSemesters()
+        (semesters.find { it.preSelected } ?: semesters.firstOrNull())
+            ?.let { api.absences(auth, it.id).studentName() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
+
+    /** Keeps child [id]'s name as the portal last gave it. */
+    private suspend fun rename(id: String, fullName: String?) {
+        if (fullName == null || store.children.value.find { it.id == id }?.fullName == fullName) return
+        store.update { list -> list.map { if (it.id == id) it.copy(fullName = fullName) else it } }
     }
 
     suspend fun removeChild(id: String) {
@@ -99,6 +152,7 @@ class Repository(
     suspend fun absences(childId: String, semesterId: String): AbsenceReport {
         val table = authed(childId) { api.absences(it, semesterId) }
         cache.write(childId, absencesKey(semesterId), table)
+        rename(childId, table.studentName())
         return table.toAbsenceReport()
     }
 

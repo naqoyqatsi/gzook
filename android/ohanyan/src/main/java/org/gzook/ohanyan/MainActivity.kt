@@ -26,6 +26,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import org.gzook.ohanyan.ui.about.AboutScreen
+import org.gzook.ohanyan.ui.add.AddChildScreen
+import org.gzook.ohanyan.ui.child.ChildScreen
+import org.gzook.ohanyan.ui.children.ChildrenScreen
 import org.gzook.ohanyan.ui.notifications.NotificationsScreen
 import org.gzook.ohanyan.ui.settings.SettingsScreen
 import org.gzook.ohanyan.ui.student.SignInScreen
@@ -37,6 +40,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Only a fresh launch opens the chosen child; a recreated activity keeps its back stack.
+        val startChild = if (savedInstanceState != null || BuildConfig.STUDENT) null else {
+            val app = application as SchoolApp
+            app.settings.startChild.value?.takeIf { id -> app.repository.children.value.any { it.id == id } }
+        }
         setContent {
             val settings = (application as SchoolApp).settings
             val theme by settings.theme.collectAsStateWithLifecycle()
@@ -50,15 +58,64 @@ class MainActivity : ComponentActivity() {
             }
             OhanyanTheme(theme) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    StudentNav()
+                    if (BuildConfig.STUDENT) StudentNav() else AppNav(startChild)
                 }
             }
         }
     }
 }
 
+/** [startChild]: a child to open over the children list at launch, if any. */
+@Composable
+private fun AppNav(startChild: String?) {
+    val nav = rememberNavController()
+    LaunchedEffect(Unit) {
+        startChild?.let { nav.navigate("child/$it") }
+    }
+    NavHost(
+        navController = nav,
+        startDestination = "children",
+        enterTransition = { slideInHorizontally { it / 6 } + fadeIn() },
+        exitTransition = { fadeOut() },
+        popEnterTransition = { fadeIn() },
+        popExitTransition = { slideOutHorizontally { it / 6 } + fadeOut() },
+    ) {
+        composable("children") {
+            ChildrenScreen(
+                vm = viewModel(),
+                onOpen = { id -> nav.navigate("child/$id") },
+                onAdd = { nav.navigate("add") },
+                onSettings = { nav.navigate("settings") },
+                onAbout = { nav.navigate("about") },
+                onShowAll = { nav.navigate("notifications") },
+            )
+        }
+        composable("notifications") { entry ->
+            // The children screen's model, so both show the same list and refresh.
+            val owner = remember(entry) { nav.getBackStackEntry("children") }
+            NotificationsScreen(vm = viewModel(owner), onBack = { nav.navigateUp() })
+        }
+        composable("settings") {
+            SettingsScreen(onBack = { nav.navigateUp() })
+        }
+        composable("about") {
+            AboutScreen(onBack = { nav.navigateUp() })
+        }
+        composable("add") {
+            AddChildScreen(onBack = { nav.navigateUp() }, onDone = { nav.navigateUp() })
+        }
+        composable("edit/{childId}") {
+            AddChildScreen(onBack = { nav.navigateUp() }, onDone = { nav.navigateUp() })
+        }
+        composable("child/{childId}") { entry ->
+            val childId = entry.arguments?.getString("childId")
+            ChildScreen(onBack = { nav.navigateUp() }, onEdit = { nav.navigate("edit/$childId") })
+        }
+    }
+}
+
 /**
- * The sign-in screen until the student has signed in, then
+ * The student app: the sign-in screen until the student has signed in, then
  * their tabs, from which the notifications, Settings and About open. Signing
  * out removes the account, which brings back the sign-in screen.
  */
