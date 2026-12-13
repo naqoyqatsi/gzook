@@ -48,7 +48,7 @@ const responses = {
     { id: '6', title: 'Տարեկան', preSelected: false },
   ],
   absent: {
-    studentName: 'x',
+    studentName: 'Անի Պետրոսյան',
     absentInfo: {
       52: { subjectId: 52, subjectTitle: 'Մայրենի VI', absentCount: 6 },
       53: { subjectId: 53, subjectTitle: 'Շախմատ VI', absentCount: 2 },

@@ -1,6 +1,6 @@
 import { cache, children } from './storage.js';
 import {
-  arrayUnder, findToken, toAbsenceReport, toFilterOptions, toJournal, toNotifications, toScheduleGrid, toTasks,
+  arrayUnder, findToken, toAbsenceReport, toFilterOptions, toJournal, toNotifications, toScheduleGrid, toStudentName, toTasks,
 } from './models.js';
 import { month as monthOf } from './dates.js';
 
@@ -52,26 +52,54 @@ async function login(userName, password) {
 
 const sameUser = (a, b) => a.toLowerCase() === b.toLowerCase();
 
-/** Signs in with the given credentials first, so only working accounts are saved. */
-export async function addChild(fullName, userName, password) {
+/**
+ * The student's full name, from the portal: only the absences carry it, and
+ * they need a semester, so the semester the portal preselects is asked for.
+ * Null when the portal doesn't say.
+ */
+async function nameOf(token) {
+  const semesters = toFilterOptions(arrayUnder(await request('filter/semester', { token }), 'semesters'));
+  const semester = semesters.find((o) => o.preSelected) ?? semesters[0];
+  if (!semester) return null;
+  return toStudentName(await request(`absent?semesterId=${encodeURIComponent(semester.id)}`, { token }));
+}
+
+/** [nameOf], or null when asking fails, so a name never stands in the way of an account. */
+const tryNameOf = (token) => nameOf(token).catch(() => null);
+
+/**
+ * Signs in with the given credentials first, so only working accounts are
+ * saved, under the name the portal gives, else the username.
+ */
+export async function addChild(userName, password) {
   const user = userName.trim();
   if (children.list.some((c) => sameUser(c.userName, user))) throw new DuplicateChildError();
   const token = await login(user, password);
-  await children.update((list) => [...list, { id: crypto.randomUUID(), fullName: fullName.trim(), userName: user, password, token }]);
+  const fullName = await tryNameOf(token) ?? user;
+  await children.update((list) => [...list, { id: crypto.randomUUID(), fullName, userName: user, password, token }]);
 }
 
 /**
- * Saves new details for child [id]. Changed credentials are checked by signing
- * in first; a different account also drops the old account's cached data.
+ * Saves new credentials for child [id]. Changed credentials are checked by
+ * signing in first; a different account also drops the old account's cached
+ * data. The name is read from the portal again.
  */
-export async function updateChild(id, fullName, userName, password) {
+export async function updateChild(id, userName, password) {
   const user = userName.trim();
   const current = children.find(id);
   if (!current) throw new ChildNotFoundError();
   if (children.list.some((c) => c.id !== id && sameUser(c.userName, user))) throw new DuplicateChildError();
   const token = user !== current.userName || password !== current.password ? await login(user, password) : current.token;
   if (!sameUser(user, current.userName)) await cache.clear(id);
-  await children.update((list) => list.map((c) => (c.id === id ? { ...c, fullName: fullName.trim(), userName: user, password, token } : c)));
+  const fresh = token ? await tryNameOf(token) : null;
+  const fullName = fresh ?? (sameUser(user, current.userName) ? current.fullName : user);
+  await children.update((list) => list.map((c) => (c.id === id ? { ...c, fullName, userName: user, password, token } : c)));
+}
+
+/** Keeps child [id]'s name as the portal last gave it. */
+async function rename(id, fullName) {
+  if (!fullName || children.find(id)?.fullName === fullName) return;
+  await children.update((list) => list.map((c) => (c.id === id ? { ...c, fullName } : c)));
 }
 
 export async function removeChild(id) {
@@ -112,11 +140,12 @@ async function authed(childId, path) {
  * response and returns it parsed; `cached(childId, ...args)` returns the last
  * cached copy as {data, savedAt}, or null.
  */
-function resource(pathOf, keyOf, parse) {
+function resource(pathOf, keyOf, parse, onFetched = null) {
   return {
     async fetch(childId, ...args) {
       const raw = await authed(childId, pathOf(...args));
       await cache.write(childId, keyOf(...args), raw);
+      await onFetched?.(childId, raw);
       return parse(raw);
     },
     async cached(childId, ...args) {
@@ -142,11 +171,15 @@ export const notifications = resource(() => 'notification', () => 'notifications
 
 export const semesters = resource(() => 'filter/semester', () => 'semesters', (raw) => toFilterOptions(arrayUnder(raw, 'semesters')));
 
-/** Missed lessons per subject in one semester. The id is required: without it the server answers 422. */
+/**
+ * Missed lessons per subject in one semester. The id is required: without it
+ * the server answers 422. The response names the student, which renames the child.
+ */
 export const absences = resource(
   (semesterId) => `absent?semesterId=${encodeURIComponent(semesterId)}`,
   (semesterId) => `absences-${semesterId}`,
   toAbsenceReport,
+  (childId, raw) => rename(childId, toStudentName(raw)),
 );
 
 export const journalMonths = resource(() => 'filter/month', () => 'months', (raw) => toFilterOptions(arrayUnder(raw, 'months')));

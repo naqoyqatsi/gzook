@@ -67,7 +67,7 @@ export function signInScreen() {
     showError(null);
     setLoading(true);
     try {
-      await addChild('', userName, password);
+      await addChild(userName, password);
       requestPersistence();
       ctx.home();
     } catch (err) {

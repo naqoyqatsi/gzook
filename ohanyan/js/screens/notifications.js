@@ -55,7 +55,8 @@ function notificationCard(n) {
         h('span', null, date),
         h('span', { class: 'author' }, n.author))),
     open ? h('div', { class: 'notification-body' },
-      child?.fullName ? h('div', { class: 'notification-child' }, child.fullName) : null,
+      // Only the parent app has several children to tell apart.
+      child?.fullName && self.APP.kind === 'parent' ? h('div', { class: 'notification-child' }, child.fullName) : null,
       richText(n.html),
       h('button', { type: 'button', class: 'btn text share', onclick: () => shareText(shareTextOf(n, date), s.copied) },
         icon('share', 18), s.share)) : null);

@@ -25,7 +25,6 @@ export function addChildScreen(editId = null) {
 
       const form = h('form', { class: 'form', novalidate: true, onsubmit: (e) => submit(e) },
         h('p', { class: 'hint' }, s.newChildHint),
-        field('fullName', s.fullName, existing?.fullName ?? '', { autocomplete: 'off', autocapitalize: 'words' }),
         field('userName', s.userName, existing?.userName ?? '', { autocomplete: 'username', autocapitalize: 'off', inputmode: 'email' }),
         password,
         h('p', { class: 'form-error', role: 'alert' }),
@@ -56,18 +55,17 @@ export function addChildScreen(editId = null) {
     e.preventDefault();
     if (loading) return;
     const form = e.currentTarget;
-    const fullName = form.elements.fullName.value;
     const userName = form.elements.userName.value;
     const password = form.elements.password.value;
-    if (!fullName.trim() || !userName.trim() || !password.trim()) {
+    if (!userName.trim() || !password.trim()) {
       showError({ type: 'fillAll' });
       return;
     }
     showError(null);
     setLoading(true);
     try {
-      if (existing) await updateChild(existing.id, fullName, userName, password);
-      else await addChild(fullName, userName, password);
+      if (existing) await updateChild(existing.id, userName, password);
+      else await addChild(userName, password);
       requestPersistence();
       ctx.back();
     } catch (err) {

@@ -137,6 +137,12 @@ export function toAbsenceReport(json) {
   return { total, subjects };
 }
 
+/** The student's full name in an absences response (see [toAbsenceReport]), or null. */
+export function toStudentName(json) {
+  const name = isObject(json) ? text(json.studentName)?.trim() : null;
+  return name || null;
+}
+
 export const ABSENT = 'Բ';
 
 const DateKey = /^(\d{1,2})\/(\d{1,2})$/;

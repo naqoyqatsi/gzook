@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  arrayUnder, combineNotifications, findToken, toAbsenceReport, toFilterOptions, toJournal, toNotifications, toScheduleGrid, toTasks,
+  arrayUnder, combineNotifications, findToken, toAbsenceReport, toFilterOptions, toJournal, toNotifications, toScheduleGrid, toStudentName, toTasks,
 } from '../js/models.js';
 import { addDays, mondayOf, schoolYearDate, weekdayIndex } from '../js/dates.js';
 import { s } from '../js/strings.js';
@@ -59,6 +59,12 @@ test('toAbsenceReport sorts subjects and takes the total row', () => {
   assert.equal(report.total, 14);
   assert.deepEqual(report.subjects.map((s) => s.count), [8, 6]);
   assert.deepEqual(toAbsenceReport([]), { total: 0, subjects: [] });
+});
+
+test('toStudentName reads the name of an absences response', () => {
+  assert.equal(toStudentName({ studentName: ' Անի Պետրոսյան ', absentInfo: {} }), 'Անի Պետրոսյան');
+  assert.equal(toStudentName({ studentName: ' ' }), null);
+  assert.equal(toStudentName([]), null);
 });
 
 test('toJournal reads marks by date key, sorted', () => {

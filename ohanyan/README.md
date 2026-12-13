@@ -29,8 +29,11 @@ The same as the Android app (see its README for details):
 - **Children** — the start screen: the parent's children, then every child's
   notifications merged into one list. Only as many notifications as fit on the
   first screen are shown; "Show all" opens the full list.
-- **Add / edit child** — full name, portal username and password, checked
-  against the portal before saving.
+- **Add / edit student** — portal username and password, checked
+  against the portal before saving. The student's name comes from the portal:
+  only the absences response carries it, so saving asks for the current
+  semester's absences, and every later absences response keeps it current.
+  Without it, the username stands in.
 - **Child** — four tabs: **Schedule** (one weekday, the lesson in progress
   highlighted, bell times from 09:00 with 40-minute lessons and 5-minute breaks),
   **Homework** (one date, with a week strip and the browser's date picker),
@@ -166,8 +169,8 @@ test/
   mock-api.js           canned portal responses for the mock pages
 ```
 
-The student app stores its one account the way the parent app stores a child
-(with an empty name), so the portal code and the four tabs serve both.
+The student app stores its one account the way the parent app stores a child,
+so the portal code and the four tabs serve both.
 
 Screens are functions that rebuild their DOM on every state change; the shell
 batches changes to one render per frame and keeps scroll positions. The
