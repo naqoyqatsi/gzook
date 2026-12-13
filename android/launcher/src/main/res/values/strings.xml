@@ -28,7 +28,6 @@
     <string name="rename_save">Save</string>
     <string name="rename_reset">Original name</string>
     <string name="cancel">Cancel</string>
-    <string name="uninstall_title">Uninstall %s?</string>
     <string name="remove_title">Remove %s?</string>
 
     <string name="locked_title">%s is locked</string>
