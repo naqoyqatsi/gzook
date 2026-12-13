@@ -572,22 +572,37 @@ func TestReleases(t *testing.T) {
 	f.equal(apps[0].(map[string]any)["url"], testURL+"/releases/child/2.apk")
 	f.equal(apps[1].(map[string]any)["url"], testURL+"/releases/launcher/5.apk")
 
-	catalog := d.ok("app.list", obj{"channel": "stable"})["apps"].([]any)
-	byID := map[string]map[string]any{}
-	for _, a := range catalog {
-		byID[a.(map[string]any)["app"].(string)] = a.(map[string]any)
+	appList := func() map[string]map[string]any {
+		byID := map[string]map[string]any{}
+		for _, a := range d.ok("app.list", obj{"channel": "stable"})["apps"].([]any) {
+			byID[a.(map[string]any)["app"].(string)] = a.(map[string]any)
+		}
+		return byID
 	}
+	byID := appList()
 	// The launcher has releases, but it is part of the child app, so the catalog doesn't offer it.
+	// The student's Android app has none yet.
 	f.equal(len(byID), 4)
 	if _, ok := byID["launcher"]; ok {
 		t.Error("the catalog offers the old launcher")
 	}
 	f.equal(byID["child"]["install"], "mandatory")
 	f.equal(byID["child"]["version_code"], float64(2))
+	f.equal(byID["child"]["package"], "org.gzook.child")
 	f.equal(byID["ohanyan-student"]["url"], "https://ohanyan-student.gzook.test/")
 	f.equal(byID["ohanyan-student"]["for"], "child")
 	f.equal(byID["ohanyan-student"]["install"], "optional")
 	f.equal(byID["ohanyan-parent"]["url"], "https://ohanyan-parent.gzook.test/")
+	if _, ok := byID["ohanyan-student"]["package"]; ok {
+		t.Error("a web app has a package")
+	}
+	if err := addApp("ohanyan-student-android", 11); err != nil {
+		t.Fatal(err)
+	}
+	byID = appList()
+	f.equal(byID["ohanyan-student-android"]["package"], "io.github.naqoyqatsi.ohanyan.student")
+	f.equal(byID["ohanyan-student-android"]["install"], "optional")
+	f.equal(byID["ohanyan-student-android"]["version_code"], float64(11))
 	f.equal(byID["parent"]["url"], testURL+"/")
 	if _, ok := byID["parent"]["install"]; ok {
 		t.Error("a parent's app has an install flag")

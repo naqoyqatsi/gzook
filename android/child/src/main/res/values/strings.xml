@@ -102,7 +102,8 @@
     <string name="apps_add">Add</string>
     <string name="apps_remove">Remove</string>
     <string name="apps_removing">Removing…</string>
-    <string name="apps_web">PWA · %s</string>
+    <string name="apps_web_name">%s (PWA)</string>
+    <string name="apps_android_name">%s (APK)</string>
     <string name="apps_open">Open</string>
 
     <string name="about">About gzook</string>

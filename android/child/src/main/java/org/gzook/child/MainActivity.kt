@@ -199,7 +199,7 @@ private fun AppsPage(onBack: () -> Unit) {
     val progress by installer.progress.collectAsStateWithLifecycle()
     val state by installer.state.collectAsStateWithLifecycle()
     Screen(stringResource(R.string.apps), onBack, stringResource(R.string.back)) {
-        val self = offered.firstOrNull { gzookPackage(it.app) == context.packageName }
+        val self = offered.firstOrNull { it.packageName == context.packageName }
         val mandatory = offered.filter { !it.optional && it != self }
         val optional = offered.filter { it.optional }
         Card {
@@ -225,7 +225,7 @@ private fun AppsPage(onBack: () -> Unit) {
                         continue
                     }
                     val on = app.app in chosen
-                    ListRow(app.name, if (on) appState(app, installer, progress) else app.description, trailing = {
+                    ListRow(stringResource(R.string.apps_android_name, app.name), if (on) appState(app, installer, progress) else app.description, trailing = {
                         TextButton(onClick = { installer.choose(app.app, !on) }) {
                             Text(stringResource(if (on) R.string.apps_remove else R.string.apps_add))
                         }
@@ -256,7 +256,7 @@ private fun AppsPage(onBack: () -> Unit) {
 @Composable
 private fun WebAppRow(app: CatalogApp) {
     val context = LocalContext.current
-    ListRow(app.name, stringResource(R.string.apps_web, app.description), trailing = {
+    ListRow(stringResource(R.string.apps_web_name, app.name), app.description, trailing = {
         TextButton(onClick = { openInChrome(context, app.url) }) { Text(stringResource(R.string.apps_open)) }
     })
 }
@@ -280,7 +280,7 @@ private fun openInChrome(context: android.content.Context, url: String) {
 @Composable
 private fun appState(app: CatalogApp, installer: Installer, progress: Map<String, Installer.Progress>): String {
     val release = app.release ?: return app.description
-    val name = gzookPackage(release.app)
+    val name = release.packageName
     val installed = installer.installedVersion(name)
     return when (val p = progress[name]) {
         Installer.Progress.Installing -> stringResource(R.string.apps_installing, release.versionName)

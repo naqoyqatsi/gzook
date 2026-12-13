@@ -5,6 +5,7 @@ import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 
 val json = Json {
@@ -108,8 +109,8 @@ data class AppList(val apps: List<CatalogApp>)
 
 /**
  * An app gzook offers. [audience] is `child`, `parent` or `both`; [install] is `mandatory` or
- * `optional` for an app a child uses. [kind] is `android`, with the release fields, or `web`, with the
- * app's address in [url].
+ * `optional` for an app a child uses. [kind] is `android`, with its package in [androidPackage] and the
+ * release fields, or `web`, with the app's address in [url].
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -125,22 +126,29 @@ data class CatalogApp(
     @EncodeDefault(EncodeDefault.Mode.NEVER) @SerialName("version_name") val versionName: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val sha256: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val size: Long? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) @SerialName("package") val androidPackage: String? = null,
 ) {
     val forChild: Boolean get() = audience != "parent"
     val optional: Boolean get() = install == "optional"
     val web: Boolean get() = kind == "web"
 
+    /** The Android package of an Android app: a gzook app's, unless the catalog names another. */
+    val packageName: String get() = androidPackage ?: gzookPackage(app)
+
     /** The latest version of an Android app, null for a web app. */
     val release: Release?
         get() = if (kind != "android" || versionCode == null || versionName == null || sha256 == null || size == null) null
-        else Release(app, versionCode, versionName, sha256, size, url)
+        else Release(app, versionCode, versionName, sha256, size, url, packageName)
 }
 
 /** The apps a child uses on this phone: the mandatory ones and the optional ones in [chosen]. */
 fun appsForPhone(apps: List<CatalogApp>, chosen: Set<String>): List<CatalogApp> =
     apps.filter { it.forChild && (!it.optional || it.app in chosen) }
 
-/** The latest version of a gzook app. [app] is its short name, such as `launcher`. */
+/**
+ * The latest version of an app gzook installs. [app] is its short name, such as `launcher`, and
+ * [packageName] its Android package, which the catalog gives.
+ */
 @Serializable
 data class Release(
     val app: String,
@@ -149,6 +157,7 @@ data class Release(
     val sha256: String,
     val size: Long,
     val url: String,
+    @Transient val packageName: String = gzookPackage(app),
 )
 
 /** A STUN or TURN server, as `RTCPeerConnection` takes it. */

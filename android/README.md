@@ -54,6 +54,13 @@ builds accept it over adb.
 `../live deploy childapp` builds, signs and publishes the child app. After that, the
 parent app shows the QR code that sets up a new phone.
 
+`../live deploy ohanyanapp` builds the student's Ohanyan Android app from the school
+repository (`GZOOK_SCHOOL`, by default `../../school`), signs it with the same key and
+publishes it. Children can add it under More apps, as "Ohanyan - Student (APK)". It
+isn't a gzook app, so the parents' rules allow or block it like any other app. Its
+version comes from that repository; raise it there first. The first time, run
+`../live setup` again so that the server accepts its releases.
+
 Every release must be signed with the same key. Without it, phones can't be updated
 and have to be reset. Create it once and keep a backup away from the server:
 
