@@ -71,6 +71,7 @@ func TestRequests(t *testing.T) {
 	f.equal(out["rules_version"], 2)
 	f.equal(out["request"].(obj)["status"], "approved")
 	f.equal(out["request"].(obj)["answered_by"], a.member)
+	f.equal(out["request"].(obj)["answered_by_name"], "Alex")
 	f.equal(c.rules(c.id)["override"], obj{"mode": "unlocked", "until": until})
 	changed := obj{"event": "request.changed", "request_id": "time000000000001", "device_id": c.id, "status": "approved", "by_member_id": a.member}
 	f.equal(child.next(), changed)

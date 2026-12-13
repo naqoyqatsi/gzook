@@ -218,7 +218,8 @@ explains why.
   anyone; the apps see it in the list.
 - `request.list` gives a parent the family's requests and a child device those of
   its member, from the last 7 days, oldest first. `label` is the app's name from
-  the device's app list.
+  the device's app list, and `answered_by_name` the parent's name, because a child
+  device can't read the family.
 - `request.answer` with `approved`:
   - for `time`, takes `rules_version` and `until`, and gives the device bonus time
     until then. The parent app computes `until` the same way as for "Add time",

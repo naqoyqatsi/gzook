@@ -53,9 +53,11 @@ type Request struct {
 	AppMode    *string `json:"app_mode"`
 	Until      *int64  `json:"until"`
 	AnsweredBy *string `json:"answered_by"`
-	CreatedAt  int64   `json:"created_at"`
-	ExpiresAt  int64   `json:"expires_at"`
-	AnsweredAt *int64  `json:"answered_at"`
+	// AnsweredByName is for the child's device, which can't read the family.
+	AnsweredByName *string `json:"answered_by_name"`
+	CreatedAt      int64   `json:"created_at"`
+	ExpiresAt      int64   `json:"expires_at"`
+	AnsweredAt     *int64  `json:"answered_at"`
 }
 
 // NewRequest is a request as a child device sends it.
@@ -87,7 +89,9 @@ const selectRequest = `
 		 WHERE i.device_id = r.device_id AND json_extract(a.value, '$.package') = r.package LIMIT 1),
 		r.text, r.note,
 		CASE WHEN r.status = 'open' AND r.expires_at <= ?1 THEN 'expired' ELSE r.status END,
-		r.reply, r.app_mode, r.until, r.answered_by, r.created_at, r.expires_at, r.answered_at
+		r.reply, r.app_mode, r.until, r.answered_by,
+		(SELECT name FROM members m WHERE m.family_id = r.family_id AND m.id = r.answered_by),
+		r.created_at, r.expires_at, r.answered_at
 	FROM requests r`
 
 type scanner interface{ Scan(dest ...any) error }
@@ -95,7 +99,7 @@ type scanner interface{ Scan(dest ...any) error }
 func scanRequest(row scanner) (Request, error) {
 	var r Request
 	err := row.Scan(&r.ID, &r.MemberID, &r.DeviceID, &r.Kind, &r.Minutes, &r.Package, &r.Label, &r.Text, &r.Note,
-		&r.Status, &r.Reply, &r.AppMode, &r.Until, &r.AnsweredBy, &r.CreatedAt, &r.ExpiresAt, &r.AnsweredAt)
+		&r.Status, &r.Reply, &r.AppMode, &r.Until, &r.AnsweredBy, &r.AnsweredByName, &r.CreatedAt, &r.ExpiresAt, &r.AnsweredAt)
 	return r, err
 }
 

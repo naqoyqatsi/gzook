@@ -861,6 +861,16 @@
             }
           ]
         },
+        "answered_by_name": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/name"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "created_at": {
           "$ref": "#/$defs/time"
         },
@@ -893,12 +903,13 @@
         "app_mode",
         "until",
         "answered_by",
+        "answered_by_name",
         "created_at",
         "expires_at",
         "answered_at"
       ],
       "additionalProperties": false,
-      "description": "label is the app's name on the phone, for kind app. until is the end of the bonus time that an approval of kind time gave, or null if it changed nothing. An open request that has expired has the status expired."
+      "description": "label is the app's name on the phone, for kind app. until is the end of the bonus time that an approval of kind time gave, or null if it changed nothing. An open request that has expired has the status expired. answered_by_name is the parent's name, for the child's phone."
     }
   },
   "methods": {
@@ -2479,6 +2490,7 @@
           "app_mode": null,
           "until": null,
           "answered_by": null,
+          "answered_by_name": null,
           "created_at": 1796925600,
           "expires_at": 1796929200,
           "answered_at": null
@@ -2554,6 +2566,7 @@
               "app_mode": null,
               "until": null,
               "answered_by": null,
+              "answered_by_name": null,
               "created_at": 1796925600,
               "expires_at": 1796929200,
               "answered_at": null
@@ -2639,6 +2652,7 @@
             "app_mode": null,
             "until": 1796929800,
             "answered_by": "000000000000000000000000000000a1",
+            "answered_by_name": "Alex",
             "created_at": 1796925600,
             "expires_at": 1796929200,
             "answered_at": 1796925660
