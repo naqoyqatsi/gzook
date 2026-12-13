@@ -12,7 +12,8 @@ import androidx.browser.customtabs.CustomTabsSession
 import androidx.browser.trusted.TrustedWebActivityIntentBuilder
 
 /**
- * Opens gzook's web apps full screen, as Trusted Web Activities: the browser shows the page without its
+ * Opens gzook's web apps full screen. A web app the browser installed on the phone (a WebAPK) opens
+ * by itself. Otherwise the app opens as a Trusted Web Activity: the browser shows the page without its
  * address bar if the site's `/.well-known/assetlinks.json` names the launcher and its signing key, and
  * as a Custom Tab with the address otherwise. A browser without Custom Tabs opens an ordinary page.
  *
@@ -27,6 +28,13 @@ class WebAppOpener(private val context: Context) {
     /** Opens [url] in the browser [browser] names. */
     fun open(url: String, browser: String) {
         val uri = Uri.parse(url)
+        installedApp(uri)?.let { app ->
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, uri).setComponent(app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return
+            } catch (_: ActivityNotFoundException) {
+            }
+        }
         val ready = session
         if (ready != null && this.browser == browser) {
             launch(uri, ready, browser)
@@ -57,6 +65,18 @@ class WebAppOpener(private val context: Context) {
         } else {
             page(uri, browser)
         }
+    }
+
+    /**
+     * An app that opens [uri] but not every web page, such as the web app installed from it. Browsers
+     * open every page.
+     */
+    private fun installedApp(uri: Uri): ComponentName? {
+        val packages = context.packageManager
+        fun handlers(page: Uri) = packages.queryIntentActivities(Intent(Intent.ACTION_VIEW, page).addCategory(Intent.CATEGORY_BROWSABLE), 0)
+            .map { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
+        val browsers = handlers(Uri.parse("https://example.com/")).map { it.packageName }.toSet()
+        return handlers(uri).firstOrNull { it.packageName !in browsers && it.packageName != context.packageName }
     }
 
     private fun launch(uri: Uri, session: CustomTabsSession, browser: String) {
