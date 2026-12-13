@@ -1,5 +1,7 @@
 package org.gzook.child.launcher
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.shape.CircleShape
 import android.content.Context
@@ -451,13 +453,14 @@ private fun HomePage(
                 )
             },
     ) {
-        val split = maxHeight * 0.5f
+        // The colored panel is as tall as the mode, the Ask button and the clock.
+        var panelHeight by remember { mutableIntStateOf(0) }
         if (theme.wallpaper) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.3f), Color.Transparent, Color.Black.copy(alpha = 0.45f)))))
         } else {
             Canvas(Modifier.fillMaxSize()) {
                 drawRect(theme.bottom)
-                val panel = tornPanel(size.width, split.toPx(), density.density)
+                val panel = tornPanel(size.width, panelHeight.toFloat(), density.density)
                 // The paper's torn rim shows a little below the color.
                 translate(top = 5.dp.toPx()) { drawPath(panel, Color.White.copy(alpha = 0.8f)) }
                 drawPath(panel, top)
@@ -467,12 +470,11 @@ private fun HomePage(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .height(split)
+                    .onSizeChanged { panelHeight = it.height }
                     .statusBarsPadding()
                     .padding(start = 28.dp, end = 28.dp, bottom = 40.dp),
-                verticalArrangement = Arrangement.Bottom,
             ) {
-                // The mode at the start of the top edge, the Ask button at its end; the clock stays at the bottom.
+                // The mode at the start of the top edge, the Ask button at its end, the clock below them.
                 val mode = modeText(state)
                 val ask = askIntent(context)
                 Row(
@@ -493,7 +495,7 @@ private fun HomePage(
                     Spacer(Modifier.weight(1f))
                     ask?.let { AskButton(onTop) { context.startActivity(it) } }
                 }
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(28.dp))
                 val big = TextStyle(
                     color = onTop, fontSize = 96.sp, lineHeight = 88.sp, fontWeight = FontWeight.Black, shadow = textShadow,
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
