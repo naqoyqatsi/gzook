@@ -48,7 +48,6 @@ kotlin {
 dependencies {
     implementation(project(":design"))
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.browser)
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)

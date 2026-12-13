@@ -231,7 +231,9 @@ private fun AppsPage(onBack: () -> Unit) {
                 else -> stringResource(R.string.apps_this_app, BuildConfig.VERSION_NAME)
             }
             ListRow(stringResource(R.string.app_name), selfState)
-            for (app in mandatory) ListRow(app.name, appState(app, installer, progress))
+            for (app in mandatory) {
+                if (app.web) WebAppRow(app) else ListRow(app.name, appState(app, installer, progress))
+            }
         }
         if (mandatory.isEmpty() && optional.isEmpty() && offered.isNotEmpty()) {
             Note(stringResource(R.string.apps_none))
@@ -241,6 +243,10 @@ private fun AppsPage(onBack: () -> Unit) {
             Note(stringResource(R.string.apps_optional_body))
             Card {
                 for (app in optional) {
+                    if (app.web) {
+                        WebAppRow(app)
+                        continue
+                    }
                     val on = app.app in chosen
                     ListRow(app.name, if (on) appState(app, installer, progress) else app.description, trailing = {
                         TextButton(onClick = { installer.choose(app.app, !on) }) {
@@ -269,10 +275,34 @@ private fun AppsPage(onBack: () -> Unit) {
     }
 }
 
-/** How an app on the phone is: a web app is on the home screen, an Android app has a version. */
+/** A web app (PWA), which gzook can't install: Open shows it in Chrome, where the child can install it. */
+@Composable
+private fun WebAppRow(app: CatalogApp) {
+    val context = LocalContext.current
+    ListRow(app.name, stringResource(R.string.apps_web, app.description), trailing = {
+        TextButton(onClick = { openInChrome(context, app.url) }) { Text(stringResource(R.string.apps_open)) }
+    })
+}
+
+private const val CHROME = "com.android.chrome"
+
+/** Opens [url] in Chrome, or in another browser if Chrome isn't there. */
+private fun openInChrome(context: android.content.Context, url: String) {
+    val page = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        context.startActivity(Intent(page).setPackage(CHROME))
+    } catch (_: ActivityNotFoundException) {
+        try {
+            context.startActivity(page)
+        } catch (_: ActivityNotFoundException) {
+        }
+    }
+}
+
+/** How an Android app on the phone is: its version, or what gzook is doing with it. */
 @Composable
 private fun appState(app: CatalogApp, installer: Installer, progress: Map<String, Installer.Progress>): String {
-    val release = app.release ?: return stringResource(R.string.apps_web)
+    val release = app.release ?: return app.description
     val name = gzookPackage(release.app)
     val installed = installer.installedVersion(name)
     return when (val p = progress[name]) {

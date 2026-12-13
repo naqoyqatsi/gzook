@@ -114,9 +114,7 @@ browser keeps showing the cached files.
    `css/` and `service-worker.js`. The `../` paths then resolve to the shared
    files, because a URL never goes above the root. nginx serves the files
    (`../deploy/nginx.conf`) and sends `sw.js`, `version.js` and
-   `service-worker.js` with `Cache-Control: no-cache`. The deploy also writes
-   `/.well-known/assetlinks.json`, so the gzook launcher on a child's phone can
-   open the app full screen.
+   `service-worker.js` with `Cache-Control: no-cache`.
 
 The page must be served over HTTPS. The school portal allows calls from any
 origin (`Access-Control-Allow-Origin: *`), so no proxy is needed. If the portal

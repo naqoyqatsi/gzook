@@ -294,9 +294,9 @@ explains why.
   `optional`. `kind` is `android`, with the fields of `release.latest`, or `web`,
   with the app's address in `url`. An Android app is listed only once it has a release.
 - The child's phone installs every mandatory Android app for a child and keeps it
-  up to date. The child chooses the optional apps on the phone: gzook installs an
-  optional Android app, and the launcher shows a web app as an icon that opens its
-  address. The gzook.am page `#/apps` lists the apps for the child and for parents.
+  up to date. The child adds or removes the optional Android apps on the phone. A
+  web app is a PWA, which gzook can't install: the phone shows it with an Open
+  button that opens its address in Chrome. The gzook.am page `#/apps` lists the apps for the child and for parents.
 - Child apps that don't know `app.list` yet install every app in `release.list`.
 - The operator offers an APK with `gzook-server release add`, which reads the version
   from Gradle's `output-metadata.json`. The server doesn't check the APK's signature

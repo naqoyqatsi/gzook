@@ -113,19 +113,16 @@ class Installer(private val context: Context, private val store: Store) {
     }
 
     /**
-     * Adds an optional app to the phone or takes it off. The launcher shows a web app at once; an
-     * Android app is installed or removed by a check that starts when the running one is over.
+     * Adds an optional Android app to the phone or takes it off. A check installs or removes it when
+     * the running one is over.
      */
     fun choose(app: String, on: Boolean) {
         val chosen = if (on) store.chosenApps + app else store.chosenApps - app
         store.chosenApps = chosen
         _chosen.value = chosen
-        StateProvider.changed(context)
-        if (_offered.value.firstOrNull { it.app == app }?.web == false) {
-            scope.launch {
-                job?.join()
-                check(manual = true)
-            }
+        scope.launch {
+            job?.join()
+            check(manual = true)
         }
     }
 
@@ -139,7 +136,6 @@ class Installer(private val context: Context, private val store: Store) {
         val catalog = api.apps()
         store.catalog = catalog
         _offered.value = catalog.filter { it.forChild }
-        StateProvider.changed(context)
         val chosen = store.chosenApps
         val policy = context.getSystemService(DevicePolicyManager::class.java)
         val owner = policy.isDeviceOwnerApp(context.packageName)

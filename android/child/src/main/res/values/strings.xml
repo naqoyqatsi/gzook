@@ -123,11 +123,12 @@
     <string name="apps_current">Version %s, up to date</string>
     <string name="apps_waiting">Version %s is installed at the next check</string>
     <string name="apps_optional">More apps</string>
-    <string name="apps_optional_body">Add the ones you want. A web app shows on the home screen and opens in the browser.</string>
+    <string name="apps_optional_body">Add the ones you want. A PWA opens in Chrome, where you can install it.</string>
     <string name="apps_add">Add</string>
     <string name="apps_remove">Remove</string>
     <string name="apps_removing">Removing…</string>
-    <string name="apps_web">Web app, on the home screen</string>
+    <string name="apps_web">PWA · %s</string>
+    <string name="apps_open">Open</string>
 
     <string name="about">About</string>
     <string name="about_body">Version %s</string>
