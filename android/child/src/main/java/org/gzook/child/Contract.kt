@@ -40,6 +40,8 @@ data class Rules(
     val schedule: List<Window>,
     @SerialName("app_modes") val appModes: Map<String, AppMode>,
     val override: Override?,
+    /** The child may turn on Android's developer options and USB debugging. */
+    val developer: Boolean = false,
 )
 
 @Serializable

@@ -92,6 +92,7 @@ func New(cfg Config, st *store.Store) (*Server, error) {
 		"rules.setAppMode":    rpc(parent, s.rulesSetAppMode),
 		"rules.setOverride":   rpc(parent, s.rulesSetOverride),
 		"rules.clearOverride": rpc(parent, s.rulesClearOverride),
+		"rules.setDeveloper":  rpc(parent, s.rulesSetDeveloper),
 		"rules.copy":          rpc(parent, s.rulesCopy),
 
 		"report.status":        rpc(child, s.reportStatus),

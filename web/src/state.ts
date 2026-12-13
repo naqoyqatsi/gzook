@@ -111,6 +111,9 @@ export const setOverride = (id: string, make: (r: Rules) => Override | null) => 
 export const clearOverride = (id: string) => change(id, async (r) =>
   ({ override: null, ...(await call("rules.clearOverride", { device_id: id, rules_version: r.rules_version })) }));
 
+export const setDeveloper = (id: string, allowed: boolean) => change(id, async (r) =>
+  ({ developer: allowed, ...(await call("rules.setDeveloper", { device_id: id, rules_version: r.rules_version, allowed })) }));
+
 export type AppMode = "allowed" | "follow" | "blocked";
 export const setAppMode = (id: string, pkg: string, mode: AppMode) => change(id, async (r) => {
   const { [pkg]: _, ...others } = r.app_modes;

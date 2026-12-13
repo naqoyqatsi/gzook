@@ -147,6 +147,10 @@
               "type": "null"
             }
           ]
+        },
+        "developer": {
+          "type": "boolean",
+          "description": "The child can turn on Android's developer options and USB debugging."
         }
       },
       "required": [
@@ -154,7 +158,8 @@
         "rules_version",
         "schedule",
         "app_modes",
-        "override"
+        "override",
+        "developer"
       ],
       "additionalProperties": false
     },
@@ -1405,7 +1410,8 @@
                 "override": {
                   "mode": "unlocked",
                   "until": 1796929200
-                }
+                },
+                "developer": false
               },
               "installed_apps": {
                 "apps": [
@@ -1687,7 +1693,8 @@
           "override": {
             "mode": "unlocked",
             "until": 1796929200
-          }
+          },
+          "developer": false
         }
       }
     },
@@ -1889,6 +1896,52 @@
         "params": {
           "device_id": "000000000000000000000000000000d2",
           "rules_version": 7
+        },
+        "result": {
+          "rules_version": 8
+        }
+      }
+    },
+    "rules.setDeveloper": {
+      "who": "parent",
+      "description": "Lets the child turn on Android's developer options and USB debugging, or stops it. Turning it off also turns off developer options on the phone.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "device_id": {
+            "$ref": "#/$defs/id"
+          },
+          "rules_version": {
+            "$ref": "#/$defs/rules_version"
+          },
+          "allowed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "device_id",
+          "rules_version",
+          "allowed"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "rules_version": {
+            "$ref": "#/$defs/rules_version"
+          }
+        },
+        "required": [
+          "rules_version"
+        ],
+        "additionalProperties": false
+      },
+      "example": {
+        "params": {
+          "device_id": "000000000000000000000000000000d2",
+          "rules_version": 7,
+          "allowed": true
         },
         "result": {
           "rules_version": 8
@@ -3233,7 +3286,8 @@
               "enum": [
                 "schedule",
                 "app_modes",
-                "override"
+                "override",
+                "developer"
               ]
             },
             "minItems": 1
@@ -3664,7 +3718,8 @@
               "enum": [
                 "schedule",
                 "app_modes",
-                "override"
+                "override",
+                "developer"
               ]
             },
             "minItems": 1
@@ -3936,7 +3991,8 @@
           "override": {
             "mode": "unlocked",
             "until": 1796929200
-          }
+          },
+          "developer": false
         }
       ]
     }

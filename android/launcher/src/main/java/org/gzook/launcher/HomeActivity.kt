@@ -186,6 +186,7 @@ private fun Launcher(homePresses: Flow<Unit>, bars: (Boolean, Boolean) -> Unit) 
     var query by rememberSaveable { mutableStateOf("") }
     var lockedApp by remember { mutableStateOf<AppEntry?>(null) }
     var renaming by remember { mutableStateOf<AppEntry?>(null) }
+    var uninstalling by remember { mutableStateOf<AppEntry?>(null) }
     var full by remember { mutableStateOf(false) }
     val search = remember { FocusRequester() }
     val list = rememberLazyListState()
@@ -261,8 +262,14 @@ private fun Launcher(homePresses: Flow<Unit>, bars: (Boolean, Boolean) -> Unit) 
             hideKeyboard()
             renaming = app
         },
-        uninstall = { app -> launcher.appList.uninstall(app) },
+        uninstall = { app -> uninstalling = app },
     )
+    uninstalling?.let { app ->
+        UninstallDialog(app, onDone = { confirmed ->
+            uninstalling = null
+            if (confirmed) launcher.appList.uninstall(app)
+        })
+    }
     renaming?.let { app ->
         RenameDialog(app, renamed = app.id in names, onDone = { name ->
             renaming = null
@@ -767,6 +774,23 @@ private fun RenameDialog(app: AppEntry, renamed: Boolean, onDone: (String?) -> U
 }
 
 private const val MAX_NAME = 40
+
+/** Asks before an app is uninstalled, or a web app's shortcut removed. */
+@Composable
+private fun UninstallDialog(app: AppEntry, onDone: (Boolean) -> Unit) {
+    val shortcut = app.shortcut != null
+    AlertDialog(
+        onDismissRequest = { onDone(false) },
+        icon = { Image(app.icon, contentDescription = null, modifier = Modifier.size(40.dp)) },
+        title = { Text(stringResource(if (shortcut) R.string.remove_title else R.string.uninstall_title, app.label)) },
+        confirmButton = {
+            TextButton(onClick = { onDone(true) }) {
+                Text(stringResource(if (shortcut) R.string.menu_remove else R.string.menu_uninstall))
+            }
+        },
+        dismissButton = { TextButton(onClick = { onDone(false) }) { Text(stringResource(R.string.cancel)) } },
+    )
+}
 
 /** The letters of the list down the right edge. Tapping or dragging over one jumps to it. */
 @Composable

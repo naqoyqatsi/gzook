@@ -10,9 +10,10 @@ import (
 )
 
 const (
-	partSchedule = "schedule"
-	partAppModes = "app_modes"
-	partOverride = "override"
+	partSchedule  = "schedule"
+	partAppModes  = "app_modes"
+	partOverride  = "override"
+	partDeveloper = "developer"
 
 	maxWindows     = 50
 	maxCopyTargets = 50
@@ -139,6 +140,13 @@ func checkUntil(now time.Time, until int64) error {
 
 func (s *Server) rulesClearOverride(ctx context.Context, c *store.Caller, p rulesTarget) (any, error) {
 	return s.changeRules(ctx, c, p, partOverride, func(r *store.Rules) { r.Override = nil })
+}
+
+func (s *Server) rulesSetDeveloper(ctx context.Context, c *store.Caller, p struct {
+	rulesTarget
+	Allowed bool `json:"allowed"`
+}) (any, error) {
+	return s.changeRules(ctx, c, p.rulesTarget, partDeveloper, func(r *store.Rules) { r.Developer = p.Allowed })
 }
 
 func (s *Server) rulesCopy(ctx context.Context, c *store.Caller, p struct {

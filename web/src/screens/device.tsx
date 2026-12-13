@@ -1,7 +1,7 @@
-import { useEffect } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { listening, startListening, stopListening } from "../listen";
-import { apps, device, member, rules } from "../state";
-import { Button, Header, Hours, Icon, Ribbon } from "../ui";
+import { apps, attempt, device, member, rules, setDeveloper } from "../state";
+import { Button, Confirm, Header, Hours, Icon, Ribbon, Toggle } from "../ui";
 import { dayName, Timeline } from "../time";
 import { Panel } from "./home";
 
@@ -27,6 +27,21 @@ function Listen({ id }: { id: string }) {
       <p role="status">{text}</p>
       {busy ? <Button kind="danger" action={stopListening}>Stop listening</Button>
         : <Button action={() => startListening(id)}>Start listening</Button>}
+    </section>
+  );
+}
+
+/** Lets the child turn on Android's developer options, after a warning. */
+function Developer({ id, on }: { id: string; on: boolean }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <section class="block">
+      <Toggle label="Developer options" hint={on ? "On. Turn off when you're done." : "For fixing the phone over USB"} on={on}
+        set={(allow) => (allow ? setAsking(true) : void attempt(() => setDeveloper(id, false)))} />
+      {asking && (
+        <Confirm title="Allow developer options?" label="Allow" close={() => setAsking(false)} action={() => setDeveloper(id, true)}
+          text="The phone's developer options and USB debugging can then be turned on. With them, someone can get around the rules from a computer." />
+      )}
     </section>
   );
 }
@@ -57,6 +72,7 @@ export function DevicePage({ id }: { id: string }) {
             <p>Last 7 days</p>
           </a>
           <Listen id={id} />
+          <Developer id={id} on={r.developer} />
         </div>
       </div>
     </>

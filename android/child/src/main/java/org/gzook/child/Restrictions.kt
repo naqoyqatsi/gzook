@@ -32,8 +32,6 @@ object Restrictions {
         add(UserManager.DISALLOW_CONFIG_VPN)
         add(UserManager.DISALLOW_NETWORK_RESET)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(UserManager.DISALLOW_CONFIG_PRIVATE_DNS)
-        // Debug builds are installed and tested over adb.
-        if (!BuildConfig.DEBUG) add(UserManager.DISALLOW_DEBUGGING_FEATURES)
     }
 
     /**
@@ -44,6 +42,23 @@ object Restrictions {
         add(UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) add(UserManager.DISALLOW_APPS_CONTROL)
+    }
+
+    /**
+     * Lets the child turn on developer options and USB debugging, or takes them away, which also
+     * turns them off. Debug builds always allow them, because they are installed and tested over adb.
+     */
+    fun allowDeveloperOptions(context: Context, allowed: Boolean) {
+        val policy = context.getSystemService(DevicePolicyManager::class.java)
+        if (!policy.isDeviceOwnerApp(context.packageName)) return
+        val admin = AdminReceiver.component(context)
+        runCatching {
+            if (allowed || BuildConfig.DEBUG) {
+                policy.clearUserRestriction(admin, UserManager.DISALLOW_DEBUGGING_FEATURES)
+            } else {
+                policy.addUserRestriction(admin, UserManager.DISALLOW_DEBUGGING_FEATURES)
+            }
+        }.onFailure { Log.w(TAG, "Could not change developer options", it) }
     }
 
     /** Safe to call repeatedly. Does nothing unless gzook is Device Owner. */
@@ -59,6 +74,7 @@ object Restrictions {
             runCatching { policy.clearUserRestriction(admin, restriction) }
                 .onFailure { Log.w(TAG, "Could not lift $restriction", it) }
         }
+        allowDeveloperOptions(context, context.app.store.rules?.developer == true)
         val others = otherApps(context)
         for (name in others) policy.setUninstallBlocked(admin, name, true)
         if (LAUNCHER in others) {
@@ -105,6 +121,7 @@ object Restrictions {
             runCatching { policy.clearUserRestriction(admin, restriction) }
                 .onFailure { Log.w(TAG, "Could not lift $restriction", it) }
         }
+        runCatching { policy.clearUserRestriction(admin, UserManager.DISALLOW_DEBUGGING_FEATURES) }
         policy.clearPackagePersistentPreferredActivities(admin, LAUNCHER)
         for (name in otherApps(context)) policy.setUninstallBlocked(admin, name, false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) policy.setUserControlDisabledPackages(admin, emptyList())

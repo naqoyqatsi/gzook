@@ -270,6 +270,15 @@ test("a family from setup to removal", { timeout: 180_000 }, async () => {
   await button(alex, "Back to schedule").click();
   await eventually(async () => assert.equal((await sam.rules()).override, null));
 
+  // Developer options: allowed after a warning, and taken away without one.
+  await alex.getByRole("switch", { name: /^Developer options/ }).click();
+  await screenshot(alex, "developer");
+  await button(alex, "Allow").click();
+  await eventually(async () => assert.equal((await sam.rules()).developer, true));
+  await kim.getByText("Alex changed developer options on Sam's tablet").waitFor();
+  await alex.getByRole("switch", { name: /^Developer options/ }).click();
+  await eventually(async () => assert.equal((await sam.rules()).developer, false));
+
   // Two parents edit the same schedule.
   await alex.getByRole("link", { name: /^Schedule/ }).click();
   await alex.getByLabel("Locked to").fill("12:34");

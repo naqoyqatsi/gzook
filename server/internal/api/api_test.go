@@ -392,19 +392,21 @@ func TestRules(t *testing.T) {
 	until := time.Now().Unix() + 1800
 	window := obj{"weekdays": []int{1, 2, 7}, "from": "21:00", "to": "07:00"}
 
-	f.equal(a.rules(c.id), obj{"device_id": c.id, "rules_version": 1, "schedule": []any{}, "app_modes": obj{}, "override": nil})
+	f.equal(a.rules(c.id), obj{"device_id": c.id, "rules_version": 1, "schedule": []any{}, "app_modes": obj{}, "override": nil, "developer": false})
 	f.equal(a.ok("rules.setSchedule", obj{"device_id": c.id, "rules_version": 1, "schedule": []obj{window}}), obj{"rules_version": 2})
 	a.ok("rules.setAppMode", obj{"device_id": c.id, "rules_version": 2, "package": "com.a.b", "mode": "blocked"})
 	a.ok("rules.setAppMode", obj{"device_id": c.id, "rules_version": 3, "package": "com.c", "mode": "allowed"})
 	a.ok("rules.setAppMode", obj{"device_id": c.id, "rules_version": 4, "package": "com.c", "mode": "follow"})
 	a.ok("rules.setOverride", obj{"device_id": c.id, "rules_version": 5, "mode": "unlocked", "until": until})
-	want := obj{"device_id": c.id, "rules_version": 6, "schedule": []obj{window},
-		"app_modes": obj{"com.a.b": "blocked"}, "override": obj{"mode": "unlocked", "until": until}}
+	a.ok("rules.setDeveloper", obj{"device_id": c.id, "rules_version": 6, "allowed": true})
+	want := obj{"device_id": c.id, "rules_version": 7, "schedule": []obj{window},
+		"app_modes": obj{"com.a.b": "blocked"}, "override": obj{"mode": "unlocked", "until": until}, "developer": true}
 	f.equal(c.rules(c.id), want)
 
 	e := a.fails("rules.clearOverride", obj{"device_id": c.id, "rules_version": 5}, 409, "version_conflict")
 	f.equal(e["rules"], []obj{want})
-	a.ok("rules.clearOverride", obj{"device_id": c.id, "rules_version": 6})
+	a.ok("rules.clearOverride", obj{"device_id": c.id, "rules_version": 7})
+	c.fails("rules.setDeveloper", obj{"device_id": c.id, "rules_version": 8, "allowed": false}, 403, "forbidden")
 
 	// A stale target stops the whole copy.
 	x, y := a.enroll(sam), a.enroll(a.addMember("Max", "child"))
@@ -418,7 +420,7 @@ func TestRules(t *testing.T) {
 	a.ok("rules.copy", targets(1))
 	for _, d := range []*device{x, y} {
 		f.equal(a.rules(d.id), obj{"device_id": d.id, "rules_version": 2, "schedule": []obj{window},
-			"app_modes": obj{"com.a.b": "blocked"}, "override": nil})
+			"app_modes": obj{"com.a.b": "blocked"}, "override": nil, "developer": false})
 	}
 }
 

@@ -36,6 +36,9 @@ type Rules struct {
 	Schedule []Window          `json:"schedule"`
 	AppModes map[string]string `json:"app_modes"`
 	Override *Override         `json:"override"`
+	// Developer lets the child turn on Android's developer options and USB
+	// debugging.
+	Developer bool `json:"developer"`
 }
 
 // CopyTarget is a device to copy rules to, with the version the change is based
@@ -55,10 +58,10 @@ func loadRules(ctx context.Context, q querier, family, device string) (Rules, er
 	var mode sql.NullString
 	var until sql.NullInt64
 	err := q.QueryRowContext(ctx, `
-		SELECT d.rules_version, d.schedule, d.app_modes, d.override_mode, d.override_until
+		SELECT d.rules_version, d.schedule, d.app_modes, d.override_mode, d.override_until, d.developer
 		FROM devices d JOIN members m ON m.id = d.member_id
 		WHERE d.id = ? AND d.family_id = ? AND d.revoked_at IS NULL AND m.role = 'child'`,
-		device, family).Scan(&r.Version, &schedule, &modes, &mode, &until)
+		device, family).Scan(&r.Version, &schedule, &modes, &mode, &until, &r.Developer)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r, ErrNotFound
 	}
@@ -90,8 +93,8 @@ func saveRules(ctx context.Context, tx *sql.Tx, r *Rules) error {
 	}
 	r.Version++
 	_, err = tx.ExecContext(ctx, `
-		UPDATE devices SET schedule = ?, app_modes = ?, override_mode = ?, override_until = ?, rules_version = ?
-		WHERE id = ?`, string(schedule), string(modes), mode, until, r.Version, r.DeviceID)
+		UPDATE devices SET schedule = ?, app_modes = ?, override_mode = ?, override_until = ?, developer = ?, rules_version = ?
+		WHERE id = ?`, string(schedule), string(modes), mode, until, r.Developer, r.Version, r.DeviceID)
 	return err
 }
 

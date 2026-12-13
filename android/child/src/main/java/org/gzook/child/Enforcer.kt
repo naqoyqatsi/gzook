@@ -36,6 +36,7 @@ class Enforcer(private val context: Context, private val store: Store, private v
             val blocked = managed.filter { rules.appModes[it] == AppMode.BLOCKED }.toSet()
             hide(managed, blocked)
             suspend(managed - blocked, if (plan.mode == Mode.LOCKED) managed - rules.appModes.keys else emptySet())
+            Restrictions.allowDeveloperOptions(context, rules.developer)
         } else {
             Log.w(TAG, "Not Device Owner, so the rules have no effect")
         }
