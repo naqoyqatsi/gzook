@@ -73,19 +73,24 @@ class MainActivity : ComponentActivity() {
     /** The page that an intent asked for, such as the Ask page from the home screen. */
     private val requested = mutableStateOf<Page?>(null)
 
+    /** The app that an intent asked the Ask page to ask for. */
+    private val requestedApp = mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) requested.value = pageOf(intent)
+        if (savedInstanceState == null) request(intent)
         setContent {
             GzookTheme {
                 var page by rememberSaveable { mutableStateOf(Page.HUB) }
                 // A page the home screen opened directly goes back to the home screen, not to the hub.
                 var direct by rememberSaveable { mutableStateOf(false) }
+                var askFor by rememberSaveable { mutableStateOf<String?>(null) }
                 LaunchedEffect(requested.value) {
                     requested.value?.let {
                         page = it
                         direct = it != Page.HUB
+                        askFor = requestedApp.value
                     }
                     requested.value = null
                 }
@@ -97,7 +102,7 @@ class MainActivity : ComponentActivity() {
                         direct = false
                         page = it
                     }
-                    Page.ASK -> AskPage(back)
+                    Page.ASK -> AskPage(back, askFor)
                     Page.FAMILY -> FamilyPage(back)
                     Page.APPS -> AppsPage(back)
                     Page.ABOUT -> AboutPage(back)
@@ -111,7 +116,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        requested.value = pageOf(intent) ?: Page.HUB
+        request(intent)
+        if (requested.value == null) requested.value = Page.HUB
+    }
+
+    private fun request(intent: Intent?) {
+        requestedApp.value = intent?.getStringExtra(ASK_APP)
+        requested.value = pageOf(intent)
     }
 
     private fun pageOf(intent: Intent?): Page? = when (intent?.getStringExtra(PAGE)) {
@@ -125,6 +136,9 @@ class MainActivity : ComponentActivity() {
         const val PAGE = "page"
         const val ASK = "ask"
         const val HOME_APPS = "home_apps"
+
+        /** An extra with the package name of the app that the [ASK] page asks for. */
+        const val ASK_APP = "ask_app"
 
         /** Opens the hub, or [page] in it. */
         fun intent(context: Context, page: String? = null): Intent =

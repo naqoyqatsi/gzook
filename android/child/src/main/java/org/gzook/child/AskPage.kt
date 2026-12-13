@@ -37,17 +37,20 @@ import java.util.UUID
 private const val MAX_TEXT = 200
 private val MINUTES = listOf(15, 30, 60)
 
-/** Where the child asks the parents for more time, an app or anything else, and sees the answers. */
+/**
+ * Where the child asks the parents for more time, an app or anything else, and sees the answers.
+ * With [askFor], the package name of an app, it starts out asking for that app.
+ */
 @Composable
-fun AskPage(onBack: () -> Unit) {
+fun AskPage(onBack: () -> Unit, askFor: String? = null) {
     val context = LocalContext.current
     val app = context.app
     val asks by app.asks.asks.collectAsStateWithLifecycle()
     val plan by app.enforcer.plan.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var kind by rememberSaveable { mutableStateOf(AskKind.TIME) }
+    var kind by rememberSaveable(askFor) { mutableStateOf(if (askFor != null) AskKind.APP else AskKind.TIME) }
     var minutes by rememberSaveable { mutableStateOf(30) }
-    var packageName by rememberSaveable { mutableStateOf<String?>(null) }
+    var packageName by rememberSaveable(askFor) { mutableStateOf(askFor) }
     var text by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }

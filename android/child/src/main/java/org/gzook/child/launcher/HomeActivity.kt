@@ -75,6 +75,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -273,6 +274,7 @@ private fun Launcher(homePresses: Flow<Unit>, bars: (Boolean, Boolean) -> Unit) 
         },
         // Android asks before it uninstalls an app, so only a web app's shortcut is asked about here.
         uninstall = { app -> if (app.shortcut != null) removing = app else launcher.appList.uninstall(app) },
+        askToUse = askIntent(context)?.let { { app: AppEntry -> context.startActivity(askIntent(context, app.component.packageName)) } },
     )
     removing?.let { app ->
         RemoveDialog(app, onDone = { confirmed ->
@@ -321,10 +323,10 @@ private fun Launcher(homePresses: Flow<Unit>, bars: (Boolean, Boolean) -> Unit) 
         )
     }
 
-    val menuOpen = remember { mutableStateOf(false) }
+    val menusOpen = remember { mutableIntStateOf(0) }
     // While an app's menu is open, the screen behind it blurs and darkens.
-    val behind by animateFloatAsState(if (menuOpen.value) 1f else 0f, label = "behind")
-    CompositionLocalProvider(LocalLook provides Look(font.family, textSize.scale), LocalMenuOpen provides menuOpen) {
+    val behind by animateFloatAsState(if (menusOpen.intValue > 0) 1f else 0f, label = "behind")
+    CompositionLocalProvider(LocalLook provides Look(font.family, textSize.scale), LocalMenusOpen provides menusOpen) {
         HorizontalPager(
             state = pager,
             beyondViewportPageCount = 1,
@@ -382,8 +384,8 @@ private data class Look(val family: FontFamily, val scale: Float)
 
 private val LocalLook = staticCompositionLocalOf { Look(FontFamily.Default, 1f) }
 
-/** Whether an app's menu is open. */
-private val LocalMenuOpen = staticCompositionLocalOf { mutableStateOf(false) }
+/** How many app menus are open. */
+private val LocalMenusOpen = staticCompositionLocalOf { mutableIntStateOf(0) }
 
 /** This style in the chosen font, scaled to the chosen size. */
 @Composable
@@ -573,8 +575,9 @@ private fun AskButton(color: Color, onClick: () -> Unit) {
 }
 
 /** Opens gzook's page for asking the parents, or null before the phone has joined a family. */
-private fun askIntent(context: Context): Intent? =
-    if (context.app.store.identity != null) MainActivity.intent(context, MainActivity.ASK) else null
+/** Opens the Ask page, asking for the app [packageName] if there is one, or null when the child has no parents to ask. */
+private fun askIntent(context: Context, packageName: String? = null): Intent? =
+    if (context.app.store.identity != null) MainActivity.intent(context, MainActivity.ASK).putExtra(MainActivity.ASK_APP, packageName) else null
 
 @Composable
 private fun modeText(state: ChildState?): String? {
@@ -717,6 +720,8 @@ private class AppActions(
     val togglePin: (AppEntry) -> Unit,
     val rename: (AppEntry) -> Unit,
     val uninstall: (AppEntry) -> Unit,
+    /** Asks the parents to let the child use a locked app; null when there are no parents to ask. */
+    val askToUse: ((AppEntry) -> Unit)?,
 )
 
 /**
@@ -733,8 +738,14 @@ private fun WithMenu(
     content: @Composable () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
-    val anyMenu = LocalMenuOpen.current
-    LaunchedEffect(menu) { anyMenu.value = menu }
+    val menusOpen = LocalMenusOpen.current
+    // An open menu is counted until it closes or leaves the screen with its app, however that happens.
+    if (menu) {
+        DisposableEffect(Unit) {
+            menusOpen.intValue++
+            onDispose { menusOpen.intValue-- }
+        }
+    }
     val haptics = LocalHapticFeedback.current
     val ink = theme.onBottom
     Box(modifier) {
@@ -769,6 +780,7 @@ private fun WithMenu(
             }
             HorizontalDivider(color = ink.copy(alpha = 0.1f), modifier = Modifier.padding(bottom = 4.dp))
             val choose = { action: (AppEntry) -> Unit -> menu = false; action(app) }
+            if (app.suspended) actions.askToUse?.let { MenuItem(R.string.menu_ask_to_use, MenuIcons.Hand, ink) { choose(it) } }
             MenuItem(if (actions.onHome(app)) R.string.menu_remove_home else R.string.menu_add_home, MenuIcons.Home, ink) { choose(actions.toggleHome) }
             MenuItem(if (actions.pinned(app)) R.string.menu_unpin else R.string.menu_pin, MenuIcons.Pin, ink) { choose(actions.togglePin) }
             MenuItem(R.string.menu_rename, MenuIcons.Rename, ink) { choose(actions.rename) }
