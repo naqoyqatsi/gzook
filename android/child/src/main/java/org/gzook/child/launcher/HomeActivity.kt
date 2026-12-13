@@ -1,5 +1,6 @@
 package org.gzook.child.launcher
 
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.material3.MaterialTheme
@@ -501,12 +502,12 @@ private fun HomePage(
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
                 ).look()
+                // The date's last line sits on the minutes' baseline.
                 Row(
-                    verticalAlignment = Alignment.Bottom,
                     modifier = Modifier.clearAndSetSemantics { contentDescription = "${clock.hours}:${clock.minutes} ${clock.marker.orEmpty()}, ${clock.weekday} ${clock.date}" },
                 ) {
-                    Text("${clock.hours}\n${clock.minutes}", style = big)
-                    Column(Modifier.padding(start = 18.dp, bottom = 10.dp)) {
+                    Text("${clock.hours}\n${clock.minutes}", style = big, modifier = Modifier.alignBy(LastBaseline))
+                    Column(Modifier.alignBy(LastBaseline).padding(start = 18.dp)) {
                         clock.marker?.let { Text(it, style = TextStyle(color = onTop, fontSize = 20.sp, fontWeight = FontWeight.Bold, shadow = textShadow).look()) }
                         Text(
                             clock.weekday.uppercase(),
