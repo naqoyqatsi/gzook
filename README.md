@@ -35,6 +35,8 @@ own. It is one program with one database file. See
 - [`plan/api.md`](plan/api.md) and [`contract`](contract): how the apps and the
   server talk
 - [`plan/db.md`](plan/db.md): what the server stores
+- [`plan/child-features.md`](plan/child-features.md): requests, tasks, stars and
+  rewards for the child (a proposal)
 
 ## License
 
