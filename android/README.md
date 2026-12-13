@@ -10,7 +10,9 @@ The child app reads the server's catalog (`app.list`) and installs every mandato
 Android app for a child, itself included, but only an app signed with its own key.
 Its gzook apps screen lists the optional apps, which the child adds or removes: an
 Android app is installed or removed, and a web app shows in the launcher as an icon
-that opens its address in the browser. It checks every hour, and the gzook apps
+that opens it full screen in the browser, as a Trusted Web Activity. The browser hides
+its address bar only if the site's `/.well-known/assetlinks.json` names
+`org.gzook.launcher` and the release key, so a debug build of the launcher shows it. It checks every hour, and the gzook apps
 screen has a "Check for updates" button. After an install, a notification and the
 Messages screen tell the child what was updated. It makes the launcher the home
 screen, so that it can't be changed in Settings, and blocks uninstalling it. The

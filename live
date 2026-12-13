@@ -147,6 +147,14 @@ deploy_parentapp() {
   clean app
 }
 
+# Lets the gzook launcher open a site full screen, as a Trusted Web Activity of
+# the browser. It names the launcher and the key that signs gzook's releases.
+asset_links() {
+  local cert
+  cert=$(tr a-f A-F <"$root/android/signing-certificate.sha256" | sed -E 's/(..)/\1:/g; s/:$//')
+  printf '[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"org.gzook.launcher","sha256_cert_fingerprints":["%s"]}}]\n' "$cert"
+}
+
 # Puts each Ohanyan app online as its own site: the app's folder at the root,
 # next to the shared js/, css/ and service-worker.js. The apps' ../ paths then
 # lead to the shared files, because a URL never goes above the root.
@@ -162,8 +170,10 @@ deploy_ohanyan() {
     say "Deploying the Ohanyan $app app"
     out=$(mktemp -d)
     cp -r "$root/ohanyan/$app/." "$out/"
+    mkdir "$out/.well-known"
     rm -rf "$out/test"
     cp -r "$root/ohanyan/js" "$root/ohanyan/css" "$root/ohanyan/service-worker.js" "$out/"
+    asset_links >"$out/.well-known/assetlinks.json"
     v=$(upload "ohanyan-$app" "$out")
     rm -rf "$out"
     switch "ohanyan-$app" "$v"

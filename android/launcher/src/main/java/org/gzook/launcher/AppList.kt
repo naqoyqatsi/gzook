@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.os.UserHandle
+import androidx.browser.customtabs.CustomTabsClient
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
@@ -49,6 +50,7 @@ class AppList(private val context: Context, private val iconPack: Flow<String?>)
     private val user: UserHandle = Process.myUserHandle()
     private val density = context.resources.displayMetrics.densityDpi
     private val iconPx = (40 * context.resources.displayMetrics.density).toInt()
+    private val webAppOpener = WebAppOpener(context.applicationContext)
 
     /**
      * Emits the list now and again whenever an app is installed, removed, changed, locked or opened,
@@ -95,9 +97,7 @@ class AppList(private val context: Context, private val iconPack: Flow<String?>)
     fun launch(entry: AppEntry): Boolean =
         try {
             if (entry.url != null) {
-                context.startActivity(
-                    Intent(Intent.ACTION_VIEW, Uri.parse(entry.url)).setPackage(entry.component.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
+                webAppOpener.open(entry.url, entry.component.packageName)
             } else {
                 launcherApps.startMainActivity(entry.component, user, null, null)
             }
@@ -125,7 +125,7 @@ class AppList(private val context: Context, private val iconPack: Flow<String?>)
             .sortedWith { a, b -> collator.compare(a.label, b.label) }
     }
 
-    /** gzook's web apps, which open in the browser. None without a browser. */
+    /** gzook's web apps, which open full screen in the browser. None without a browser. */
     private fun webApps(): List<AppEntry> {
         val apps = readWebApps(context.contentResolver)
         if (apps.isEmpty()) return emptyList()
@@ -135,10 +135,17 @@ class AppList(private val context: Context, private val iconPack: Flow<String?>)
         return apps.map { AppEntry(it.name, browser, suspended, letterIcon(it.name).asImageBitmap(), it.url) }
     }
 
-    /** The browser that opens web pages: the one the child chose, otherwise the first. */
+    /**
+     * The browser that opens web apps: the one the child chose if it has Custom Tabs, otherwise the
+     * first with Custom Tabs, otherwise the one the child chose or the first.
+     */
     private fun browser(): ComponentName? {
         val page = Intent(Intent.ACTION_VIEW, Uri.parse("https://gzook.am/")).addCategory(Intent.CATEGORY_BROWSABLE)
         val packages = context.packageManager
+        CustomTabsClient.getPackageName(context, null)?.let { name ->
+            packages.queryIntentActivities(Intent(page).setPackage(name), 0).firstOrNull()?.activityInfo
+                ?.let { return ComponentName(it.packageName, it.name) }
+        }
         val chosen = packages.resolveActivity(page, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
         // With no default browser, Android names its chooser instead.
         val info = chosen?.takeIf { it.packageName != "android" } ?: packages.queryIntentActivities(page, 0).firstOrNull()?.activityInfo

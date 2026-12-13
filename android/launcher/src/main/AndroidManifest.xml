@@ -16,6 +16,10 @@
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="https" />
         </intent>
+        <!-- Browsers with Custom Tabs, which open gzook's web apps full screen. -->
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
         <!-- Icon packs, as IconPacks finds them. -->
         <intent>
             <action android:name="org.adw.launcher.THEMES" />
