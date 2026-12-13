@@ -15,6 +15,7 @@ object Notifications {
     private const val CHANGES_ID = 2
     private const val UPDATES = "updates"
     const val LISTEN_ID = 4
+    private const val LISTENED_ID = 5
     private const val LISTENING = "listening"
     private const val UPDATES_ID = 3
     private const val ANSWERS = "answers"
@@ -71,14 +72,13 @@ object Notifications {
             .build()
 
     /**
-     * Tells the child that gzook installed or updated [app], and keeps it in the messages. One
-     * notification lists the updates of the last hour: Android removes gzook's notifications when
+     * Tells the child that gzook installed or updated [app]. One notification lists the updates of
+     * the last hour: Android removes gzook's notifications when
      * gzook updates itself, so it shows them again when it starts.
      */
     fun showUpdated(context: Context, app: String, version: String, updating: Boolean) {
         val title = context.getString(if (updating) R.string.updated_title else R.string.installed_title, app)
-        context.app.messages.add(title, context.getString(R.string.updated_version, version), update = true)
-        val updates = context.app.messages.recentUpdates()
+        val updates = context.app.updates.add(title, context.getString(R.string.updated_version, version))
         val style = NotificationCompat.InboxStyle()
         updates.forEach { style.addLine("${it.title}. ${it.text}") }
         manager(context).notify(
@@ -99,7 +99,6 @@ object Notifications {
         if (changes.isEmpty()) return
         val text = changes.joinToString("\n") { describe(context, it, apps) }
         val title = context.getString(R.string.changes_title)
-        context.app.messages.add(title, text)
         manager(context).notify(
             CHANGES_ID,
             NotificationCompat.Builder(context, CHANGES)
@@ -112,11 +111,10 @@ object Notifications {
         )
     }
 
-    /** Tells the child how a parent answered, or that a request expired, and keeps it in the messages. */
+    /** Tells the child how a parent answered, or that a request expired. */
     fun showAnswer(context: Context, ask: Ask) {
         val title = answerTitle(context, ask)
         val text = listOfNotNull(asked(context, ask), ask.reply?.let { context.getString(R.string.ask_reply, it) }).joinToString("\n")
-        context.app.messages.add(title, text)
         manager(context).notify(
             "answer:${ask.id}",
             ANSWER_ID,
@@ -149,11 +147,25 @@ object Notifications {
         AskKind.OTHER -> ask.text.orEmpty()
     }
 
+    /** Tells the child that [by] listened to the phone, and from when to when. */
+    fun showListened(context: Context, by: String, from: String, to: String) {
+        val text = context.getString(R.string.listened_text, from, to)
+        manager(context).notify(
+            LISTENED_ID,
+            NotificationCompat.Builder(context, LISTENING)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentIntent(openApp(context))
+                .setAutoCancel(true)
+                .setContentTitle(context.getString(R.string.listened_title, by))
+                .setContentText(text)
+                .build(),
+        )
+    }
+
     /** Tells the child that gzook no longer manages the phone. */
     fun showLeft(context: Context, removed: Boolean) {
         val text = context.getString(if (removed) R.string.left_removed else R.string.left_not_joined)
         val title = context.getString(if (removed) R.string.left_removed_title else R.string.left_not_joined_title)
-        context.app.messages.add(title, text)
         manager(context).notify(
             CHANGES_ID,
             NotificationCompat.Builder(context, CHANGES)

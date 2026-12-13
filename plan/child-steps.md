@@ -14,17 +14,17 @@
 5. **Reports and commands:** app usage, relayed notifications, uninstalling apps.
 6. **Listening (done, except on a real phone):** WebRTC (`stream-webrtc-android`)
    in a microphone foreground service, with the notification "Alex is listening"
-   for as long as it lasts and a message afterwards. gzook grants itself the
+   for as long as it lasts and a notification afterwards. gzook grants itself the
    microphone as Device Owner. To check on the Xiaomi (Android 14): that the
    service may start while gzook isn't on screen (C13).
 7. **Updates (done, except on a real phone):** the child app checks `app.list`
    every hour and on "Check for updates", and installs new versions of the
    mandatory gzook apps and the optional ones the child added silently as Device
    Owner, itself last. It removes an optional app the child took off. The child gets a
-   notification and a message.
+   notification.
 8. **Requests (in progress):** the child asks for bonus time, an app or anything
-   else from gzook's Ask page, which the home screen opens from the phone's mode. The
-   child gets a notification and a message with each answer.
+   else from gzook's Ask page, which the home screen opens with the raised hand. The
+   child gets a notification with each answer, and sees it on the Ask page.
 9. **Battery test (postponed):** S14 in `requirements.md`, on a Xiaomi and one other
    phone. It decides the keepalive interval, which is 5 minutes until then.
 

@@ -15,7 +15,7 @@ class App : Application() {
     val apps by lazy { Apps(this) }
     val enforcer by lazy { Enforcer(this, store, apps) }
     val installer by lazy { Installer(this, store) }
-    val messages by lazy { MessageLog(store) }
+    val updates by lazy { UpdateLog(store) }
     val asks by lazy { AskLog(this, store) }
     val family by lazy { FamilyBook(store) }
     val listening by lazy { Listening(this) }

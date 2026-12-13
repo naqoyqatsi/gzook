@@ -160,7 +160,7 @@ class Listening(private val context: Context) {
         if (!s.connected) return
         val from = DateUtils.formatDateTime(context, s.started.toEpochMilli(), DateUtils.FORMAT_SHOW_TIME)
         val to = DateUtils.formatDateTime(context, System.currentTimeMillis(), DateUtils.FORMAT_SHOW_TIME)
-        context.app.messages.add(context.getString(R.string.listened_title, s.by), context.getString(R.string.listened_text, from, to))
+        Notifications.showListened(context, s.by, from, to)
     }
 
     private fun createFactory(): PeerConnectionFactory {

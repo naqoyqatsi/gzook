@@ -12,15 +12,15 @@ removes, and the web apps, marked PWA, with an Open button that opens them in Ch
 where the child can install them. The home screen lists an installed web app with the
 apps: a WebAPK is an app, and a shortcut Chrome pins instead is accepted and shown
 with them. It checks every hour, and the gzook apps
-screen has a "Check for updates" button. After an install, a notification and the
-Messages screen tell the child what was updated. Its home screen is the phone's home
+screen has a "Check for updates" button. After an install, a notification tells the
+child what was updated. Its home screen is the phone's home
 screen for good: Settings can't change it.
 
 The launcher used to be a separate app, `org.gzook.launcher`. The child app uninstalls
 it, and the home screen's settings start over.
 
 A parent can listen to the phone's microphone over WebRTC. The child sees "Alex is
-listening" for as long as it lasts, and a message afterwards. The end-to-end test
+listening" for as long as it lasts, and a notification afterwards. The end-to-end test
 plays the parent in headless Chrome and checks that sound arrives through the
 server's relay. The build steps are in `../plan/child-steps.md`.
 

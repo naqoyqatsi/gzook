@@ -13,6 +13,11 @@ data class Identity(val server: String, val deviceId: String)
 class Store(context: Context) {
     private val prefs = context.getSharedPreferences("gzook", Context.MODE_PRIVATE)
 
+    init {
+        // The "messages" key is unused; this deletes what it holds.
+        if (prefs.contains("messages")) prefs.edit(commit = true) { remove("messages") }
+    }
+
     var identity: Identity?
         get() = read("identity")
         set(value) = write("identity", value)
@@ -33,9 +38,9 @@ class Store(context: Context) {
         set(value) = write("reported_apps", value)
 
     /** What gzook told the child, newest first. */
-    var messages: List<Message>?
-        get() = read("messages")
-        set(value) = write("messages", value)
+    var updates: List<Update>?
+        get() = read("updates")
+        set(value) = write("updates", value)
 
     /** Who is in the family. */
     var family: Family?
