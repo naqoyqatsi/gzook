@@ -24,8 +24,27 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.shadow
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.key
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -36,7 +55,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -117,26 +135,113 @@ private fun Settings(onBack: () -> Unit) {
         val shown = favorites.mapNotNull { id -> apps.firstOrNull { it.id == id } }
         if (shown.isEmpty()) Note(stringResource(R.string.settings_apps_empty))
         if (shown.isNotEmpty()) {
-            Card {
-                for (app in shown) {
-                    ListRow(app.label, leading = {
-                        Image(app.icon, contentDescription = null, modifier = Modifier.size(32.dp))
-                    }, trailing = {
-                        Row {
-                            val up = stringResource(R.string.move_up, app.label)
-                            val down = stringResource(R.string.move_down, app.label)
-                            TextButton({ home.setFavorites(moveItem(favorites, app.id, up = true)) }, Modifier.semantics { contentDescription = up }) { Text("↑") }
-                            TextButton({ home.setFavorites(moveItem(favorites, app.id, up = false)) }, Modifier.semantics { contentDescription = down }) { Text("↓") }
-                            TextButton({ home.setFavorites(favorites - app.id) }) { Text(stringResource(R.string.remove)) }
-                        }
-                    })
-                }
-            }
+            HomeApps(
+                shown,
+                onOrder = { order -> home.setFavorites(order.map { it.id } + (favorites - shown.map { it.id }.toSet())) },
+                onRemove = { app -> home.setFavorites(favorites - app.id) },
+            )
         }
         context.packageManager.getLaunchIntentForPackage(GZOOK)?.let { intent ->
             Spacer(Modifier.height(16.dp))
             Card {
                 ListRow(stringResource(R.string.settings_gzook), onClick = { context.startActivity(intent) })
+            }
+        }
+    }
+}
+
+private val HOME_APP_ROW = 64.dp
+
+/**
+ * The home screen's apps in their order. An app dragged by its handle moves through the list, and
+ * the order is saved when it is dropped; the trash button takes an app off the home screen.
+ */
+@Composable
+private fun HomeApps(apps: List<AppEntry>, onOrder: (List<AppEntry>) -> Unit, onRemove: (AppEntry) -> Unit) {
+    var order by remember(apps) { mutableStateOf(apps) }
+    var dragged by remember { mutableStateOf<String?>(null) }
+    var offset by remember { mutableFloatStateOf(0f) }
+    val saveOrder by rememberUpdatedState(onOrder)
+    val haptics = LocalHapticFeedback.current
+    val rowHeight = with(LocalDensity.current) { HOME_APP_ROW.toPx() }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Card {
+        for (app in order) {
+            key(app.id) {
+                val moving = app.id == dragged
+                val lift by animateDpAsState(if (moving) 8.dp else 0.dp, label = "lift")
+                val up = stringResource(R.string.move_up, app.label)
+                val down = stringResource(R.string.move_down, app.label)
+                Row(
+                    Modifier
+                        .zIndex(if (moving) 1f else 0f)
+                        .graphicsLayer { translationY = if (moving) offset else 0f }
+                        .shadow(lift, RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .fillMaxWidth()
+                        .height(HOME_APP_ROW)
+                        .padding(start = 20.dp, end = 4.dp)
+                        .semantics {
+                            customActions = listOf(
+                                CustomAccessibilityAction(up) { saveOrder(moveItem(order, app, up = true)); true },
+                                CustomAccessibilityAction(down) { saveOrder(moveItem(order, app, up = false)); true },
+                            )
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Image(app.icon, contentDescription = null, modifier = Modifier.size(32.dp))
+                    Spacer(Modifier.width(16.dp))
+                    Text(
+                        app.label,
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    IconButton({ onRemove(app) }) {
+                        Icon(MenuIcons.Delete, stringResource(R.string.remove_app, app.label), tint = muted)
+                    }
+                    Icon(
+                        MenuIcons.DragHandle,
+                        contentDescription = null,
+                        tint = muted,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .pointerInput(app.id) {
+                                detectVerticalDragGestures(
+                                    onDragStart = {
+                                        dragged = app.id
+                                        offset = 0f
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    },
+                                    onDragEnd = {
+                                        dragged = null
+                                        offset = 0f
+                                        saveOrder(order)
+                                    },
+                                    onDragCancel = {
+                                        dragged = null
+                                        offset = 0f
+                                        order = apps
+                                    },
+                                ) { change, amount ->
+                                    change.consume()
+                                    offset += amount
+                                    // Past half a row, the app trades places with its neighbor, and the
+                                    // offset shifts by a row so it stays under the finger.
+                                    val at = order.indexOfFirst { it.id == app.id }
+                                    if (offset > rowHeight / 2 && at < order.lastIndex) {
+                                        order = order.toMutableList().apply { add(at + 1, removeAt(at)) }
+                                        offset -= rowHeight
+                                    } else if (offset < -rowHeight / 2 && at > 0) {
+                                        order = order.toMutableList().apply { add(at - 1, removeAt(at)) }
+                                        offset += rowHeight
+                                    }
+                                }
+                            }
+                            .padding(12.dp),
+                    )
+                }
             }
         }
     }

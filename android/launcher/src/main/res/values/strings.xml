@@ -44,7 +44,7 @@
     <string name="settings_apps_empty">Touch and hold an app in the app list to add it.</string>
     <string name="move_up">Move %s up</string>
     <string name="move_down">Move %s down</string>
-    <string name="remove">Remove</string>
+    <string name="remove_app">Remove %s</string>
     <string name="settings_clock">Clock</string>
     <string name="clock_system">Like the phone</string>
     <string name="clock_24">24-hour</string>
