@@ -63,7 +63,9 @@ class SettingsActivity : ComponentActivity() {
 private fun Settings(onBack: () -> Unit) {
     val context = LocalContext.current
     val home = context.launcher.home
-    val apps by remember { context.launcher.appList.apps() }.collectAsStateWithLifecycle(emptyList())
+    val loaded by remember { context.launcher.appList.apps() }.collectAsStateWithLifecycle(emptyList())
+    val names by home.names.collectAsStateWithLifecycle()
+    val apps = remember(loaded, names) { withNames(loaded, names, { it.id }, { it.label }) { app, name -> app.copy(label = name) } }
     val favorites by home.favorites.collectAsStateWithLifecycle()
     val timeFormat by home.timeFormat.collectAsStateWithLifecycle()
     val theme by home.theme.collectAsStateWithLifecycle()

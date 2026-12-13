@@ -1,5 +1,6 @@
 package org.gzook.launcher
 
+import java.text.Collator
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -49,6 +50,16 @@ fun addFavorite(list: List<String>, id: String, max: Int = MAX_FAVORITES): List<
 /** Whether [id] can't be added because [list] already holds [max] other apps. */
 fun isFavoritesFull(list: List<String>, id: String, max: Int = MAX_FAVORITES): Boolean =
     id !in list && list.size >= max
+
+/**
+ * [items] with the names the child gave some of them, by [id], sorted by name again.
+ * [rename] makes a copy of an item with another name.
+ */
+fun <T> withNames(items: List<T>, names: Map<String, String>, id: (T) -> String, label: (T) -> String, rename: (T, String) -> T): List<T> {
+    if (names.isEmpty()) return items
+    val collator = Collator.getInstance()
+    return items.map { item -> names[id(item)]?.let { rename(item, it) } ?: item }.sortedWith { a, b -> collator.compare(label(a), label(b)) }
+}
 
 /** [list] without [id] if it is there, or with [id] at the end if it isn't. */
 fun toggle(list: List<String>, id: String): List<String> = if (id in list) list - id else list + id

@@ -30,9 +30,9 @@ var catalog = []catalogApp{
 		description: "The child's home screen: the time, their favorite apps and when the phone is locked."},
 	{id: "parent", name: "gzook for parents", audience: "parent", kind: "web",
 		description: "Plan the child's week, answer their requests and see their phone. It installs from the browser."},
-	{id: "ohanyan-student", name: "Ohanyan's Student", audience: "child", install: "optional", kind: "web", host: "ohanyan-student",
+	{id: "ohanyan-student", name: "Ohanyan - Student", audience: "child", install: "optional", kind: "web", host: "ohanyan-student",
 		description: "Schedule, homework, marks and absences from the Ohanyan Educational Complex portal, for a student."},
-	{id: "ohanyan-parent", name: "Ohanyan's Parent", audience: "parent", kind: "web", host: "ohanyan-parent",
+	{id: "ohanyan-parent", name: "Ohanyan - Parent", audience: "parent", kind: "web", host: "ohanyan-parent",
 		description: "Schedule, homework, marks and absences of every child at the Ohanyan Educational Complex."},
 }
 

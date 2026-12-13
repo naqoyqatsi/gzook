@@ -5,8 +5,8 @@ codebase:
 
 | Folder | App | For |
 |---|---|---|
-| [`parent/`](parent/) | **Ohanyan's Parent** (Օհանյան ԿՀ) | parents: several children, the same screens and data as the Android app in the [school apps repository](https://github.com/naqoyqatsi/ohanyans-educational-complex) |
-| [`student/`](student/) | **Ohanyan's Student** (Օհանյան Աշակերտ) | a student signed in with their own portal account |
+| [`parent/`](parent/) | **Ohanyan - Parent** | parents: several children, the same screens and data as the Android app in the [school apps repository](https://github.com/naqoyqatsi/ohanyans-educational-complex) |
+| [`student/`](student/) | **Ohanyan - Student** | a student signed in with their own portal account |
 
 They run on any phone with a modern browser, iPhones included. Plain HTML, CSS
 and JavaScript modules: no dependencies, no build step. Each app folder holds

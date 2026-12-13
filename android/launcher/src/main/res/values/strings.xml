@@ -23,6 +23,11 @@
     <string name="menu_unpin">Unpin</string>
     <string name="menu_uninstall">Uninstall</string>
     <string name="menu_remove">Remove</string>
+    <string name="menu_rename">Rename</string>
+    <string name="rename_title">Rename</string>
+    <string name="rename_save">Save</string>
+    <string name="rename_reset">Original name</string>
+    <string name="cancel">Cancel</string>
 
     <string name="locked_title">%s is locked</string>
     <string name="locked_until">Opens at %s.</string>

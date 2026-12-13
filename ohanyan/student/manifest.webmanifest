@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Օհանյան Աշակերտ",
-  "short_name": "Աշակերտ",
+  "name": "Ohanyan - Student",
+  "short_name": "Ohanyan - Student",
   "description": "Schedule, homework, journal, absences and notifications from the Ohanyan Educational Complex portal, for students.",
   "lang": "hy",
   "start_url": "./",

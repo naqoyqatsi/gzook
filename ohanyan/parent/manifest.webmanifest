@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Օհանյան ԿՀ",
-  "short_name": "Օհանյան ԿՀ",
+  "name": "Ohanyan - Parent",
+  "short_name": "Ohanyan - Parent",
   "description": "Schedule, homework, journal, absences and notifications from the Ohanyan Educational Complex portal, for parents.",
   "lang": "hy",
   "start_url": "./",

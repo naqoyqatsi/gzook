@@ -10,13 +10,13 @@ const HyMonthShort = ['հնվ', 'փտվ', 'մրտ', 'ապր', 'մյս', 'հնս'
 
 /** Copy that only the parent app shows. */
 const parentCopy = {
-  appName: 'Օհանյան ԿՀ',
+  appName: 'Ohanyan - Parent',
   aboutNote: 'Այս հավելվածը բաց կոդով է՝ ստեղծված ծնողի կողմից ծնողների համար։ Հաջողություն ձեզ և ձեր երեխաներին։',
 };
 
 /** Copy that only the student app shows. */
 const studentCopy = {
-  appName: 'Օհանյան Աշակերտ',
+  appName: 'Ohanyan - Student',
   aboutNote: 'Այս հավելվածը բաց կոդով է՝ ստեղծված ծնողի կողմից աշակերտների համար։ Հաջողություն ուսման մեջ։',
   signIn: 'Մուտք',
   signInHint: 'Մուտքագրեք այն օգտանունը և գաղտնաբառը, որոնցով մտնում եք դպրոցի կայք։ Դրանք պահվում են միայն այս սարքում՝ գաղտնագրված։',

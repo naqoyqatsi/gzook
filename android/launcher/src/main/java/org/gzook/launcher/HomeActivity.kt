@@ -11,11 +11,27 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -64,10 +80,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -136,12 +156,15 @@ class HomeActivity : ComponentActivity() {
 
 private val shadow = Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 2f), 8f)
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun Launcher(homePresses: Flow<Unit>, bars: (Boolean, Boolean) -> Unit) {
     val context = LocalContext.current
     val launcher = context.launcher
     val home = launcher.home
-    val apps by remember { launcher.appList.apps() }.collectAsStateWithLifecycle(null)
+    val loaded by remember { launcher.appList.apps() }.collectAsStateWithLifecycle(null)
+    val names by home.names.collectAsStateWithLifecycle()
+    val apps = remember(loaded, names) { loaded?.let { list -> withNames(list, names, { it.id }, { it.label }) { app, name -> app.copy(label = name) } } }
     val favoriteIds by home.favorites.collectAsStateWithLifecycle()
     val timeFormat by home.timeFormat.collectAsStateWithLifecycle()
     val theme by home.theme.collectAsStateWithLifecycle()
@@ -162,6 +185,7 @@ private fun Launcher(homePresses: Flow<Unit>, bars: (Boolean, Boolean) -> Unit) 
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
     var lockedApp by remember { mutableStateOf<AppEntry?>(null) }
+    var renaming by remember { mutableStateOf<AppEntry?>(null) }
     var full by remember { mutableStateOf(false) }
     val search = remember { FocusRequester() }
     val list = rememberLazyListState()
@@ -233,8 +257,18 @@ private fun Launcher(homePresses: Flow<Unit>, bars: (Boolean, Boolean) -> Unit) 
             // The list keeps its place, which would leave the new pin out of sight above it.
             if (pinning) scope.launch { list.scrollToItem(0) }
         },
+        rename = { app ->
+            hideKeyboard()
+            renaming = app
+        },
         uninstall = { app -> launcher.appList.uninstall(app) },
     )
+    renaming?.let { app ->
+        RenameDialog(app, renamed = app.id in names, onDone = { name ->
+            renaming = null
+            name?.let { home.rename(app.id, it) }
+        })
+    }
     val openSettings = { context.startActivity(Intent(context, SettingsActivity::class.java)) }
 
     lockedApp?.let { app ->
@@ -270,35 +304,57 @@ private fun Launcher(homePresses: Flow<Unit>, bars: (Boolean, Boolean) -> Unit) 
         )
     }
 
-    CompositionLocalProvider(LocalLook provides Look(font.family, textSize.scale)) {
-        HorizontalPager(state = pager, beyondViewportPageCount = 1, modifier = Modifier.fillMaxSize()) { page ->
-            when (page) {
-                HOME_PAGE -> HomePage(
-                    theme = theme,
-                    state = state,
-                    locked = locked,
-                    timeFormat = timeFormat,
-                    showIcons = showIcons,
-                    favorites = favoriteIds.mapNotNull { id -> apps?.firstOrNull { it.id == id } },
-                    onOpen = open,
-                    actions = actions,
-                    onAllApps = { showApps(searching = false) },
-                    onSearch = { showApps(searching = true) },
-                    onSettings = openSettings,
-                )
-                APPS_PAGE -> AppsPage(
-                    theme = theme,
-                    locked = locked,
-                    apps = apps,
-                    pinned = pinnedIds.mapNotNull { id -> apps?.firstOrNull { it.id == id } },
-                    showIcons = showIcons,
-                    query = query,
-                    onQuery = { query = it },
-                    search = search,
-                    list = list,
-                    onOpen = open,
-                    actions = actions,
-                )
+    val menuOpen = remember { mutableStateOf(false) }
+    // While an app's menu is open, the screen behind it blurs and darkens.
+    val behind by animateFloatAsState(if (menuOpen.value) 1f else 0f, label = "behind")
+    CompositionLocalProvider(LocalLook provides Look(font.family, textSize.scale), LocalMenuOpen provides menuOpen) {
+        HorizontalPager(
+            state = pager,
+            beyondViewportPageCount = 1,
+            modifier = Modifier
+                .fillMaxSize()
+                .blur(16.dp * behind)
+                .drawWithContent {
+                    drawContent()
+                    drawRect(Color.Black.copy(alpha = 0.25f * behind))
+                },
+        ) { page ->
+            // Focus that comes back to the window, such as after a dialog, stays off the page out of
+            // sight, or the pager would scroll to it.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .focusProperties { enter = { if (page == pager.currentPage) FocusRequester.Default else FocusRequester.Cancel } }
+                    .focusGroup(),
+            ) {
+                when (page) {
+                    HOME_PAGE -> HomePage(
+                        theme = theme,
+                        state = state,
+                        locked = locked,
+                        timeFormat = timeFormat,
+                        showIcons = showIcons,
+                        favorites = favoriteIds.mapNotNull { id -> apps?.firstOrNull { it.id == id } },
+                        onOpen = open,
+                        actions = actions,
+                        onAllApps = { showApps(searching = false) },
+                        onSearch = { showApps(searching = true) },
+                        onSettings = openSettings,
+                    )
+                    APPS_PAGE -> AppsPage(
+                        theme = theme,
+                        locked = locked,
+                        apps = apps,
+                        pinned = pinnedIds.mapNotNull { id -> apps?.firstOrNull { it.id == id } },
+                        showIcons = showIcons,
+                        query = query,
+                        onQuery = { query = it },
+                        search = search,
+                        list = list,
+                        onOpen = open,
+                        actions = actions,
+                    )
+                }
             }
         }
     }
@@ -308,6 +364,9 @@ private fun Launcher(homePresses: Flow<Unit>, bars: (Boolean, Boolean) -> Unit) 
 private data class Look(val family: FontFamily, val scale: Float)
 
 private val LocalLook = staticCompositionLocalOf { Look(FontFamily.Default, 1f) }
+
+/** Whether an app's menu is open. */
+private val LocalMenuOpen = staticCompositionLocalOf { mutableStateOf(false) }
 
 /** This style in the chosen font, scaled to the chosen size. */
 @Composable
@@ -444,7 +503,7 @@ private fun HomePage(
                     Text(stringResource(R.string.home_empty), style = TextStyle(color = onBottom.copy(alpha = 0.75f), fontSize = 16.sp, shadow = textShadow).look())
                 }
                 for (app in favorites) {
-                    WithMenu(app, actions, onOpen = { onOpen(app) }, Modifier.alpha(if (app.suspended) 0.45f else 1f)) {
+                    WithMenu(app, theme, actions, onOpen = { onOpen(app) }, Modifier.alpha(if (app.suspended) 0.45f else 1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                             if (showIcons) {
                                 Image(app.icon, contentDescription = null, modifier = Modifier.size(34.dp * LocalLook.current.scale))
@@ -577,7 +636,7 @@ private fun ListHeading(text: String, theme: LauncherTheme) {
 
 @Composable
 private fun AppRow(app: AppEntry, theme: LauncherTheme, showIcons: Boolean, actions: AppActions, onOpen: () -> Unit) {
-    WithMenu(app, actions, onOpen) {
+    WithMenu(app, theme, actions, onOpen) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -604,14 +663,28 @@ private class AppActions(
     val pinned: (AppEntry) -> Boolean,
     val toggleHome: (AppEntry) -> Unit,
     val togglePin: (AppEntry) -> Unit,
+    val rename: (AppEntry) -> Unit,
     val uninstall: (AppEntry) -> Unit,
 )
 
-/** [content] opens [app] when tapped, and touching and holding it shows a menu of [actions]. */
+/**
+ * [content] opens [app] when tapped, and touching and holding it shows a menu of [actions]: a
+ * card in the theme's colors, a little see-through, with the app at its top.
+ */
 @Composable
-private fun WithMenu(app: AppEntry, actions: AppActions, onOpen: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun WithMenu(
+    app: AppEntry,
+    theme: LauncherTheme,
+    actions: AppActions,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
     var menu by remember { mutableStateOf(false) }
+    val anyMenu = LocalMenuOpen.current
+    LaunchedEffect(menu) { anyMenu.value = menu }
     val haptics = LocalHapticFeedback.current
+    val ink = theme.onBottom
     Box(modifier) {
         Box(
             Modifier.combinedClickable(
@@ -624,19 +697,76 @@ private fun WithMenu(app: AppEntry, actions: AppActions, onOpen: () -> Unit, mod
                 onClick = onOpen,
             ),
         ) { content() }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, offset = DpOffset(20.dp, 0.dp)) {
+        DropdownMenu(
+            expanded = menu,
+            onDismissRequest = { menu = false },
+            offset = DpOffset(20.dp, 0.dp),
+            shape = RoundedCornerShape(20.dp),
+            containerColor = theme.bottom.copy(alpha = 0.85f),
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            border = BorderStroke(1.dp, ink.copy(alpha = 0.12f)),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.widthIn(min = 220.dp, max = 300.dp).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
+            ) {
+                Image(app.icon, contentDescription = null, modifier = Modifier.size(28.dp))
+                Spacer(Modifier.width(12.dp))
+                Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold).look())
+            }
+            HorizontalDivider(color = ink.copy(alpha = 0.1f), modifier = Modifier.padding(bottom = 4.dp))
             val choose = { action: (AppEntry) -> Unit -> menu = false; action(app) }
-            MenuItem(if (actions.onHome(app)) R.string.menu_remove_home else R.string.menu_add_home) { choose(actions.toggleHome) }
-            MenuItem(if (actions.pinned(app)) R.string.menu_unpin else R.string.menu_pin) { choose(actions.togglePin) }
-            if (app.removable) MenuItem(if (app.shortcut != null) R.string.menu_remove else R.string.menu_uninstall) { choose(actions.uninstall) }
+            MenuItem(if (actions.onHome(app)) R.string.menu_remove_home else R.string.menu_add_home, MenuIcons.Home, ink) { choose(actions.toggleHome) }
+            MenuItem(if (actions.pinned(app)) R.string.menu_unpin else R.string.menu_pin, MenuIcons.Pin, ink) { choose(actions.togglePin) }
+            MenuItem(R.string.menu_rename, MenuIcons.Rename, ink) { choose(actions.rename) }
+            if (app.removable) MenuItem(if (app.shortcut != null) R.string.menu_remove else R.string.menu_uninstall, MenuIcons.Uninstall, ink) { choose(actions.uninstall) }
         }
     }
 }
 
 @Composable
-private fun MenuItem(@StringRes label: Int, onClick: () -> Unit) {
-    DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = onClick)
+private fun MenuItem(@StringRes label: Int, icon: ImageVector, ink: Color, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(stringResource(label), style = TextStyle(color = ink, fontSize = 16.sp).look()) },
+        leadingIcon = { Icon(icon, contentDescription = null, tint = ink.copy(alpha = 0.6f), modifier = Modifier.size(22.dp)) },
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+    )
 }
+
+/** Asks for another name for [app]. [onDone] gets the name, blank for the app's own, or null to keep it as it is. */
+@Composable
+private fun RenameDialog(app: AppEntry, renamed: Boolean, onDone: (String?) -> Unit) {
+    // The whole name starts selected, so typing replaces it.
+    var name by remember(app.id) { mutableStateOf(TextFieldValue(app.label, TextRange(0, app.label.length))) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    AlertDialog(
+        onDismissRequest = { onDone(null) },
+        icon = { Image(app.icon, contentDescription = null, modifier = Modifier.size(40.dp)) },
+        title = { Text(stringResource(R.string.rename_title)) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = if (it.text.length > MAX_NAME) it.copy(text = it.text.take(MAX_NAME)) else it },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onDone(name.text) }),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onDone(name.text) }) { Text(stringResource(R.string.rename_save)) } },
+        dismissButton = {
+            Row {
+                if (renamed) TextButton(onClick = { onDone("") }) { Text(stringResource(R.string.rename_reset)) }
+                TextButton(onClick = { onDone(null) }) { Text(stringResource(R.string.cancel)) }
+            }
+        },
+    )
+}
+
+private const val MAX_NAME = 40
 
 /** The letters of the list down the right edge. Tapping or dragging over one jumps to it. */
 @Composable

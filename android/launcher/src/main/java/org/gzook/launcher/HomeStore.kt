@@ -40,6 +40,24 @@ class HomeStore(context: Context) {
     /** The apps above all others in the app list, in the order they were pinned. */
     val pinned: StateFlow<List<String>> = _pinned.asStateFlow()
 
+    private val _names = MutableStateFlow(
+        prefs.getString(NAMES, null).orEmpty().lines().mapNotNull { line ->
+            val (id, name) = line.split('\t').takeIf { it.size == 2 } ?: return@mapNotNull null
+            id to name
+        }.toMap(),
+    )
+
+    /** The names the child gave apps, by app id. */
+    val names: StateFlow<Map<String, String>> = _names.asStateFlow()
+
+    /** Shows [id] as [name] from now on, or by its own name again if [name] is blank. */
+    fun rename(id: String, name: String) {
+        val clean = name.replace(Regex("[\t\n\r]+"), " ").trim()
+        val names = if (clean.isEmpty()) _names.value - id else _names.value + (id to clean)
+        prefs.edit { putString(NAMES, names.entries.joinToString("\n") { "${it.key}\t${it.value}" }) }
+        _names.value = names
+    }
+
     fun setTheme(theme: LauncherTheme) {
         prefs.edit { putString(THEME, theme.id) }
         _theme.value = theme
@@ -86,6 +104,7 @@ class HomeStore(context: Context) {
         const val THEME = "theme"
         const val SHOW_ICONS = "show_icons"
         const val PINNED = "pinned"
+        const val NAMES = "names"
         const val ICON_PACK = "icon_pack"
         const val FONT = "font"
         const val TEXT_SIZE = "text_size"

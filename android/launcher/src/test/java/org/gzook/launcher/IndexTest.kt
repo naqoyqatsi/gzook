@@ -65,6 +65,14 @@ class IndexTest {
     }
 
     @Test
+    fun namesReplaceLabelsAndSortAgain() {
+        val apps = listOf("a" to "Calendar", "b" to "Camera", "c" to "Zoom")
+        val renamed = withNames(apps, mapOf("c" to "Alpha"), { it.first }, { it.second }) { app, name -> app.first to name }
+        assertEquals(listOf("c" to "Alpha", "a" to "Calendar", "b" to "Camera"), renamed)
+        assertEquals(apps, withNames(apps, emptyMap(), { it.first }, { it.second }) { app, name -> app.first to name })
+    }
+
+    @Test
     fun toggleAddsAtTheEndAndRemoves() {
         assertEquals(listOf("a", "b", "c"), toggle(listOf("a", "b"), "c"))
         assertEquals(listOf("a", "c"), toggle(listOf("a", "b", "c"), "b"))

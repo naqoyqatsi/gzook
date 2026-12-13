@@ -3176,7 +3176,7 @@
             },
             {
               "app": "ohanyan-student",
-              "name": "Ohanyan's Student",
+              "name": "Ohanyan - Student",
               "description": "Schedule, homework, marks and absences from the Ohanyan Educational Complex portal, for a student.",
               "for": "child",
               "install": "optional",
@@ -3185,7 +3185,7 @@
             },
             {
               "app": "ohanyan-parent",
-              "name": "Ohanyan's Parent",
+              "name": "Ohanyan - Parent",
               "description": "Schedule, homework, marks and absences of every child at the Ohanyan Educational Complex.",
               "for": "parent",
               "kind": "web",
