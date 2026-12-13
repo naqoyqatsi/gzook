@@ -2,7 +2,7 @@
 
 | Module | What |
 |---|---|
-| `child` | gzook on the child's phone. It is Device Owner, follows the rules and is the child's home screen: the clock and the mode above a torn edge, up to 8 home apps below it, and all apps with the pinned ones first. Touching and holding an app adds it to the home screen, pins it or uninstalls it. Touching and holding the home screen opens the gzook hub: the mode, Ask, the home screen's theme, look (font, text size, clock, icons) and apps, gzook's messages, the family, the gzook apps, notifications and About. The bundled fonts are listed in [`child/FONTS.md`](child/FONTS.md). |
+| `child` | gzook on the child's phone. It is Device Owner, follows the rules and is the child's home screen: the clock and the mode above a torn edge, up to 8 home apps below it, and all apps with the pinned ones first. Touching and holding an app adds it to the home screen, pins it or uninstalls it. A raised hand next to the mode opens Ask, with a dot while a request waits. Touching and holding the home screen opens the gzook hub: Ask, Appearance (colors, text size, font, clock and icons), the home apps, the phone's settings, the family, the gzook apps and About. The bundled fonts are listed in [`child/FONTS.md`](child/FONTS.md). |
 | `design` | The look of gzook's screens: plain colors that follow the system's dark mode. |
 
 The child app reads the server's catalog (`app.list`) and installs every mandatory

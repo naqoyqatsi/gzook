@@ -11,7 +11,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBarDefaults
@@ -115,8 +115,8 @@ private val ArrowBack: ImageVector = ImageVector.Builder("ArrowBack", 24.dp, 24.
 }.build()
 
 /**
- * A full screen with a large title that shrinks into the top bar as the content scrolls, a back
- * arrow if [onBack] is set, [actions] at the end of the bar, and scrolling content.
+ * A full screen with its title in the top bar, after a back arrow if [onBack] is set, [actions] at
+ * the end of the bar, and scrolling content.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -128,13 +128,13 @@ fun Screen(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     onBack?.let { BackHandler(onBack = it) }
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     val background = MaterialTheme.colorScheme.background
     Scaffold(
         modifier = Modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection),
         containerColor = background,
         topBar = {
-            LargeTopAppBar(
+            TopAppBar(
                 title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) },
                 navigationIcon = {
                     if (onBack != null) {

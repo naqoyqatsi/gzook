@@ -83,14 +83,7 @@
     <string name="family_you">%s (you)</string>
     <string name="family_no_devices">No devices yet</string>
 
-    <string name="messages">Messages</string>
-    <string name="messages_empty">Changes to your plan show here.</string>
-    <string name="messages_clear">Clear</string>
 
-    <string name="hub_home_screen">Home screen</string>
-    <string name="hub_notifications">Notifications</string>
-    <string name="hub_phone">Phone</string>
-    <string name="hub_android">Android settings</string>
 
     <string name="apps">gzook apps</string>
     <string name="apps_this_app">Version %s</string>
@@ -112,7 +105,11 @@
     <string name="apps_web">PWA · %s</string>
     <string name="apps_open">Open</string>
 
-    <string name="about">About</string>
+    <string name="about">About gzook</string>
+    <string name="hub_phone_settings">Phone settings</string>
+    <string name="appearance">Appearance</string>
+    <string name="appearance_theme">Colors</string>
+    <string name="appearance_more">Clock and icons</string>
     <string name="about_version">Version</string>
     <string name="about_phone">This phone</string>
     <string name="about_server">Server</string>
@@ -182,7 +179,6 @@
     <string name="theme_sage">Sage</string>
     <string name="theme_graphite">Graphite</string>
     <string name="theme_wallpaper">Wallpaper</string>
-    <string name="settings_look">Look</string>
     <string name="show_icons">App icons</string>
     <string name="settings_icon_pack">Icon pack</string>
     <string name="icon_pack_none_installed">Install one, such as Arcticons, to choose it here.</string>

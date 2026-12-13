@@ -1,5 +1,7 @@
 package org.gzook.child.launcher
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.CircleShape
 import android.content.Context
 import androidx.annotation.StringRes
 import android.content.Intent
@@ -126,6 +128,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import org.gzook.child.MainActivity
+import org.gzook.child.AskStatus
 import org.gzook.child.R
 import org.gzook.child.app
 import org.gzook.design.GzookTheme
@@ -488,19 +491,28 @@ private fun HomePage(
                         Text(clock.date, style = TextStyle(color = onTop.copy(alpha = 0.85f), fontSize = 17.sp, shadow = textShadow).look())
                     }
                 }
-                modeText(state)?.let {
-                    val ask = askIntent(context)
+                val mode = modeText(state)
+                val ask = askIntent(context)
+                if (mode != null || ask != null) {
                     val askLabel = stringResource(R.string.home_ask_time)
-                    Text(
-                        it,
-                        style = TextStyle(color = onTop, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, shadow = textShadow).look(),
-                        modifier = Modifier
-                            .padding(top = 16.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(onTop.copy(alpha = 0.14f))
-                            .then(if (ask != null) Modifier.clickable(onClickLabel = askLabel, role = Role.Button) { context.startActivity(ask) } else Modifier)
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
-                    )
+                    Row(
+                        Modifier.padding(top = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        mode?.let {
+                            Text(
+                                it,
+                                style = TextStyle(color = onTop, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, shadow = textShadow).look(),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(onTop.copy(alpha = 0.14f))
+                                    .then(if (ask != null) Modifier.clickable(onClickLabel = askLabel, role = Role.Button) { context.startActivity(ask) } else Modifier)
+                                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                            )
+                        }
+                        ask?.let { AskButton(onTop) { context.startActivity(it) } }
+                    }
                 }
             }
             Column(
@@ -525,6 +537,35 @@ private fun HomePage(
                     }
                 }
             }
+        }
+    }
+}
+
+/** A raised hand that opens the Ask page, with a dot while a request waits for an answer. */
+@Composable
+private fun AskButton(color: Color, onClick: () -> Unit) {
+    val asks by LocalContext.current.app.asks.asks.collectAsStateWithLifecycle()
+    val now = Instant.now().epochSecond
+    val waiting = asks.any { it.status == AskStatus.OPEN && it.expiresAt > now }
+    Box {
+        Box(
+            Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(color.copy(alpha = 0.14f))
+                .clickable(onClickLabel = stringResource(R.string.ask), role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(MenuIcons.Hand, contentDescription = stringResource(R.string.ask), tint = color, modifier = Modifier.size(22.dp))
+        }
+        if (waiting) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.error),
+            )
         }
     }
 }

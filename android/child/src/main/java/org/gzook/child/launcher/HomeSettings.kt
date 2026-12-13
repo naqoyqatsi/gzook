@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,29 +64,15 @@ import org.gzook.design.ChoiceRow
 import org.gzook.design.ListRow
 import org.gzook.design.Note
 import org.gzook.design.Screen
+import org.gzook.design.Section
 
-/** The theme swatches; choosing one changes the home screen at once. */
+/** The home screen's theme and font, such as "Paper · Fredoka". */
 @Composable
-fun ThemeRow() {
+fun appearanceSummary(): String {
     val home = LocalContext.current.app.home
     val theme by home.theme.collectAsStateWithLifecycle()
-    Row(
-        Modifier
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        for (option in themes) ThemeSwatch(option, option == theme) { home.setTheme(option) }
-    }
-}
-
-/** The home screen's font and text size, such as "Fredoka · Large". */
-@Composable
-fun lookSummary(): String {
-    val home = LocalContext.current.app.home
     val font by home.font.collectAsStateWithLifecycle()
-    val textSize by home.textSize.collectAsStateWithLifecycle()
-    return "${stringResource(font.label)} · ${stringResource(textSize.label)}"
+    return "${stringResource(theme.name)} · ${stringResource(font.label)}"
 }
 
 /** How many apps the home screen holds, such as "5 of 8". */
@@ -100,26 +87,52 @@ fun homeAppsSummary(): String {
 
 private val clocks = mapOf(TimeFormat.SYSTEM to R.string.clock_system, TimeFormat.H24 to R.string.clock_24, TimeFormat.H12 to R.string.clock_12)
 
-/** The home screen's font, text size, clock and icons. */
+/**
+ * The home screen's look: themes and text sizes to swipe through, every font written in itself,
+ * and the clock and app icons. Each choice applies at once.
+ */
 @Composable
-fun LookPage(onBack: () -> Unit) {
+fun AppearancePage(onBack: () -> Unit) {
     val context = LocalContext.current
     val home = context.app.home
     val loaded by remember { context.app.appList.apps() }.collectAsStateWithLifecycle(emptyList())
+    val theme by home.theme.collectAsStateWithLifecycle()
     val timeFormat by home.timeFormat.collectAsStateWithLifecycle()
     val showIcons by home.showIcons.collectAsStateWithLifecycle()
     val iconPack by home.iconPack.collectAsStateWithLifecycle()
     val font by home.font.collectAsStateWithLifecycle()
     val textSize by home.textSize.collectAsStateWithLifecycle()
     val iconPacks = remember(loaded) { context.app.appList.iconPacks.installed() }
-    Screen(stringResource(R.string.settings_look), onBack, stringResource(R.string.back)) {
+    Screen(stringResource(R.string.appearance), onBack, stringResource(R.string.back)) {
+        Section(stringResource(R.string.appearance_theme))
+        Row(
+            Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            for (option in themes) ThemeSwatch(option, option == theme) { home.setTheme(option) }
+        }
+        Section(stringResource(R.string.settings_text_size))
+        Row(
+            Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            for (size in TextSize.entries) {
+                SizeChoice(size, font.family, size == textSize) { home.setTextSize(size) }
+            }
+        }
+        Section(stringResource(R.string.settings_font))
         Card {
-            ChoiceRow(stringResource(R.string.settings_font), stringResource(font.label), LauncherFont.entries, font, home::setFont) {
-                Text(stringResource(it.label), fontFamily = it.family, fontSize = 20.sp)
+            for (option in LauncherFont.entries) {
+                FontRow(option, option == font) { home.setFont(option) }
             }
-            ChoiceRow(stringResource(R.string.settings_text_size), stringResource(textSize.label), TextSize.entries, textSize, home::setTextSize) {
-                Text(stringResource(it.label), fontFamily = font.family, fontSize = 18.sp * it.scale)
-            }
+        }
+        Section(stringResource(R.string.appearance_more))
+        Card {
             ChoiceRow(stringResource(R.string.settings_clock), stringResource(clocks.getValue(timeFormat)), clocks.keys.toList(), timeFormat, home::setTimeFormat) {
                 Text(stringResource(clocks.getValue(it)), style = MaterialTheme.typography.bodyLarge)
             }
@@ -140,6 +153,46 @@ fun LookPage(onBack: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** A text size as "Aa" in that size, with its name below. */
+@Composable
+private fun SizeChoice(size: TextSize, family: FontFamily, selected: Boolean, onSelect: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+            .padding(4.dp),
+    ) {
+        Box(
+            Modifier
+                .size(width = 76.dp, height = 68.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (selected) colors.primaryContainer else colors.surface)
+                .border(if (selected) 3.dp else 1.dp, if (selected) colors.primary else colors.outline, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("Aa", fontFamily = family, fontSize = 22.sp * size.scale, color = colors.onSurface)
+        }
+        Text(stringResource(size.label), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+/** A font, its name written in it, checked when chosen. */
+@Composable
+private fun FontRow(font: LauncherFont, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(font.label), fontFamily = font.family, fontSize = 22.sp, modifier = Modifier.weight(1f))
+        if (selected) Icon(MenuIcons.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
     }
 }
 

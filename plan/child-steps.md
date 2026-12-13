@@ -7,8 +7,8 @@
 3. **First release (done):** `./live deploy childapp`.
 4. **Screens and launcher (done, except on a real phone):** the child app is the
    home screen, and makes itself the home screen for good. Touching and holding the
-   home screen opens the gzook hub: the mode, Ask, the home screen's theme, look and
-   apps, messages, family, gzook apps, notifications and About. The launcher was a
+   home screen opens the gzook hub: Ask, Appearance, the home apps, the phone's
+   settings, the family, the gzook apps and About. The launcher was a
    separate APK before; the child app uninstalls it. To check on a real phone: that
    Settings can't switch the home app (on Xiaomi too).
 5. **Reports and commands:** app usage, relayed notifications, uninstalling apps.

@@ -43,10 +43,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.gzook.child.launcher.HomeAppsPage
-import org.gzook.child.launcher.LookPage
-import org.gzook.child.launcher.ThemeRow
+import org.gzook.child.launcher.AppearancePage
 import org.gzook.child.launcher.homeAppsSummary
-import org.gzook.child.launcher.lookSummary
+import org.gzook.child.launcher.appearanceSummary
 import org.gzook.design.Card
 import org.gzook.design.GzookTheme
 import org.gzook.design.ListRow
@@ -56,11 +55,11 @@ import org.gzook.design.Screen
 import org.gzook.design.Section
 import java.time.Instant
 
-private enum class Page { HUB, ASK, FAMILY, MESSAGES, NOTIFICATIONS, APPS, ABOUT, SCAN, LOOK, HOME_APPS }
+private enum class Page { HUB, ASK, APPEARANCE, HOME_APPS, FAMILY, APPS, ABOUT, SCAN }
 
 /**
- * The gzook hub, opened by touching and holding the home screen: the phone's mode, asking the
- * parents, the home screen's look and apps, gzook's messages, family and apps, and About.
+ * The gzook hub, opened by touching and holding the home screen: asking the parents, the home
+ * screen's appearance and apps, the phone's settings, the family, the gzook apps and About.
  */
 class MainActivity : ComponentActivity() {
     /** The page that an intent asked for, such as the Ask page from the home screen. */
@@ -92,12 +91,10 @@ class MainActivity : ComponentActivity() {
                     }
                     Page.ASK -> AskPage(back)
                     Page.FAMILY -> FamilyPage(back)
-                    Page.MESSAGES -> MessagesPage(back)
-                    Page.NOTIFICATIONS -> NotificationsPage(back)
                     Page.APPS -> AppsPage(back)
                     Page.ABOUT -> AboutPage(back)
                     Page.SCAN -> ScanPage(back)
-                    Page.LOOK -> LookPage(back)
+                    Page.APPEARANCE -> AppearancePage(back)
                     Page.HOME_APPS -> HomeAppsPage(back)
                 }
             }
@@ -131,8 +128,6 @@ class MainActivity : ComponentActivity() {
 private fun HubPage(onBack: () -> Unit, open: (Page) -> Unit) {
     val context = LocalContext.current
     val app = context.app
-    val plan by app.enforcer.plan.collectAsStateWithLifecycle()
-    val messages by app.messages.messages.collectAsStateWithLifecycle()
     val joined = app.store.identity != null
     Screen(stringResource(R.string.app_name), onBack, stringResource(R.string.back)) {
         if (!joined) {
@@ -144,92 +139,33 @@ private fun HubPage(onBack: () -> Unit, open: (Page) -> Unit) {
                     Text(stringResource(R.string.scan))
                 }
             }
-        } else {
-            val text = Notifications.planText(context, plan)
-            ModePanel(text ?: stringResource(R.string.home_waiting), null, locked = plan?.mode?.let { it == Mode.LOCKED })
-            val asks by app.asks.asks.collectAsStateWithLifecycle()
-            val now = Instant.now().epochSecond
-            val waiting = asks.count { it.status == AskStatus.OPEN && it.expiresAt > now }
-            Card {
+            Spacer(Modifier.height(12.dp))
+        }
+        Card {
+            if (joined) {
+                val asks by app.asks.asks.collectAsStateWithLifecycle()
+                val now = Instant.now().epochSecond
+                val waiting = asks.count { it.status == AskStatus.OPEN && it.expiresAt > now }
                 ListRow(
                     stringResource(R.string.ask),
                     if (waiting > 0) pluralStringResource(R.plurals.ask_open_count, waiting, waiting) else null,
                     onClick = { open(Page.ASK) },
                 )
             }
-        }
-        Section(stringResource(R.string.hub_home_screen))
-        ThemeRow()
-        Card {
+            ListRow(stringResource(R.string.appearance), appearanceSummary(), onClick = { open(Page.APPEARANCE) })
             ListRow(stringResource(R.string.settings_apps), homeAppsSummary(), onClick = { open(Page.HOME_APPS) })
-            ListRow(stringResource(R.string.settings_look), lookSummary(), onClick = { open(Page.LOOK) })
-        }
-        Section(stringResource(R.string.app_name))
-        Card {
-            ListRow(stringResource(R.string.messages), messages.firstOrNull()?.title, onClick = { open(Page.MESSAGES) })
-            if (joined) {
-                val family by app.family.family.collectAsStateWithLifecycle()
-                ListRow(stringResource(R.string.family), family?.name, onClick = { open(Page.FAMILY) })
-            }
-            ListRow(stringResource(R.string.apps), onClick = { open(Page.APPS) })
-            ListRow(stringResource(R.string.hub_notifications), onClick = { open(Page.NOTIFICATIONS) })
-        }
-        Section(stringResource(R.string.hub_phone))
-        Card {
-            ListRow(stringResource(R.string.hub_android), onClick = {
+            ListRow(stringResource(R.string.hub_phone_settings), onClick = {
                 try {
                     context.startActivity(Intent(Settings.ACTION_SETTINGS))
                 } catch (_: ActivityNotFoundException) {
                 }
             })
+            if (joined) {
+                val family by app.family.family.collectAsStateWithLifecycle()
+                ListRow(stringResource(R.string.family), family?.name, onClick = { open(Page.FAMILY) })
+            }
+            ListRow(stringResource(R.string.apps), onClick = { open(Page.APPS) })
             ListRow(stringResource(R.string.about), BuildConfig.VERSION_NAME, onClick = { open(Page.ABOUT) })
-        }
-    }
-}
-
-@Composable
-private fun MessagesPage(onBack: () -> Unit) {
-    val context = LocalContext.current
-    val log = context.app.messages
-    val messages by log.messages.collectAsStateWithLifecycle()
-    val actions: @Composable RowScope.() -> Unit = {
-        if (messages.isNotEmpty()) TextButton(onClick = log::clear) { Text(stringResource(R.string.messages_clear)) }
-    }
-    Screen(stringResource(R.string.messages), onBack, stringResource(R.string.back), actions) {
-        if (messages.isEmpty()) {
-            Note(stringResource(R.string.messages_empty))
-        }
-        if (messages.isNotEmpty()) {
-            Card {
-                for (message in messages) {
-                    val time = DateUtils.getRelativeDateTimeString(
-                        context, message.time * 1000, DateUtils.MINUTE_IN_MILLIS, DateUtils.WEEK_IN_MILLIS, 0,
-                    )
-                    ListRow(message.title, "${message.text}\n$time")
-                }
-            }
-        }
-    }
-}
-
-/** gzook's notification channels, each opening Android's settings for it. */
-@Composable
-private fun NotificationsPage(onBack: () -> Unit) {
-    val context = LocalContext.current
-    Screen(stringResource(R.string.hub_notifications), onBack, stringResource(R.string.back)) {
-        Card {
-            for ((id, name) in Notifications.channels) {
-                ListRow(stringResource(name), onClick = {
-                    try {
-                        context.startActivity(
-                            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                                .putExtra(Settings.EXTRA_CHANNEL_ID, id),
-                        )
-                    } catch (_: ActivityNotFoundException) {
-                    }
-                })
-            }
         }
     }
 }
