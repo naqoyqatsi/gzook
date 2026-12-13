@@ -1,4 +1,4 @@
-package org.gzook.launcher
+package org.gzook.child.launcher
 
 import android.app.Activity
 import android.content.pm.LauncherApps

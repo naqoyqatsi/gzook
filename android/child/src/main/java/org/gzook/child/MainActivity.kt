@@ -2,7 +2,7 @@ package org.gzook.child
 
 import android.Manifest
 import android.content.ActivityNotFoundException
-import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -42,6 +42,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.gzook.child.launcher.HomeAppsPage
+import org.gzook.child.launcher.LookPage
+import org.gzook.child.launcher.ThemeRow
+import org.gzook.child.launcher.homeAppsSummary
+import org.gzook.child.launcher.lookSummary
 import org.gzook.design.Card
 import org.gzook.design.GzookTheme
 import org.gzook.design.ListRow
@@ -51,9 +56,12 @@ import org.gzook.design.Screen
 import org.gzook.design.Section
 import java.time.Instant
 
-private enum class Page { HOME, ASK, FAMILY, MESSAGES, PREFERENCES, APPS, ABOUT, SCAN }
+private enum class Page { HUB, ASK, FAMILY, MESSAGES, NOTIFICATIONS, APPS, ABOUT, SCAN, LOOK, HOME_APPS }
 
-/** gzook's own screens: the phone's mode, gzook's messages, preferences, the gzook apps and About. */
+/**
+ * The gzook hub, opened by touching and holding the home screen: the phone's mode, asking the
+ * parents, the home screen's look and apps, gzook's messages, family and apps, and About.
+ */
 class MainActivity : ComponentActivity() {
     /** The page that an intent asked for, such as the Ask page from the home screen. */
     private val requested = mutableStateOf<Page?>(null)
@@ -64,21 +72,33 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) requested.value = pageOf(intent)
         setContent {
             GzookTheme {
-                var page by rememberSaveable { mutableStateOf(Page.HOME) }
+                var page by rememberSaveable { mutableStateOf(Page.HUB) }
+                // A page the home screen opened directly goes back to the home screen, not to the hub.
+                var direct by rememberSaveable { mutableStateOf(false) }
                 LaunchedEffect(requested.value) {
-                    requested.value?.let { page = it }
+                    requested.value?.let {
+                        page = it
+                        direct = it != Page.HUB
+                    }
                     requested.value = null
                 }
-                val home = { page = Page.HOME }
+                val back = {
+                    if (direct) finish() else page = Page.HUB
+                }
                 when (page) {
-                    Page.HOME -> HomePage { page = it }
-                    Page.ASK -> AskPage(home)
-                    Page.FAMILY -> FamilyPage(home)
-                    Page.MESSAGES -> MessagesPage(home)
-                    Page.PREFERENCES -> PreferencesPage(home)
-                    Page.APPS -> AppsPage(home)
-                    Page.ABOUT -> AboutPage(home)
-                    Page.SCAN -> ScanPage(home)
+                    Page.HUB -> HubPage(onBack = ::finish) {
+                        direct = false
+                        page = it
+                    }
+                    Page.ASK -> AskPage(back)
+                    Page.FAMILY -> FamilyPage(back)
+                    Page.MESSAGES -> MessagesPage(back)
+                    Page.NOTIFICATIONS -> NotificationsPage(back)
+                    Page.APPS -> AppsPage(back)
+                    Page.ABOUT -> AboutPage(back)
+                    Page.SCAN -> ScanPage(back)
+                    Page.LOOK -> LookPage(back)
+                    Page.HOME_APPS -> HomeAppsPage(back)
                 }
             }
         }
@@ -86,26 +106,35 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        requested.value = pageOf(intent)
+        requested.value = pageOf(intent) ?: Page.HUB
     }
 
-    private fun pageOf(intent: Intent?): Page? = if (intent?.getStringExtra(PAGE) == ASK) Page.ASK else null
+    private fun pageOf(intent: Intent?): Page? = when (intent?.getStringExtra(PAGE)) {
+        ASK -> Page.ASK
+        HOME_APPS -> Page.HOME_APPS
+        else -> null
+    }
 
     companion object {
-        /** An extra that opens a page: [ASK] opens the Ask page. */
+        /** An extra that opens a page: [ASK] or [HOME_APPS]. */
         const val PAGE = "page"
         const val ASK = "ask"
+        const val HOME_APPS = "home_apps"
+
+        /** Opens the hub, or [page] in it. */
+        fun intent(context: Context, page: String? = null): Intent =
+            Intent(context, MainActivity::class.java).putExtra(PAGE, page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 }
 
 @Composable
-private fun HomePage(open: (Page) -> Unit) {
+private fun HubPage(onBack: () -> Unit, open: (Page) -> Unit) {
     val context = LocalContext.current
     val app = context.app
     val plan by app.enforcer.plan.collectAsStateWithLifecycle()
     val messages by app.messages.messages.collectAsStateWithLifecycle()
     val joined = app.store.identity != null
-    Screen(stringResource(R.string.app_name), onBack = null) {
+    Screen(stringResource(R.string.app_name), onBack, stringResource(R.string.back)) {
         if (!joined) {
             ModePanel(stringResource(R.string.home_not_joined), stringResource(R.string.home_not_joined_body), locked = null)
             if (app.store.setupLink != null) {
@@ -129,15 +158,30 @@ private fun HomePage(open: (Page) -> Unit) {
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Section(stringResource(R.string.hub_home_screen))
+        ThemeRow()
+        Card {
+            ListRow(stringResource(R.string.settings_apps), homeAppsSummary(), onClick = { open(Page.HOME_APPS) })
+            ListRow(stringResource(R.string.settings_look), lookSummary(), onClick = { open(Page.LOOK) })
+        }
+        Section(stringResource(R.string.app_name))
         Card {
             ListRow(stringResource(R.string.messages), messages.firstOrNull()?.title, onClick = { open(Page.MESSAGES) })
             if (joined) {
                 val family by app.family.family.collectAsStateWithLifecycle()
                 ListRow(stringResource(R.string.family), family?.name, onClick = { open(Page.FAMILY) })
             }
-            ListRow(stringResource(R.string.preferences), onClick = { open(Page.PREFERENCES) })
             ListRow(stringResource(R.string.apps), onClick = { open(Page.APPS) })
+            ListRow(stringResource(R.string.hub_notifications), onClick = { open(Page.NOTIFICATIONS) })
+        }
+        Section(stringResource(R.string.hub_phone))
+        Card {
+            ListRow(stringResource(R.string.hub_android), onClick = {
+                try {
+                    context.startActivity(Intent(Settings.ACTION_SETTINGS))
+                } catch (_: ActivityNotFoundException) {
+                }
+            })
             ListRow(stringResource(R.string.about), BuildConfig.VERSION_NAME, onClick = { open(Page.ABOUT) })
         }
     }
@@ -168,37 +212,24 @@ private fun MessagesPage(onBack: () -> Unit) {
     }
 }
 
+/** gzook's notification channels, each opening Android's settings for it. */
 @Composable
-private fun PreferencesPage(onBack: () -> Unit) {
+private fun NotificationsPage(onBack: () -> Unit) {
     val context = LocalContext.current
-    fun open(intent: Intent) = try {
-        context.startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-    }
-    val launcher = context.app.installer.installedVersion(Restrictions.LAUNCHER) != null
-    Screen(stringResource(R.string.preferences), onBack, stringResource(R.string.back)) {
-        Section(stringResource(R.string.preferences_notifications))
+    Screen(stringResource(R.string.hub_notifications), onBack, stringResource(R.string.back)) {
         Card {
             for ((id, name) in Notifications.channels) {
                 ListRow(stringResource(name), onClick = {
-                    open(
-                        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                            .putExtra(Settings.EXTRA_CHANNEL_ID, id),
-                    )
+                    try {
+                        context.startActivity(
+                            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                .putExtra(Settings.EXTRA_CHANNEL_ID, id),
+                        )
+                    } catch (_: ActivityNotFoundException) {
+                    }
                 })
             }
-        }
-        Section(stringResource(R.string.preferences_phone))
-        Card {
-            if (launcher) {
-                ListRow(stringResource(R.string.preferences_home_screen), onClick = {
-                    open(Intent().setComponent(ComponentName(Restrictions.LAUNCHER, "${Restrictions.LAUNCHER}.SettingsActivity")))
-                })
-            }
-            ListRow(stringResource(R.string.preferences_android), onClick = {
-                open(Intent(Settings.ACTION_SETTINGS))
-            })
         }
     }
 }

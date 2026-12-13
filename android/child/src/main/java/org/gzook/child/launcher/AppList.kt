@@ -1,4 +1,4 @@
-package org.gzook.launcher
+package org.gzook.child.launcher
 
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import org.gzook.child.isGzook
 
 /**
  * An app on the home screen or in the list. [suspended] means gzook has locked it for now.
@@ -141,7 +142,7 @@ class AppList(private val context: Context, private val iconPack: Flow<String?>)
                 it.componentName,
                 it.applicationInfo.packageName in suspended,
                 (pack?.icon(it.componentName, it.getIcon(density), density, iconPx) ?: it.getIcon(density).toBitmap(iconPx, iconPx)).asImageBitmap(),
-                removable = it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM == 0 && !it.applicationInfo.packageName.startsWith(GZOOK_PREFIX),
+                removable = it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM == 0 && !isGzook(it.applicationInfo.packageName),
             )
         }
         val shortcuts = pinnedShortcuts().mapNotNull { shortcut ->
@@ -161,7 +162,7 @@ class AppList(private val context: Context, private val iconPack: Flow<String?>)
 
     /**
      * The enabled shortcuts pinned to this launcher. Only the default home screen may read them, so
-     * there are none while gzook launcher isn't it.
+     * there are none while gzook isn't the home screen.
      */
     private fun pinnedShortcuts(): List<ShortcutInfo> {
         if (!launcherApps.hasShortcutHostPermission()) return emptyList()
@@ -175,5 +176,3 @@ class AppList(private val context: Context, private val iconPack: Flow<String?>)
         }
     }
 }
-
-private const val GZOOK_PREFIX = "org.gzook."

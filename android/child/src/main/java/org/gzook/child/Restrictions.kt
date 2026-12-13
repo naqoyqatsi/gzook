@@ -10,14 +10,14 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.UserManager
 import android.util.Log
+import org.gzook.child.launcher.HomeActivity
 
-/** The Device Owner settings that keep the child from getting around the rules or replacing the gzook apps. */
+/** The Device Owner settings that keep the child from getting around the rules or replacing gzook and its home screen. */
 object Restrictions {
     private const val TAG = "gzook.restrictions"
 
-    /** The gzook launcher. Once installed, it is the home screen and can't be replaced. */
-    const val LAUNCHER = "org.gzook.launcher"
-    private val LAUNCHER_HOME = ComponentName(LAUNCHER, "$LAUNCHER.HomeActivity")
+    /** The launcher before it became part of gzook. [Installer.removeOldLauncher] uninstalls it. */
+    const val OLD_LAUNCHER = "org.gzook.launcher"
 
     private val restrictions = buildList {
         add(UserManager.DISALLOW_FACTORY_RESET)
@@ -77,11 +77,8 @@ object Restrictions {
         allowDeveloperOptions(context, context.app.store.rules?.developer == true)
         val others = otherApps(context)
         for (name in others) policy.setUninstallBlocked(admin, name, true)
-        if (LAUNCHER in others) {
-            policy.addPersistentPreferredActivity(admin, homeFilter(), LAUNCHER_HOME)
-        } else {
-            policy.clearPackagePersistentPreferredActivities(admin, LAUNCHER)
-        }
+        // gzook's home screen can't be replaced.
+        policy.addPersistentPreferredActivity(admin, homeFilter(), ComponentName(context, HomeActivity::class.java))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             policy.setAutoTimeEnabled(admin, true)
             // Takes away "Force stop" and "Clear storage" for the gzook apps.
@@ -98,12 +95,12 @@ object Restrictions {
         }
     }
 
-    /** The other gzook apps on the phone that are signed with gzook's key. */
+    /** The other gzook apps on the phone that are signed with gzook's key, except [OLD_LAUNCHER]. */
     private fun otherApps(context: Context): List<String> {
         val packages = context.packageManager
         return packages.getInstalledPackages(0)
             .map { it.packageName }
-            .filter { isGzook(it) && it != context.packageName && packages.checkSignatures(context.packageName, it) == PackageManager.SIGNATURE_MATCH }
+            .filter { isGzook(it) && it != context.packageName && it != OLD_LAUNCHER && packages.checkSignatures(context.packageName, it) == PackageManager.SIGNATURE_MATCH }
     }
 
     private fun homeFilter() = IntentFilter(Intent.ACTION_MAIN).apply {
@@ -122,7 +119,7 @@ object Restrictions {
                 .onFailure { Log.w(TAG, "Could not lift $restriction", it) }
         }
         runCatching { policy.clearUserRestriction(admin, UserManager.DISALLOW_DEBUGGING_FEATURES) }
-        policy.clearPackagePersistentPreferredActivities(admin, LAUNCHER)
+        policy.clearPackagePersistentPreferredActivities(admin, context.packageName)
         for (name in otherApps(context)) policy.setUninstallBlocked(admin, name, false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) policy.setUserControlDisabledPackages(admin, emptyList())
         policy.clearDeviceOwnerApp(context.packageName)

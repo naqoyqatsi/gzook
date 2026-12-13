@@ -86,11 +86,10 @@
     <string name="messages_empty">Changes to your plan show here.</string>
     <string name="messages_clear">Clear</string>
 
-    <string name="preferences">Preferences</string>
-    <string name="preferences_notifications">Notifications</string>
-    <string name="preferences_phone">Phone</string>
-    <string name="preferences_home_screen">Home screen</string>
-    <string name="preferences_android">Android settings</string>
+    <string name="hub_home_screen">Home screen</string>
+    <string name="hub_notifications">Notifications</string>
+    <string name="hub_phone">Phone</string>
+    <string name="hub_android">Android settings</string>
 
     <string name="apps">gzook apps</string>
     <string name="apps_this_app">Version %s</string>
@@ -126,4 +125,89 @@
     <string name="about_debug">Debug build</string>
     <string name="about_release">Give up Device Owner</string>
     <string name="about_release_body">Lifts the restrictions, so the phone can leave gzook without a reset.</string>
+
+    <!-- The home screen -->
+
+    <string name="mode_locked">Locked</string>
+    <string name="mode_locked_until">Opens at %s</string>
+    <string name="mode_open">Open</string>
+    <string name="mode_open_until">Open until %s</string>
+    <string name="home_ask_time">Ask for more time</string>
+
+    <string name="all_apps">All apps</string>
+    <string name="pinned">Pinned</string>
+    <string name="home_empty">Swipe up for all apps. Touch and hold one to add it here.</string>
+    <string name="home_actions">Touch and hold for gzook</string>
+
+    <string name="search">Search apps</string>
+    <string name="search_none">No app matches \"%s\".</string>
+
+    <string name="menu_label">Show options</string>
+    <string name="menu_add_home">Add to Home</string>
+    <string name="menu_remove_home">Remove from Home</string>
+    <string name="menu_pin">Pin</string>
+    <string name="menu_unpin">Unpin</string>
+    <string name="menu_uninstall">Uninstall</string>
+    <string name="menu_remove">Remove</string>
+    <string name="menu_rename">Rename</string>
+    <string name="rename_title">Rename</string>
+    <string name="rename_save">Save</string>
+    <string name="rename_reset">Original name</string>
+    <string name="cancel">Cancel</string>
+    <string name="remove_title">Remove %s?</string>
+
+    <string name="locked_title">%s is locked</string>
+    <string name="locked_until">Opens at %s.</string>
+    <string name="locked_body">Opens when your parents allow it.</string>
+    <string name="ok">OK</string>
+
+    <string name="full_title">Your home screen is full</string>
+    <string name="full_body">It holds 8 apps.</string>
+    <string name="full_edit">Edit home screen</string>
+
+    <string name="settings_apps">Home apps</string>
+    <string name="home_apps_count">%1$d of %2$d</string>
+    <string name="settings_apps_empty">Touch and hold an app in the app list to add it.</string>
+    <string name="move_up">Move %s up</string>
+    <string name="move_down">Move %s down</string>
+    <string name="remove_app">Remove %s</string>
+    <string name="settings_clock">Clock</string>
+    <string name="clock_system">Like the phone</string>
+    <string name="clock_24">24-hour</string>
+    <string name="clock_12">12-hour</string>
+    <string name="theme_gzook">gzook</string>
+    <string name="theme_night">Night</string>
+    <string name="theme_paper">Paper</string>
+    <string name="theme_sage">Sage</string>
+    <string name="theme_graphite">Graphite</string>
+    <string name="theme_wallpaper">Wallpaper</string>
+    <string name="settings_look">Look</string>
+    <string name="show_icons">App icons</string>
+    <string name="settings_icon_pack">Icon pack</string>
+    <string name="icon_pack_none_installed">Install one, such as Arcticons, to choose it here.</string>
+    <string name="icon_pack_off">The apps\' own icons</string>
+    <string name="settings_font">Font</string>
+    <string name="font_system">Like the phone</string>
+    <string name="font_comic_neue">Comic Neue</string>
+    <string name="font_fredoka">Fredoka</string>
+    <string name="font_baloo">Baloo</string>
+    <string name="font_patrick_hand">Patrick Hand</string>
+    <string name="font_caveat">Caveat</string>
+    <string name="font_indie_flower">Indie Flower</string>
+    <string name="font_bangers">Bangers</string>
+    <string name="font_pacifico">Pacifico</string>
+    <string name="font_lobster">Lobster</string>
+    <string name="font_press_start">Press Start 2P</string>
+    <string name="font_vt323">VT323</string>
+    <string name="font_dm_sans">DM Sans</string>
+    <string name="font_manrope">Manrope</string>
+    <string name="font_space_grotesk">Space Grotesk</string>
+    <string name="font_condensed">Condensed</string>
+    <string name="font_serif">Serif</string>
+    <string name="font_mono">Monospace</string>
+    <string name="settings_text_size">Text size</string>
+    <string name="size_small">Small</string>
+    <string name="size_normal">Normal</string>
+    <string name="size_large">Large</string>
+    <string name="size_largest">Largest</string>
 </resources>

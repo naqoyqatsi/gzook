@@ -20,6 +20,7 @@ import okhttp3.WebSocketListener
 import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
+import org.gzook.child.launcher.ChildState
 
 /** Joins the family, keeps the WebSocket open, and exchanges rules and reports with the server. */
 class Connection(
@@ -104,7 +105,7 @@ class Connection(
         family.clear()
         asks.update(emptyList())
         DeviceKey.delete()
-        StateProvider.changed(context)
+        ChildState.changed()
         Notifications.showLeft(context, removed)
     }
 

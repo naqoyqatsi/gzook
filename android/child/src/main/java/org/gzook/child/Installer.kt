@@ -30,7 +30,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** The package of a gzook app, from its short name in releases. */
 fun gzookPackage(app: String) = "org.gzook.$app"
 
-/** Whether a package belongs to gzook, such as the launcher. */
+/** Whether a package belongs to gzook. */
 fun isGzook(packageName: String) = packageName.startsWith("org.gzook.")
 
 /** How often gzook checks for updates by itself. A check by hand always runs. */
@@ -132,7 +132,28 @@ class Installer(private val context: Context, private val store: Store) {
     fun installedVersion(packageName: String): PackageInfo? =
         runCatching { packages.getPackageInfo(packageName, 0) }.getOrNull()
 
+    /** Whether [Restrictions.OLD_LAUNCHER] is being uninstalled. */
+    private var removingOldLauncher = false
+
+    /**
+     * Uninstalls the launcher from before it became part of gzook, which [Restrictions.apply] no
+     * longer protects. Only as Device Owner, where Android doesn't ask the child.
+     */
+    @Synchronized
+    fun removeOldLauncher() {
+        val name = Restrictions.OLD_LAUNCHER
+        if (removingOldLauncher || installedVersion(name) == null) return
+        val policy = context.getSystemService(DevicePolicyManager::class.java)
+        if (!policy.isDeviceOwnerApp(context.packageName)) return
+        val admin = AdminReceiver.component(context)
+        policy.clearPackagePersistentPreferredActivities(admin, name)
+        policy.setUninstallBlocked(admin, name, false)
+        removingOldLauncher = true
+        packages.packageInstaller.uninstall(name, InstallReceiver.target(context, name, null, "", updating = false, removing = true).intentSender)
+    }
+
     private suspend fun update(api: Api) {
+        removeOldLauncher()
         val catalog = api.apps()
         store.catalog = catalog
         _offered.value = catalog.filter { it.forChild }
@@ -215,6 +236,7 @@ class Installer(private val context: Context, private val store: Store) {
 
     /** Called by [InstallReceiver] when Android has installed or removed an app, or refused to. */
     fun finished(name: String, error: String?) {
+        if (name == Restrictions.OLD_LAUNCHER) synchronized(this) { removingOldLauncher = false }
         setProgress(name, error?.let { Progress.Failed(it) })
         results.remove(name)?.complete(Unit)
     }

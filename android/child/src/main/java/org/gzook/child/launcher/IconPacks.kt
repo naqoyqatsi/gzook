@@ -1,4 +1,4 @@
-package org.gzook.launcher
+package org.gzook.child.launcher
 
 import android.annotation.SuppressLint
 import android.content.ComponentName

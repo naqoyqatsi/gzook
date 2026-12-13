@@ -25,9 +25,7 @@ type catalogApp struct {
 
 var catalog = []catalogApp{
 	{id: "child", name: "gzook", audience: "child", install: "mandatory", kind: "android",
-		description: "Goes on the child's phone. It follows the family's rules and installs the other apps by itself."},
-	{id: "launcher", name: "gzook launcher", audience: "child", install: "mandatory", kind: "android",
-		description: "The child's home screen: the time, their favorite apps and when the phone is locked."},
+		description: "Goes on the child's phone. It is their home screen, follows the family's rules and installs the other apps by itself."},
 	{id: "parent", name: "gzook for parents", audience: "parent", kind: "web",
 		description: "Plan the child's week, answer their requests and see their phone. It installs from the browser."},
 	{id: "ohanyan-student", name: "Ohanyan - Student", audience: "child", install: "optional", kind: "web", host: "ohanyan-student",

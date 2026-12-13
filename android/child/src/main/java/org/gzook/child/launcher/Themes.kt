@@ -1,7 +1,8 @@
-package org.gzook.launcher
+package org.gzook.child.launcher
 
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
+import org.gzook.child.R
 
 /**
  * The colors of the home screen: a top panel with the clock, torn off above a bottom panel with the

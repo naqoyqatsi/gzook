@@ -1,4 +1,4 @@
-package org.gzook.launcher
+package org.gzook.child.launcher
 
 import java.text.Collator
 import java.time.LocalDateTime

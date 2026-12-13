@@ -577,9 +577,12 @@ func TestReleases(t *testing.T) {
 	for _, a := range catalog {
 		byID[a.(map[string]any)["app"].(string)] = a.(map[string]any)
 	}
-	f.equal(len(byID), 5)
-	f.equal(byID["launcher"]["url"], testURL+"/releases/launcher/5.apk")
-	f.equal(byID["launcher"]["install"], "mandatory")
+	// The launcher has releases, but it is part of the child app, so the catalog doesn't offer it.
+	f.equal(len(byID), 4)
+	if _, ok := byID["launcher"]; ok {
+		t.Error("the catalog offers the old launcher")
+	}
+	f.equal(byID["child"]["install"], "mandatory")
 	f.equal(byID["child"]["version_code"], float64(2))
 	f.equal(byID["ohanyan-student"]["url"], "https://ohanyan-student.gzook.test/")
 	f.equal(byID["ohanyan-student"]["for"], "child")

@@ -1,4 +1,4 @@
-package org.gzook.launcher
+package org.gzook.child.launcher
 
 import android.content.Context
 import androidx.annotation.StringRes
@@ -125,6 +125,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
+import org.gzook.child.MainActivity
+import org.gzook.child.R
+import org.gzook.child.app
 import org.gzook.design.GzookTheme
 
 private const val HOME_PAGE = 0
@@ -160,7 +163,7 @@ private val shadow = Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 2f), 8f)
 @Composable
 private fun Launcher(homePresses: Flow<Unit>, bars: (Boolean, Boolean) -> Unit) {
     val context = LocalContext.current
-    val launcher = context.launcher
+    val launcher = context.app
     val home = launcher.home
     val loaded by remember { launcher.appList.apps() }.collectAsStateWithLifecycle(null)
     val names by home.names.collectAsStateWithLifecycle()
@@ -173,10 +176,10 @@ private fun Launcher(homePresses: Flow<Unit>, bars: (Boolean, Boolean) -> Unit) 
     val font by home.font.collectAsStateWithLifecycle()
     val textSize by home.textSize.collectAsStateWithLifecycle()
     var state by remember { mutableStateOf<ChildState?>(null) }
-    LaunchedEffect(Unit) { childState(context.contentResolver).collect { state = it } }
+    LaunchedEffect(Unit) { ChildState.flow(launcher).collect { state = it } }
     // The mode's end may pass while gzook sleeps, so read it again whenever the home screen shows.
     LifecycleResumeEffect(Unit) {
-        state = readChildState(context.contentResolver)
+        state = ChildState.read(launcher)
         onPauseOrDispose {}
     }
     val locked = state?.joined == true && state?.locked == true
@@ -277,7 +280,7 @@ private fun Launcher(homePresses: Flow<Unit>, bars: (Boolean, Boolean) -> Unit) 
             name?.let { home.rename(app.id, it) }
         })
     }
-    val openSettings = { context.startActivity(Intent(context, SettingsActivity::class.java)) }
+    val editHome = { context.startActivity(MainActivity.intent(context, MainActivity.HOME_APPS)) }
 
     lockedApp?.let { app ->
         val until = state?.until?.let { time(context, it) }
@@ -292,7 +295,7 @@ private fun Launcher(homePresses: Flow<Unit>, bars: (Boolean, Boolean) -> Unit) 
                     TextButton(onClick = {
                         lockedApp = null
                         context.startActivity(it)
-                    }) { Text(stringResource(R.string.ask_time)) }
+                    }) { Text(stringResource(R.string.home_ask_time)) }
                 }
             },
         )
@@ -305,7 +308,7 @@ private fun Launcher(homePresses: Flow<Unit>, bars: (Boolean, Boolean) -> Unit) 
             confirmButton = {
                 TextButton(onClick = {
                     full = false
-                    openSettings()
+                    editHome()
                 }) { Text(stringResource(R.string.full_edit)) }
             },
             dismissButton = { TextButton(onClick = { full = false }) { Text(stringResource(R.string.ok)) } },
@@ -347,7 +350,7 @@ private fun Launcher(homePresses: Flow<Unit>, bars: (Boolean, Boolean) -> Unit) 
                         actions = actions,
                         onAllApps = { showApps(searching = false) },
                         onSearch = { showApps(searching = true) },
-                        onSettings = openSettings,
+                        onGzook = { context.startActivity(MainActivity.intent(context)) },
                     )
                     APPS_PAGE -> AppsPage(
                         theme = theme,
@@ -407,7 +410,7 @@ private fun HomePage(
     actions: AppActions,
     onAllApps: () -> Unit,
     onSearch: () -> Unit,
-    onSettings: () -> Unit,
+    onGzook: () -> Unit,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -422,15 +425,15 @@ private fun HomePage(
     val (top, onTop) = theme.top(locked)
     val onBottom = theme.onBottom.takeUnless { theme.wallpaper } ?: Color.White
     val textShadow = shadow.takeIf { theme.wallpaper }
-    val settingsHint = stringResource(R.string.home_actions)
+    val gzookHint = stringResource(R.string.home_actions)
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onLongClickLabel = settingsHint,
-                onLongClick = onSettings,
+                onLongClickLabel = gzookHint,
+                onLongClick = onGzook,
                 onClick = {},
             )
             .pointerInput(Unit) {
@@ -487,7 +490,7 @@ private fun HomePage(
                 }
                 modeText(state)?.let {
                     val ask = askIntent(context)
-                    val askLabel = stringResource(R.string.ask_time)
+                    val askLabel = stringResource(R.string.home_ask_time)
                     Text(
                         it,
                         style = TextStyle(color = onTop, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, shadow = textShadow).look(),
@@ -526,11 +529,9 @@ private fun HomePage(
     }
 }
 
-/** Opens gzook's page for asking the parents, or null without gzook. */
+/** Opens gzook's page for asking the parents, or null before the phone has joined a family. */
 private fun askIntent(context: Context): Intent? =
-    context.packageManager.getLaunchIntentForPackage(GZOOK_CHILD)?.putExtra("page", "ask")
-
-private const val GZOOK_CHILD = "org.gzook.child"
+    if (context.app.store.identity != null) MainActivity.intent(context, MainActivity.ASK) else null
 
 @Composable
 private fun modeText(state: ChildState?): String? {

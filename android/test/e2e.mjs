@@ -1,6 +1,6 @@
-// Runs the real server and the debug builds of the child app and the launcher on an
-// emulator or a test phone without accounts, which becomes managed by gzook. It builds
-// version 1 and 2 of both apps itself, to test updates:
+// Runs the real server and the debug build of the child app on an emulator or a test
+// phone without accounts, which becomes managed by gzook. It builds version 1 and 2 of
+// the app itself, to test updates:
 //   node --test test/e2e.mjs
 // ADB_SERIAL chooses the device.
 import assert from "node:assert/strict";
@@ -20,7 +20,7 @@ const work = mkdtempSync(join(tmpdir(), "gzook-android-"));
 const binary = join(work, "gzook-server");
 const data = join(work, "data");
 const app = "org.gzook.child";
-const launcher = "org.gzook.launcher";
+const oldLauncher = "org.gzook.launcher";
 const game = "com.android.calendar";
 let server, token, child, sam;
 
@@ -76,13 +76,13 @@ async function startServer() {
   await until("the server", () => log.includes("listening address"));
 }
 
-/** Builds version [code] of both apps into work/v<code>/child and work/v<code>/launcher. */
+/** Builds version [code] of the app into work/v<code>/child. */
 function build(code) {
-  execFileSync("./gradlew", ["--console=plain", "-q", `-Pgzook.versionCode=${code}`, ":child:assembleDebug", ":launcher:assembleDebug"],
+  execFileSync("./gradlew", ["--console=plain", "-q", `-Pgzook.versionCode=${code}`, ":child:assembleDebug"],
     { cwd: join(root, "android"), stdio: "inherit" });
-  for (const part of ["child", "launcher"]) cpSync(join(root, `android/${part}/build/outputs/apk/debug`), join(work, `v${code}/${part}`), { recursive: true });
+  cpSync(join(root, "android/child/build/outputs/apk/debug"), join(work, `v${code}/child`), { recursive: true });
 }
-const release = (code, part) => execFileSync(binary, ["release", "add", "-data", data, join(work, `v${code}/${part}`)], { stdio: "inherit" });
+const release = (code) => execFileSync(binary, ["release", "add", "-data", data, join(work, `v${code}/child`)], { stdio: "inherit" });
 const versionCode = (name) => (shell(`dumpsys package ${name}`).match(/versionCode=(\d+)/) ?? [])[1];
 
 before(async () => {
@@ -93,11 +93,9 @@ before(async () => {
   adb("reverse", `tcp:${port}`, `tcp:${port}`);
   // The emulator reaches the audio relay over TCP.
   adb("reverse", `tcp:${turnPort}`, `tcp:${turnPort}`);
-  // The phone installs the launcher from the server by itself.
-  release(1, "launcher");
-  // A phone that gzook still manages keeps its apps, so version 1 goes over them.
-  for (const name of [launcher, app]) try { adb("uninstall", name); } catch { /* not installed, or kept by gzook */ }
-  if (shell("pm list packages").includes(`package:${launcher}`)) adb("install", "-r", "-t", "-d", join(work, "v1/launcher/launcher-debug.apk"));
+  // A phone that gzook still manages keeps its apps, so version 1 goes over them. It
+  // removes the launcher from before the launcher was part of gzook by itself.
+  for (const name of [oldLauncher, app]) try { adb("uninstall", name); } catch { /* not installed, or kept by gzook */ }
   adb("install", "-r", "-t", "-d", join(work, "v1/child/child-debug.apk"));
   manage();
 
@@ -130,27 +128,33 @@ test("joins and reports", async () => {
   assert(!apps.some((a) => a.package === app));
 });
 
-test("installs the launcher and makes it the home screen for good", async () => {
-  await until("the launcher", () => shell("pm list packages").includes(`package:${launcher}`), 60);
+test("makes its home screen the home screen for good, and opens the hub from it", async () => {
   const home = () => shell("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME");
-  await until("the launcher as home", () => home().includes(`${launcher}/.HomeActivity`));
-  assert.match(shell(`pm uninstall ${launcher} || true`), /Failure/);
-  const { apps } = await rpc("apps.get", { device_id: child });
-  assert(!apps.some((a) => a.package === launcher), "gzook's own apps aren't reported");
+  await until("gzook as home", () => home().includes(`${app}/.launcher.HomeActivity`));
+  await until("no old launcher", () => !shell("pm list packages").includes(`package:${oldLauncher}`), 60);
+  assert.match(shell(`pm uninstall ${app} || true`), /Failure/);
   shell("input keyevent KEYCODE_HOME");
-  await until("the launcher on screen", () => shell("dumpsys activity activities").match(/topResumedActivity.*org\.gzook\.launcher/));
+  const top = () => shell("dumpsys activity activities").match(/topResumedActivity.*/)?.[0] ?? "";
+  await until("the home screen", () => top().includes(".launcher.HomeActivity"));
+  const [w, h] = shell("wm size").match(/(\d+)x(\d+)/).slice(1).map(Number);
+  // Touching and holding the home screen; again if it was still settling.
+  await until("the hub", () => {
+    if (top().includes(".MainActivity")) return true;
+    shell(`input swipe ${w / 2} ${h * 0.75} ${w / 2} ${h * 0.75} 1000`);
+    return false;
+  });
+  shell("input keyevent KEYCODE_HOME");
+  await until("home again", () => top().includes(".launcher.HomeActivity"));
 });
 
 test("updates the gzook apps and itself, and tells the child", async () => {
-  release(2, "launcher");
-  release(2, "child");
+  release(2);
   shell(`am broadcast -n ${app}/.UpdateReceiver`);
-  await until("the new launcher", () => versionCode(launcher) === "2", 90);
   await until("the new gzook", () => versionCode(app) === "2", 90);
   await until("gzook running again", () => shell(`dumpsys activity services ${app}`).includes("ConnectionService"), 30);
   await until("the notices", () => {
     const n = notifications();
-    return n.includes("gzook launcher was updated") && n.includes("gzook was updated");
+    return n.includes("gzook was updated");
   }, 30);
 });
 
@@ -167,7 +171,15 @@ test("a parent hears the phone, and the child sees it", async () => {
     const page = await browser.newPage();
     const listenId = crypto.randomUUID();
     await page.exposeFunction("signal", (data) => rpc("listen.signal", { listen_id: listenId, data }));
-    const { ice_servers } = await rpc("listen.start", { listen_id: listenId, device_id: child });
+    // gzook may still be connecting again after updating itself.
+    const { ice_servers } = await until("the phone online", async () => {
+      try {
+        return await rpc("listen.start", { listen_id: listenId, device_id: child });
+      } catch (e) {
+        if (/device_offline/.test(e.message)) return false;
+        throw e;
+      }
+    }, 60);
     await page.evaluate((iceServers) => {
       const pc = (window.pc = new RTCPeerConnection({ iceServers }));
       pc.onicecandidate = (e) => { if (e.candidate) window.signal({ candidate: e.candidate.toJSON() }); };

@@ -20,8 +20,8 @@ class InstallerTest {
     @Test
     fun `gzook installs itself last`() {
         fun release(app: String) = Release(app, 2, "1.0.1", "", 1, "")
-        val order = installOrder(listOf(release("child"), release("launcher"), release("clock")), "org.gzook.child")
-        assertEquals(listOf("launcher", "clock", "child"), order.map { it.app })
+        val order = installOrder(listOf(release("child"), release("tasks"), release("clock")), "org.gzook.child")
+        assertEquals(listOf("tasks", "clock", "child"), order.map { it.app })
     }
 
     @Test
@@ -29,20 +29,20 @@ class InstallerTest {
         fun app(id: String, audience: String, install: String?, kind: String = "web") =
             CatalogApp(id, id, "", audience, install, kind, "https://$id.example/")
         val apps = listOf(
-            app("launcher", "child", "mandatory", "android"),
+            app("tasks", "child", "mandatory", "android"),
             app("parent", "parent", null),
             app("ohanyan-student", "child", "optional"),
             app("clock", "both", "optional"),
             app("notes", "both", "mandatory"),
         )
-        assertEquals(listOf("launcher", "notes"), appsForPhone(apps, emptySet()).map { it.app })
-        assertEquals(listOf("launcher", "ohanyan-student", "notes"), appsForPhone(apps, setOf("ohanyan-student", "parent")).map { it.app })
+        assertEquals(listOf("tasks", "notes"), appsForPhone(apps, emptySet()).map { it.app })
+        assertEquals(listOf("tasks", "ohanyan-student", "notes"), appsForPhone(apps, setOf("ohanyan-student", "parent")).map { it.app })
     }
 
     @Test
     fun `only an Android app has a release`() {
-        val android = CatalogApp("launcher", "gzook launcher", "", "child", "mandatory", "android", "u", 5, "1.0.4", "ab", 10)
-        assertEquals(Release("launcher", 5, "1.0.4", "ab", 10, "u"), android.release)
+        val android = CatalogApp("tasks", "gzook tasks", "", "child", "mandatory", "android", "u", 5, "1.0.4", "ab", 10)
+        assertEquals(Release("tasks", 5, "1.0.4", "ab", 10, "u"), android.release)
         assertEquals(null, android.copy(kind = "web").release)
     }
 }

@@ -13,7 +13,7 @@ usage() {
   cat <<END
 Usage:
   ./live setup                                      prepare the machine (once; asks for the sudo password)
-  ./live deploy server|childapp|launcherapp|parentapp|ohanyan|all
+  ./live deploy server|childapp|parentapp|ohanyan|all
                                                     test, build and put online
   ./live rollback server|parentapp|ohanyan-parent|ohanyan-student
                                                     go back to the version before
@@ -174,9 +174,8 @@ deploy_ohanyan() {
 latest_release() { curl -fsS -m 10 -X POST -d "{\"app\":\"$1\",\"channel\":\"stable\"}" "https://$domain/rpc/release.latest" 2>/dev/null; }
 field() { sed -nE "s/.*\"$1\":\"?([^\",}]+).*/\1/p"; }
 
-# Builds, signs and publishes an Android app: child or launcher. Phones install
-# the launcher only if it is signed with the same key as the child app. The key's
-# password comes from GZOOK_KEYSTORE_PASSWORD, else from the file
+# Builds, signs and publishes an Android app: child, which holds the home screen
+# too. The key's password comes from GZOOK_KEYSTORE_PASSWORD, else from the file
 # GZOOK_KEYSTORE_PASSWORD_FILE, else it is asked for.
 deploy_androidapp() {
   local app=$1 keystore=${GZOOK_KEYSTORE:-$root/gzook-release.jks} sdk code name apk cert known=$root/android/signing-certificate.sha256
@@ -221,11 +220,7 @@ deploy_androidapp() {
       sudo -n -u gzook /opt/gzook/server/gzook-server release add -data /var/lib/gzook $upload && rm -r $upload"
   [[ $(curl -fsS "$(latest_release "$app" | field url)" | sha256sum | cut -d' ' -f1) == "$hash" ]] ||
     fail "The server offers something else than the new APK."
-  if [[ $app == child ]]; then
-    echo "childapp $name is online. The parent app now shows the setup code for new phones."
-  else
-    echo "${app}app $name is online. Phones install it the next time they connect."
-  fi
+  echo "${app}app $name is online. The parent app now shows the setup code for new phones."
 }
 
 rollback() {
@@ -248,9 +243,8 @@ case "${1:-} ${2:-}" in
   "deploy server") require_setup; deploy_server ;;
   "deploy parentapp") require_setup; deploy_parentapp ;;
   "deploy childapp") require_setup; deploy_androidapp child ;;
-  "deploy launcherapp") require_setup; deploy_androidapp launcher ;;
   "deploy ohanyan") require_setup; deploy_ohanyan ;;
-  "deploy all") require_setup; deploy_server; deploy_parentapp; deploy_ohanyan; deploy_androidapp child; deploy_androidapp launcher ;;
+  "deploy all") require_setup; deploy_server; deploy_parentapp; deploy_ohanyan; deploy_androidapp child ;;
   "rollback server") rollback server ;;
   "rollback parentapp") rollback app ;;
   "rollback ohanyan-parent") rollback ohanyan-parent ;;

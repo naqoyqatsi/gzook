@@ -3215,13 +3215,13 @@
         "result": {
           "apps": [
             {
-              "app": "launcher",
-              "name": "gzook launcher",
-              "description": "The child's home screen: the time, their favorite apps and when the phone is locked.",
+              "app": "child",
+              "name": "gzook",
+              "description": "Goes on the child's phone. It is their home screen, follows the family's rules and installs the other apps by itself.",
               "for": "child",
               "install": "mandatory",
               "kind": "android",
-              "url": "https://gzook.example.com/releases/launcher/1.apk",
+              "url": "https://gzook.example.com/releases/child/1.apk",
               "version_code": 1,
               "version_name": "1.0.0",
               "sha256": "60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752",

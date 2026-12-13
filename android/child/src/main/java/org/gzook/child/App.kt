@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import androidx.core.content.ContextCompat
 import java.util.concurrent.Executors
+import org.gzook.child.launcher.AppList
+import org.gzook.child.launcher.HomeStore
 
 class App : Application() {
     val store by lazy { Store(this) }
@@ -18,6 +20,8 @@ class App : Application() {
     val family by lazy { FamilyBook(store) }
     val listening by lazy { Listening(this) }
     val connection by lazy { Connection(this, store, apps, enforcer, installer, listening, asks, family) }
+    val home by lazy { HomeStore(this) }
+    val appList by lazy { AppList(this, home.iconPack) }
     private val worker = Executors.newSingleThreadExecutor()
 
     override fun onCreate() {
@@ -27,6 +31,7 @@ class App : Application() {
         worker.execute {
             noteVersion()
             Restrictions.apply(this)
+            installer.removeOldLauncher()
             enforcer.apply()
             ConnectionService.start(this)
         }

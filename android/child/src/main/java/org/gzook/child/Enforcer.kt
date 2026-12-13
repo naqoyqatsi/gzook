@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.time.Instant
 import java.time.ZoneId
+import org.gzook.child.launcher.ChildState
 
 /** The phone's mode and when it ends, or null if it never does. */
 data class Plan(val mode: Mode, val until: Instant?)
@@ -42,7 +43,7 @@ class Enforcer(private val context: Context, private val store: Store, private v
         }
         plan.until?.let { Alarms.setModeChange(context, it) } ?: Alarms.cancelModeChange(context)
         _plan.value = plan
-        StateProvider.changed(context)
+        ChildState.changed()
     }
 
     /** Forgets the rules and gives all apps back. */
@@ -56,7 +57,7 @@ class Enforcer(private val context: Context, private val store: Store, private v
         }
         Alarms.cancelModeChange(context)
         _plan.value = null
-        StateProvider.changed(context)
+        ChildState.changed()
     }
 
     private fun hide(managed: Set<String>, hidden: Set<String>) {

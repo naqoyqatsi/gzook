@@ -27,15 +27,37 @@
         tools:ignore="QueryAllPackagesPermission" />
     <!-- Installs the other gzook apps. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Removes an optional gzook app that the child took off the phone. -->
+    <!-- Removes an optional gzook app that the child took off the phone, and lets the child uninstall
+         an app from the home screen's menu. Android asks first. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
-    <!-- Held only by apps signed with gzook's key: the launcher reads the phone's mode, and gzook opens
-         the launcher's settings. -->
-    <permission
-        android:name="org.gzook.permission.STATE"
-        android:protectionLevel="signature" />
-    <uses-permission android:name="org.gzook.permission.STATE" />
+
+    <queries>
+        <!-- The apps on the home screen. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <!-- Icon packs, as IconPacks finds them. -->
+        <intent>
+            <action android:name="org.adw.launcher.THEMES" />
+        </intent>
+        <intent>
+            <action android:name="com.novalauncher.THEME" />
+        </intent>
+        <intent>
+            <action android:name="com.teslacoilsw.launcher.THEME" />
+        </intent>
+        <intent>
+            <action android:name="com.gau.go.launcherex.theme" />
+        </intent>
+        <intent>
+            <action android:name="com.anddoes.launcher.THEME" />
+        </intent>
+        <intent>
+            <action android:name="com.fede.launcher.THEME_ICONPACK" />
+        </intent>
+    </queries>
 
     <application
         android:name=".App"
@@ -47,15 +69,43 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Gzook">
 
+        <!-- gzook makes this the home screen, and the child can't choose another. -->
         <activity
-            android:name=".MainActivity"
+            android:name=".launcher.HomeActivity"
+            android:clearTaskOnLaunch="true"
+            android:excludeFromRecents="true"
             android:exported="true"
-            android:launchMode="singleTask">
+            android:launchMode="singleTask"
+            android:resumeWhilePausing="true"
+            android:stateNotNeeded="true"
+            android:theme="@style/Theme.Gzook.Wallpaper"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- Android opens it when an app, such as Chrome installing a web app, pins a shortcut. -->
+        <activity
+            android:name=".launcher.PinShortcutActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+            </intent-filter>
+        </activity>
+
+        <!-- The gzook hub, opened from the home screen. Its own task keeps it from coming back when
+             Home is pressed. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="org.gzook.child.hub" />
 
         <!-- Called by the setup wizard (Android 12 and later). -->
         <activity
@@ -87,12 +137,6 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Parental control: keeps the child's phone reachable for the parents" />
         </service>
-
-        <provider
-            android:name=".StateProvider"
-            android:authorities="org.gzook.child.state"
-            android:exported="true"
-            android:readPermission="org.gzook.permission.STATE" />
 
         <receiver
             android:name=".InstallReceiver"

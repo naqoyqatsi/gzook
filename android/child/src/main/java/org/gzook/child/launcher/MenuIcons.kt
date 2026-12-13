@@ -1,4 +1,4 @@
-package org.gzook.launcher
+package org.gzook.child.launcher
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor

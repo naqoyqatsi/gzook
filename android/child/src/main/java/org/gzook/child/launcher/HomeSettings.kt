@@ -1,9 +1,5 @@
-package org.gzook.launcher
+package org.gzook.child.launcher
 
-import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,49 +56,63 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.gzook.child.R
+import org.gzook.child.app
 import org.gzook.design.Card
 import org.gzook.design.ChoiceRow
-import org.gzook.design.GzookTheme
 import org.gzook.design.ListRow
 import org.gzook.design.Note
 import org.gzook.design.Screen
-import org.gzook.design.Section
 
-/** The home screen's settings: its theme, font, clock and icons, and the order of its apps. */
-class SettingsActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
-        super.onCreate(savedInstanceState)
-        setContent { GzookTheme { Settings(onBack = ::finish) } }
+/** The theme swatches; choosing one changes the home screen at once. */
+@Composable
+fun ThemeRow() {
+    val home = LocalContext.current.app.home
+    val theme by home.theme.collectAsStateWithLifecycle()
+    Row(
+        Modifier
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        for (option in themes) ThemeSwatch(option, option == theme) { home.setTheme(option) }
     }
 }
 
+/** The home screen's font and text size, such as "Fredoka · Large". */
 @Composable
-private fun Settings(onBack: () -> Unit) {
+fun lookSummary(): String {
+    val home = LocalContext.current.app.home
+    val font by home.font.collectAsStateWithLifecycle()
+    val textSize by home.textSize.collectAsStateWithLifecycle()
+    return "${stringResource(font.label)} · ${stringResource(textSize.label)}"
+}
+
+/** How many apps the home screen holds, such as "5 of 8". */
+@Composable
+fun homeAppsSummary(): String {
+    val app = LocalContext.current.app
+    val loaded by remember { app.appList.apps() }.collectAsStateWithLifecycle(null)
+    val favorites by app.home.favorites.collectAsStateWithLifecycle()
+    val count = loaded?.let { list -> favorites.count { id -> list.any { it.id == id } } } ?: favorites.size
+    return stringResource(R.string.home_apps_count, count, MAX_FAVORITES)
+}
+
+private val clocks = mapOf(TimeFormat.SYSTEM to R.string.clock_system, TimeFormat.H24 to R.string.clock_24, TimeFormat.H12 to R.string.clock_12)
+
+/** The home screen's font, text size, clock and icons. */
+@Composable
+fun LookPage(onBack: () -> Unit) {
     val context = LocalContext.current
-    val home = context.launcher.home
-    val loaded by remember { context.launcher.appList.apps() }.collectAsStateWithLifecycle(emptyList())
-    val names by home.names.collectAsStateWithLifecycle()
-    val apps = remember(loaded, names) { withNames(loaded, names, { it.id }, { it.label }) { app, name -> app.copy(label = name) } }
-    val favorites by home.favorites.collectAsStateWithLifecycle()
+    val home = context.app.home
+    val loaded by remember { context.app.appList.apps() }.collectAsStateWithLifecycle(emptyList())
     val timeFormat by home.timeFormat.collectAsStateWithLifecycle()
-    val theme by home.theme.collectAsStateWithLifecycle()
     val showIcons by home.showIcons.collectAsStateWithLifecycle()
     val iconPack by home.iconPack.collectAsStateWithLifecycle()
     val font by home.font.collectAsStateWithLifecycle()
     val textSize by home.textSize.collectAsStateWithLifecycle()
-    val iconPacks = remember(apps) { context.launcher.appList.iconPacks.installed() }
-    Screen(stringResource(R.string.settings), onBack, stringResource(R.string.back)) {
-        Section(stringResource(R.string.settings_theme))
-        Row(
-            Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            for (option in themes) ThemeSwatch(option, option == theme) { home.setTheme(option) }
-        }
-        Section(stringResource(R.string.settings_look))
+    val iconPacks = remember(loaded) { context.app.appList.iconPacks.installed() }
+    Screen(stringResource(R.string.settings_look), onBack, stringResource(R.string.back)) {
         Card {
             ChoiceRow(stringResource(R.string.settings_font), stringResource(font.label), LauncherFont.entries, font, home::setFont) {
                 Text(stringResource(it.label), fontFamily = it.family, fontSize = 20.sp)
@@ -110,7 +120,6 @@ private fun Settings(onBack: () -> Unit) {
             ChoiceRow(stringResource(R.string.settings_text_size), stringResource(textSize.label), TextSize.entries, textSize, home::setTextSize) {
                 Text(stringResource(it.label), fontFamily = font.family, fontSize = 18.sp * it.scale)
             }
-            val clocks = listOf(TimeFormat.SYSTEM to R.string.clock_system, TimeFormat.H24 to R.string.clock_24, TimeFormat.H12 to R.string.clock_12).toMap()
             ChoiceRow(stringResource(R.string.settings_clock), stringResource(clocks.getValue(timeFormat)), clocks.keys.toList(), timeFormat, home::setTimeFormat) {
                 Text(stringResource(clocks.getValue(it)), style = MaterialTheme.typography.bodyLarge)
             }
@@ -131,9 +140,20 @@ private fun Settings(onBack: () -> Unit) {
                 }
             }
         }
-        Section(stringResource(R.string.settings_apps))
+    }
+}
+
+/** The apps on the home screen, to reorder or take off. */
+@Composable
+fun HomeAppsPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val home = context.app.home
+    val loaded by remember { context.app.appList.apps() }.collectAsStateWithLifecycle(emptyList())
+    val names by home.names.collectAsStateWithLifecycle()
+    val apps = remember(loaded, names) { withNames(loaded, names, { it.id }, { it.label }) { app, name -> app.copy(label = name) } }
+    val favorites by home.favorites.collectAsStateWithLifecycle()
+    Screen(stringResource(R.string.settings_apps), onBack, stringResource(R.string.back)) {
         val shown = favorites.mapNotNull { id -> apps.firstOrNull { it.id == id } }
-        if (shown.isEmpty()) Note(stringResource(R.string.settings_apps_empty))
         if (shown.isNotEmpty()) {
             HomeApps(
                 shown,
@@ -141,12 +161,7 @@ private fun Settings(onBack: () -> Unit) {
                 onRemove = { app -> home.setFavorites(favorites - app.id) },
             )
         }
-        context.packageManager.getLaunchIntentForPackage(GZOOK)?.let { intent ->
-            Spacer(Modifier.height(16.dp))
-            Card {
-                ListRow(stringResource(R.string.settings_gzook), onClick = { context.startActivity(intent) })
-            }
-        }
+        Note(stringResource(R.string.settings_apps_empty))
     }
 }
 
@@ -278,5 +293,3 @@ private fun ThemeSwatch(theme: LauncherTheme, selected: Boolean, onSelect: () ->
         Text(stringResource(theme.name), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
     }
 }
-
-private const val GZOOK = "org.gzook.child"

@@ -1,4 +1,4 @@
-package org.gzook.launcher
+package org.gzook.child.launcher
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

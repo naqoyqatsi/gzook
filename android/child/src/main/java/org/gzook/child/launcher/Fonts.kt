@@ -1,4 +1,4 @@
-package org.gzook.launcher
+package org.gzook.child.launcher
 
 import android.graphics.Typeface
 import androidx.annotation.FontRes
@@ -8,6 +8,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import org.gzook.child.R
 
 /**
  * The fonts the home screen and the app list can use. All but the system's are bundled under the

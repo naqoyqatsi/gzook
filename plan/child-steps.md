@@ -5,10 +5,11 @@
 2. **Setup (done, except on a real phone):** setup by QR code, the APK download,
    and giving the phone back when it is removed or can't join.
 3. **First release (done):** `./live deploy childapp`.
-4. **Screens and launcher (done, except on a real phone):** gzook's own screens
-   (mode, messages, preferences, gzook apps, About). The launcher is a separate APK
-   that the child app installs from the catalog (`app.list`) and makes the home screen for
-   good. `./live deploy launcherapp` publishes it. To check on a real phone: that
+4. **Screens and launcher (done, except on a real phone):** the child app is the
+   home screen, and makes itself the home screen for good. Touching and holding the
+   home screen opens the gzook hub: the mode, Ask, the home screen's theme, look and
+   apps, messages, family, gzook apps, notifications and About. The launcher was a
+   separate APK before; the child app uninstalls it. To check on a real phone: that
    Settings can't switch the home app (on Xiaomi too).
 5. **Reports and commands:** app usage, relayed notifications, uninstalling apps.
 6. **Listening (done, except on a real phone):** WebRTC (`stream-webrtc-android`)
@@ -22,7 +23,7 @@
    Owner, itself last. It removes an optional app the child took off. The child gets a
    notification and a message.
 8. **Requests (in progress):** the child asks for bonus time, an app or anything
-   else from gzook's Ask page, which the launcher opens from the phone's mode. The
+   else from gzook's Ask page, which the home screen opens from the phone's mode. The
    child gets a notification and a message with each answer.
 9. **Battery test (postponed):** S14 in `requirements.md`, on a Xiaomi and one other
    phone. It decides the keepalive interval, which is 5 minutes until then.
