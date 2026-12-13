@@ -44,13 +44,15 @@ fun isCheckDue(lastCheck: Long?, now: Instant): Boolean =
 fun installOrder(releases: List<Release>, self: String): List<Release> = releases.sortedBy { gzookPackage(it.app) == self }
 
 /**
- * Installs every gzook app that the server offers and keeps it up to date, gzook itself included.
- * Installs without asking only as Device Owner.
+ * Installs the gzook apps this phone should have and keeps them up to date, gzook itself included:
+ * every mandatory Android app for a child, and the optional ones the child added. Removes an optional
+ * app the child took off again. Installs without asking only as Device Owner.
  */
 class Installer(private val context: Context, private val store: Store) {
     /** What happens to an app that isn't up to date. */
     sealed interface Progress {
         data object Installing : Progress
+        data object Removing : Progress
         data class Failed(val reason: String) : Progress
     }
 
@@ -67,15 +69,19 @@ class Installer(private val context: Context, private val store: Store) {
     private val packages = context.packageManager
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
-    private val _offered = MutableStateFlow<List<Release>>(emptyList())
+    private val _offered = MutableStateFlow(store.catalog.orEmpty().filter { it.forChild })
+    private val _chosen = MutableStateFlow(store.chosenApps)
     private val _progress = MutableStateFlow<Map<String, Progress>>(emptyMap())
     private val _state = MutableStateFlow<CheckState>(CheckState.Idle(lastChecked()))
     private val results = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
 
     val state: StateFlow<CheckState> = _state.asStateFlow()
 
-    /** The apps the server offered at the last check. */
-    val offered: StateFlow<List<Release>> = _offered.asStateFlow()
+    /** The apps for a child that the server offered at the last check. */
+    val offered: StateFlow<List<CatalogApp>> = _offered.asStateFlow()
+
+    /** The optional apps the child added. */
+    val chosen: StateFlow<Set<String>> = _chosen.asStateFlow()
 
     /** By package name. An app that isn't here is installed or waits for the next check. */
     val progress: StateFlow<Map<String, Progress>> = _progress.asStateFlow()
@@ -106,6 +112,23 @@ class Installer(private val context: Context, private val store: Store) {
         }
     }
 
+    /**
+     * Adds an optional app to the phone or takes it off. The launcher shows a web app at once; an
+     * Android app is installed or removed by a check that starts when the running one is over.
+     */
+    fun choose(app: String, on: Boolean) {
+        val chosen = if (on) store.chosenApps + app else store.chosenApps - app
+        store.chosenApps = chosen
+        _chosen.value = chosen
+        StateProvider.changed(context)
+        if (_offered.value.firstOrNull { it.app == app }?.web == false) {
+            scope.launch {
+                job?.join()
+                check(manual = true)
+            }
+        }
+    }
+
     private fun lastChecked(): Instant? = store.lastUpdateCheck?.let(Instant::ofEpochSecond)
 
     /** An installed package, or null. */
@@ -113,9 +136,31 @@ class Installer(private val context: Context, private val store: Store) {
         runCatching { packages.getPackageInfo(packageName, 0) }.getOrNull()
 
     private suspend fun update(api: Api) {
-        val releases = api.releases()
-        _offered.value = releases
-        val owner = context.getSystemService(DevicePolicyManager::class.java).isDeviceOwnerApp(context.packageName)
+        val catalog = api.apps()
+        store.catalog = catalog
+        _offered.value = catalog.filter { it.forChild }
+        StateProvider.changed(context)
+        val chosen = store.chosenApps
+        val policy = context.getSystemService(DevicePolicyManager::class.java)
+        val owner = policy.isDeviceOwnerApp(context.packageName)
+        for (app in catalog.filter { it.forChild && it.optional && it.release != null && it.app !in chosen }) {
+            val name = gzookPackage(app.app)
+            if (installedVersion(name) == null) {
+                setProgress(name, null)
+                continue
+            }
+            if (!owner) {
+                setProgress(name, Progress.Failed("gzook isn't Device Owner"))
+                continue
+            }
+            setProgress(name, Progress.Removing)
+            // Restrictions.apply keeps every gzook app from being uninstalled.
+            policy.setUninstallBlocked(AdminReceiver.component(context), name, false)
+            val result = CompletableDeferred<Unit>().also { results[name] = it }
+            packages.packageInstaller.uninstall(name, InstallReceiver.target(context, name, null, "", updating = false, removing = true).intentSender)
+            if (withTimeoutOrNull(INSTALL_TIMEOUT.toMillis()) { result.await() } == null) Log.w(TAG, "No result for removing $name yet")
+        }
+        val releases = appsForPhone(catalog, chosen).mapNotNull { it.release }
         for (release in installOrder(releases, context.packageName)) {
             val name = gzookPackage(release.app)
             val installed = installedVersion(name)
@@ -168,11 +213,11 @@ class Installer(private val context: Context, private val store: Store) {
                 file.inputStream().use { it.copyTo(out) }
                 session.fsync(out)
             }
-            session.commit(InstallReceiver.target(context, name, file, version, updating).intentSender)
+            session.commit(InstallReceiver.target(context, name, file, version, updating, removing = false).intentSender)
         }
     }
 
-    /** Called by [InstallReceiver] when Android has installed an app or refused to. */
+    /** Called by [InstallReceiver] when Android has installed or removed an app, or refused to. */
     fun finished(name: String, error: String?) {
         setProgress(name, error?.let { Progress.Failed(it) })
         results.remove(name)?.complete(Unit)
@@ -187,25 +232,26 @@ class Installer(private val context: Context, private val store: Store) {
     }
 }
 
-/** Receives the result of an installation. */
+/** Receives the result of an installation or a removal. */
 class InstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val name = intent.getStringExtra(EXTRA_NAME) ?: return
         intent.getStringExtra(EXTRA_FILE)?.let { File(it).delete() }
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         val app = context.app
+        val removing = intent.getBooleanExtra(EXTRA_REMOVING, false)
         if (status == PackageInstaller.STATUS_SUCCESS) {
-            Log.i(TAG, "Installed $name")
+            Log.i(TAG, if (removing) "Removed $name" else "Installed $name")
             app.installer.finished(name, null)
             // gzook tells about its own update when it starts again, see App.noteVersion.
-            if (name != context.packageName) {
+            if (name != context.packageName && !removing) {
                 Notifications.showUpdated(
                     context, app.apps.label(name), intent.getStringExtra(EXTRA_VERSION).orEmpty(), intent.getBooleanExtra(EXTRA_UPDATING, true),
                 )
             }
         } else {
             val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "status $status"
-            Log.w(TAG, "Android didn't install $name: $message")
+            Log.w(TAG, "Android didn't ${if (removing) "remove" else "install"} $name: $message")
             app.installer.finished(name, message)
         }
     }
@@ -216,16 +262,18 @@ class InstallReceiver : BroadcastReceiver() {
         private const val EXTRA_FILE = "file"
         private const val EXTRA_VERSION = "version"
         private const val EXTRA_UPDATING = "updating"
+        private const val EXTRA_REMOVING = "removing"
 
         /** Android adds the result to this intent, so it must be mutable. */
-        fun target(context: Context, name: String, file: File, version: String, updating: Boolean): PendingIntent = PendingIntent.getBroadcast(
+        fun target(context: Context, name: String, file: File?, version: String, updating: Boolean, removing: Boolean): PendingIntent = PendingIntent.getBroadcast(
             context,
             name.hashCode(),
             Intent(context, InstallReceiver::class.java)
                 .putExtra(EXTRA_NAME, name)
-                .putExtra(EXTRA_FILE, file.path)
+                .putExtra(EXTRA_FILE, file?.path)
                 .putExtra(EXTRA_VERSION, version)
-                .putExtra(EXTRA_UPDATING, updating),
+                .putExtra(EXTRA_UPDATING, updating)
+                .putExtra(EXTRA_REMOVING, removing),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
         )
     }

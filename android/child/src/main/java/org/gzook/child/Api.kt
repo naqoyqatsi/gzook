@@ -70,8 +70,8 @@ class Api(val server: String) {
     /** The requests of this child from the last 7 days, oldest first. */
     suspend fun asks(): List<Ask> = call<_, AskList>("request.list", Empty()).requests
 
-    /** The latest version of each gzook app. Needs no login. */
-    suspend fun releases(): List<Release> = call<_, ReleaseList>("release.list", ReleaseListParams("stable")).apps
+    /** Every app gzook offers, for the child and for parents. Needs no login. */
+    suspend fun apps(): List<CatalogApp> = call<_, AppList>("app.list", AppListParams("stable")).apps
 
     /** Saves what [url] holds in [file] and returns its SHA-256 in hex. */
     suspend fun download(url: String, file: File): String = withContext(Dispatchers.IO) {

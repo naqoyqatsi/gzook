@@ -537,6 +537,8 @@ func TestReleases(t *testing.T) {
 	latest := obj{"app": "child", "channel": "stable"}
 	d.fails("release.latest", latest, 404, "not_found")
 	f.equal(len(d.ok("release.list", obj{"channel": "stable"})["apps"].([]any)), 0)
+	// The Android apps wait for a release, the web apps don't.
+	f.equal(len(d.ok("app.list", obj{"channel": "stable"})["apps"].([]any)), 3)
 
 	apk := []byte("an APK")
 	if err := os.WriteFile(filepath.Join(f.server.cfg.DataDir, "a.apk"), apk, 0o600); err != nil {
@@ -567,6 +569,24 @@ func TestReleases(t *testing.T) {
 	f.equal(apps[0].(map[string]any)["app"], "child")
 	f.equal(apps[0].(map[string]any)["url"], testURL+"/releases/child/2.apk")
 	f.equal(apps[1].(map[string]any)["url"], testURL+"/releases/launcher/5.apk")
+
+	catalog := d.ok("app.list", obj{"channel": "stable"})["apps"].([]any)
+	byID := map[string]map[string]any{}
+	for _, a := range catalog {
+		byID[a.(map[string]any)["app"].(string)] = a.(map[string]any)
+	}
+	f.equal(len(byID), 5)
+	f.equal(byID["launcher"]["url"], testURL+"/releases/launcher/5.apk")
+	f.equal(byID["launcher"]["install"], "mandatory")
+	f.equal(byID["child"]["version_code"], float64(2))
+	f.equal(byID["ohanyan-student"]["url"], "https://ohanyan-student.gzook.test/")
+	f.equal(byID["ohanyan-student"]["for"], "child")
+	f.equal(byID["ohanyan-student"]["install"], "optional")
+	f.equal(byID["ohanyan-parent"]["url"], "https://ohanyan-parent.gzook.test/")
+	f.equal(byID["parent"]["url"], testURL+"/")
+	if _, ok := byID["parent"]["install"]; ok {
+		t.Error("a parent's app has an install flag")
+	}
 
 	get := func(path string) (int, string) {
 		res, err := http.Get(f.url + path)

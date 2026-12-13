@@ -99,10 +99,44 @@ data class InstalledApp(
 )
 
 @Serializable
-data class ReleaseListParams(val channel: String)
+data class AppListParams(val channel: String)
 
 @Serializable
-data class ReleaseList(val apps: List<Release>)
+data class AppList(val apps: List<CatalogApp>)
+
+/**
+ * An app gzook offers. [audience] is `child`, `parent` or `both`; [install] is `mandatory` or
+ * `optional` for an app a child uses. [kind] is `android`, with the release fields, or `web`, with the
+ * app's address in [url].
+ */
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+data class CatalogApp(
+    val app: String,
+    val name: String,
+    val description: String,
+    @SerialName("for") val audience: String,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val install: String? = null,
+    val kind: String,
+    val url: String,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) @SerialName("version_code") val versionCode: Long? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) @SerialName("version_name") val versionName: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val sha256: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val size: Long? = null,
+) {
+    val forChild: Boolean get() = audience != "parent"
+    val optional: Boolean get() = install == "optional"
+    val web: Boolean get() = kind == "web"
+
+    /** The latest version of an Android app, null for a web app. */
+    val release: Release?
+        get() = if (kind != "android" || versionCode == null || versionName == null || sha256 == null || size == null) null
+        else Release(app, versionCode, versionName, sha256, size, url)
+}
+
+/** The apps a child uses on this phone: the mandatory ones and the optional ones in [chosen]. */
+fun appsForPhone(apps: List<CatalogApp>, chosen: Set<String>): List<CatalogApp> =
+    apps.filter { it.forChild && (!it.optional || it.app in chosen) }
 
 /** The latest version of a gzook app. [app] is its short name, such as `launcher`. */
 @Serializable

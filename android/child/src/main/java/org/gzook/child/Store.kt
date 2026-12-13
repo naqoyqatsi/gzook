@@ -52,6 +52,16 @@ class Store(context: Context) {
         get() = read("last_update_check")
         set(value) = write("last_update_check", value)
 
+    /** The apps gzook offered at the last check. */
+    var catalog: List<CatalogApp>?
+        get() = read("catalog")
+        set(value) = write("catalog", value)
+
+    /** The optional apps the child added to the phone. */
+    var chosenApps: Set<String>
+        get() = read("chosen_apps") ?: emptySet()
+        set(value) = write("chosen_apps", value)
+
     /** The version code gzook last ran as. */
     var lastVersion: Long?
         get() = read("last_version")

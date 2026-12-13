@@ -48,12 +48,16 @@ func (s *Server) releaseList(ctx context.Context, _ *store.Caller, p struct {
 func (s *Server) describeRelease(r store.Release, withApp bool) map[string]any {
 	out := map[string]any{
 		"version_code": r.VersionCode, "version_name": r.VersionName, "sha256": hex.EncodeToString(r.SHA256), "size": r.Size,
-		"url": fmt.Sprintf("%s/releases/%s/%d.apk", s.cfg.PublicURL, r.App, r.VersionCode),
+		"url": s.releaseURL(r),
 	}
 	if withApp {
 		out["app"] = r.App
 	}
 	return out
+}
+
+func (s *Server) releaseURL(r store.Release) string {
+	return fmt.Sprintf("%s/releases/%s/%d.apk", s.cfg.PublicURL, r.App, r.VersionCode)
 }
 
 // serveRelease sends an APK. Its address contains the version, so the content

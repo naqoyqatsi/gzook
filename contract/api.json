@@ -3066,6 +3066,134 @@
           ]
         }
       }
+    },
+    "app.list": {
+      "who": "public",
+      "params": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "enum": [
+              "stable"
+            ]
+          }
+        },
+        "required": [
+          "channel"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "app": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "for": {
+                  "enum": [
+                    "child",
+                    "parent",
+                    "both"
+                  ]
+                },
+                "install": {
+                  "enum": [
+                    "mandatory",
+                    "optional"
+                  ]
+                },
+                "kind": {
+                  "enum": [
+                    "android",
+                    "web"
+                  ]
+                },
+                "url": {
+                  "type": "string"
+                },
+                "version_code": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "version_name": {
+                  "type": "string"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "size": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "app",
+                "name",
+                "description",
+                "for",
+                "kind",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "apps"
+        ],
+        "additionalProperties": false
+      },
+      "example": {
+        "params": {
+          "channel": "stable"
+        },
+        "result": {
+          "apps": [
+            {
+              "app": "launcher",
+              "name": "gzook launcher",
+              "description": "The child's home screen: the time, their favorite apps and when the phone is locked.",
+              "for": "child",
+              "install": "mandatory",
+              "kind": "android",
+              "url": "https://gzook.example.com/releases/launcher/1.apk",
+              "version_code": 1,
+              "version_name": "1.0.0",
+              "sha256": "60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752",
+              "size": 5120394
+            },
+            {
+              "app": "ohanyan-student",
+              "name": "Ohanyan's Student",
+              "description": "Schedule, homework, marks and absences from the Ohanyan Educational Complex portal, for a student.",
+              "for": "child",
+              "install": "optional",
+              "kind": "web",
+              "url": "https://ohanyan-student.gzook.example.com/"
+            },
+            {
+              "app": "ohanyan-parent",
+              "name": "Ohanyan's Parent",
+              "description": "Schedule, homework, marks and absences of every child at the Ohanyan Educational Complex.",
+              "for": "parent",
+              "kind": "web",
+              "url": "https://ohanyan-parent.gzook.example.com/"
+            }
+          ]
+        }
+      }
     }
   },
   "events": {

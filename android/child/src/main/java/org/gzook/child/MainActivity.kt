@@ -216,23 +216,39 @@ private fun AppsPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val installer = context.app.installer
     val offered by installer.offered.collectAsStateWithLifecycle()
+    val chosen by installer.chosen.collectAsStateWithLifecycle()
     val progress by installer.progress.collectAsStateWithLifecycle()
     val state by installer.state.collectAsStateWithLifecycle()
     Screen(stringResource(R.string.apps), onBack, stringResource(R.string.app_name)) {
         Note(stringResource(R.string.apps_intro))
-        val others = offered.filter { gzookPackage(it.app) != context.packageName }
         val self = offered.firstOrNull { gzookPackage(it.app) == context.packageName }
+        val mandatory = offered.filter { !it.optional && it != self }
+        val optional = offered.filter { it.optional }
         Card {
             val selfState = when (val p = progress[context.packageName]) {
                 Installer.Progress.Installing -> stringResource(R.string.apps_this_app_installing, self?.versionName.orEmpty())
                 is Installer.Progress.Failed -> stringResource(R.string.apps_failed, p.reason)
-                null -> stringResource(R.string.apps_this_app, BuildConfig.VERSION_NAME)
+                else -> stringResource(R.string.apps_this_app, BuildConfig.VERSION_NAME)
             }
             ListRow(stringResource(R.string.app_name), selfState)
-            AppRows(others, installer, progress)
+            for (app in mandatory) ListRow(app.name, appState(app, installer, progress))
         }
-        if (others.isEmpty() && offered.isNotEmpty()) {
+        if (mandatory.isEmpty() && optional.isEmpty() && offered.isNotEmpty()) {
             Note(stringResource(R.string.apps_none))
+        }
+        if (optional.isNotEmpty()) {
+            Section(stringResource(R.string.apps_optional))
+            Note(stringResource(R.string.apps_optional_body))
+            Card {
+                for (app in optional) {
+                    val on = app.app in chosen
+                    ListRow(app.name, if (on) appState(app, installer, progress) else app.description, trailing = {
+                        TextButton(onClick = { installer.choose(app.app, !on) }) {
+                            Text(stringResource(if (on) R.string.apps_remove else R.string.apps_add))
+                        }
+                    })
+                }
+            }
         }
         Note(
             when (val s = state) {
@@ -253,28 +269,22 @@ private fun AppsPage(onBack: () -> Unit) {
     }
 }
 
+/** How an app on the phone is: a web app is on the home screen, an Android app has a version. */
 @Composable
-private fun AppRows(others: List<Release>, installer: Installer, progress: Map<String, Installer.Progress>) {
-    for (release in others) {
-        val name = gzookPackage(release.app)
-        val installed = installer.installedVersion(name)
-        val state = when (val p = progress[name]) {
-            Installer.Progress.Installing -> stringResource(R.string.apps_installing, release.versionName)
-            is Installer.Progress.Failed -> stringResource(R.string.apps_failed, p.reason)
-            null -> if (installed != null && installed.longVersionCode >= release.versionCode) {
-                stringResource(R.string.apps_current, installed.versionName.orEmpty())
-            } else {
-                stringResource(R.string.apps_waiting, release.versionName)
-            }
+private fun appState(app: CatalogApp, installer: Installer, progress: Map<String, Installer.Progress>): String {
+    val release = app.release ?: return stringResource(R.string.apps_web)
+    val name = gzookPackage(release.app)
+    val installed = installer.installedVersion(name)
+    return when (val p = progress[name]) {
+        Installer.Progress.Installing -> stringResource(R.string.apps_installing, release.versionName)
+        Installer.Progress.Removing -> stringResource(R.string.apps_removing)
+        is Installer.Progress.Failed -> stringResource(R.string.apps_failed, p.reason)
+        null -> if (installed != null && installed.longVersionCode >= release.versionCode) {
+            stringResource(R.string.apps_current, installed.versionName.orEmpty())
+        } else {
+            stringResource(R.string.apps_waiting, release.versionName)
         }
-        ListRow(appName(release.app), state)
     }
-}
-
-@Composable
-private fun appName(app: String) = when (app) {
-    "launcher" -> stringResource(R.string.app_launcher)
-    else -> app
 }
 
 @Composable

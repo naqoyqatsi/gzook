@@ -27,6 +27,8 @@
         tools:ignore="QueryAllPackagesPermission" />
     <!-- Installs the other gzook apps. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Removes an optional gzook app that the child took off the phone. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <!-- Held only by apps signed with gzook's key: the launcher reads the phone's mode, and gzook opens
          the launcher's settings. -->

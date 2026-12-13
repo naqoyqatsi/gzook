@@ -7,7 +7,7 @@
 3. **First release (done):** `./live deploy childapp`.
 4. **Screens and launcher (done, except on a real phone):** gzook's own screens
    (mode, messages, preferences, gzook apps, About). The launcher is a separate APK
-   that the child app installs from `release.list` and makes the home screen for
+   that the child app installs from the catalog (`app.list`) and makes the home screen for
    good. `./live deploy launcherapp` publishes it. To check on a real phone: that
    Settings can't switch the home app (on Xiaomi too), and that installing works
    with `DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY`, which debug builds leave out.
@@ -17,9 +17,10 @@
    for as long as it lasts and a message afterwards. gzook grants itself the
    microphone as Device Owner. To check on the Xiaomi (Android 14): that the
    service may start while gzook isn't on screen (C13).
-7. **Updates (done, except on a real phone):** the child app checks
-   `release.list` every hour and on "Check for updates", and installs new versions
-   of every gzook app silently as Device Owner, itself last. The child gets a
+7. **Updates (done, except on a real phone):** the child app checks `app.list`
+   every hour and on "Check for updates", and installs new versions of the
+   mandatory gzook apps and the optional ones the child added silently as Device
+   Owner, itself last. It removes an optional app the child took off. The child gets a
    notification and a message.
 8. **Requests (in progress):** the child asks for bonus time, an app or anything
    else from gzook's Ask page, which the launcher opens from the phone's mode. The

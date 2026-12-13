@@ -6,8 +6,11 @@
 | `launcher` | gzook launcher, the child's home screen: the clock and the mode above a torn edge, up to 8 favorite apps below it, and all apps with the most used first. The child chooses the theme, font, text size and whether icons show. |
 | `design` | The look both apps share: plain colors that follow the system's dark mode. |
 
-The child app installs every app the server offers (`release.list`), itself included,
-but only an app signed with its own key. It checks every hour, and its gzook apps
+The child app reads the server's catalog (`app.list`) and installs every mandatory
+Android app for a child, itself included, but only an app signed with its own key.
+Its gzook apps screen lists the optional apps, which the child adds or removes: an
+Android app is installed or removed, and a web app shows in the launcher as an icon
+that opens its address in the browser. It checks every hour, and the gzook apps
 screen has a "Check for updates" button. After an install, a notification and the
 Messages screen tell the child what was updated. It makes the launcher the home
 screen, so that it can't be changed in Settings, and blocks uninstalling it. The

@@ -10,6 +10,12 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- The browser, which opens gzook's web apps. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
         <!-- Icon packs, as IconPacks finds them. -->
         <intent>
             <action android:name="org.adw.launcher.THEMES" />

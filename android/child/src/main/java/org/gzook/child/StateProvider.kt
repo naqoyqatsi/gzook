@@ -13,12 +13,22 @@ import java.time.ZoneId
  * Tells the gzook launcher whether the phone is in a family, its mode and until when. Only apps
  * signed with gzook's key may read it. One row: `joined` (0 or 1), `mode` (`locked`, `unlocked` or
  * null before the first rules) and `until` (a Unix time in seconds, or null).
+ *
+ * [WEB_APPS] lists the web apps for the home screen: the mandatory ones for a child and the optional
+ * ones the child added, one row each with `app`, `name` and `url`.
  */
 class StateProvider : ContentProvider() {
     override fun onCreate() = true
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, sortOrder: String?): Cursor {
         val store = context!!.app.store
+        if (uri.path == WEB_APPS.path) {
+            return MatrixCursor(arrayOf("app", "name", "url")).apply {
+                for (app in appsForPhone(store.catalog.orEmpty(), store.chosenApps).filter { it.web }) {
+                    addRow(arrayOf<Any?>(app.app, app.name, app.url))
+                }
+            }
+        }
         val now = Instant.now()
         val timeline = store.rules?.let { Timeline(it, ZoneId.systemDefault()) }
         return MatrixCursor(arrayOf("joined", "mode", "until")).apply {
@@ -38,8 +48,9 @@ class StateProvider : ContentProvider() {
 
     companion object {
         val URI: Uri = Uri.parse("content://org.gzook.child.state/")
+        val WEB_APPS: Uri = Uri.parse("content://org.gzook.child.state/webapps")
 
-        /** Tells readers to read again. */
+        /** Tells readers to read again, of the web apps too. */
         fun changed(context: Context) = context.contentResolver.notifyChange(URI, null)
     }
 }
