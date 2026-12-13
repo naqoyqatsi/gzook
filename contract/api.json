@@ -1185,7 +1185,7 @@
       }
     },
     "family.get": {
-      "who": "parent",
+      "who": "any",
       "params": {
         "type": "object",
         "properties": {},
@@ -1236,7 +1236,8 @@
             }
           ]
         }
-      }
+      },
+      "description": "A child device gets null for last_seen_at and last_status."
     },
     "family.rename": {
       "who": "admin",

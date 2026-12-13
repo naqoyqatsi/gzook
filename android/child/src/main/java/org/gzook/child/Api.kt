@@ -59,6 +59,8 @@ class Api(val server: String) {
         call<_, Empty>("listen.stop", ListenStopParams(listenId, reason))
     }
 
+    suspend fun family(): Family = call("family.get", Empty())
+
     suspend fun ask(params: AskParams): Ask = call("request.create", params)
 
     suspend fun cancelAsk(id: String) {

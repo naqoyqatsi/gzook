@@ -337,6 +337,19 @@ func TestRoles(t *testing.T) {
 		}
 	}
 	p.ok("rules.setAppMode", obj{"device_id": c.id, "rules_version": 1, "package": "com.a", "mode": "blocked"})
+
+	// A child sees who is in the family and their devices, but not their status.
+	c.ok("report.status", obj{"status": obj{"battery": 50, "charging": nil, "network": nil, "app_version": nil, "time_zone": nil}})
+	family := c.ok("family.get", obj{})
+	f.equal(len(family["members"].([]any)), 3)
+	f.equal(len(family["devices"].([]any)), 3)
+	for _, d := range family["devices"].([]any) {
+		f.equal([]any{d.(obj)["last_seen_at"], d.(obj)["last_status"]}, []any{nil, nil})
+	}
+	s := c.connect().ready()
+	a.ok("member.add", obj{"name": "Max", "role": "child"})
+	f.equal(s.next()["change"], "member_added")
+
 	c.ok("rules.get", obj{"device_id": c.id})
 	other := a.enroll(c.member)
 	c.fails("rules.get", obj{"device_id": other.id}, 404, "not_found")
@@ -632,6 +645,7 @@ func TestEvents(t *testing.T) {
 	a.fails("family.delete", obj{"family_name": "Wrong"}, 400, "invalid_params")
 	a.ok("family.delete", obj{"family_name": "Smith"})
 	f.equal(parents.next()["change"], "family_deleted")
+	f.equal(child.next()["change"], "family_deleted")
 	parents.closed(closeLoggedOut)
 	child.closed(closeLoggedOut)
 	a.fails("family.get", obj{}, 401, "unauthenticated")

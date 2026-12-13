@@ -48,7 +48,7 @@ import org.gzook.design.Screen
 import org.gzook.design.Section
 import java.time.Instant
 
-private enum class Page { HOME, ASK, MESSAGES, PREFERENCES, APPS, ABOUT, SCAN }
+private enum class Page { HOME, ASK, FAMILY, MESSAGES, PREFERENCES, APPS, ABOUT, SCAN }
 
 /** gzook's own screens: the phone's mode, gzook's messages, preferences, the gzook apps and About. */
 class MainActivity : ComponentActivity() {
@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
                 when (page) {
                     Page.HOME -> HomePage { page = it }
                     Page.ASK -> AskPage(home)
+                    Page.FAMILY -> FamilyPage(home)
                     Page.MESSAGES -> MessagesPage(home)
                     Page.PREFERENCES -> PreferencesPage(home)
                     Page.APPS -> AppsPage(home)
@@ -132,6 +133,15 @@ private fun HomePage(open: (Page) -> Unit) {
                 messages.firstOrNull()?.title ?: stringResource(R.string.messages_none),
                 onClick = { open(Page.MESSAGES) },
             )
+            if (joined) {
+                val family by app.family.family.collectAsStateWithLifecycle()
+                ListRow(
+                    stringResource(R.string.family),
+                    family?.let { pluralStringResource(R.plurals.family_count, it.members.size, it.name, it.members.size) }
+                        ?: stringResource(R.string.family_waiting),
+                    onClick = { open(Page.FAMILY) },
+                )
+            }
             ListRow(stringResource(R.string.preferences), stringResource(R.string.preferences_body), onClick = { open(Page.PREFERENCES) })
             ListRow(stringResource(R.string.apps), stringResource(R.string.apps_body), onClick = { open(Page.APPS) })
             ListRow(stringResource(R.string.about), stringResource(R.string.about_body, BuildConfig.VERSION_NAME), onClick = { open(Page.ABOUT) })

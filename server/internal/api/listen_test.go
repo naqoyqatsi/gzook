@@ -105,7 +105,13 @@ func TestRemovedParentStopsListening(t *testing.T) {
 	kim.ok("listen.start", obj{"listen_id": listenID, "device_id": c.id})
 	child.next()
 	a.ok("member.remove", obj{"member_id": kim.member})
-	f.equal(child.next()["reason"], "device_removed")
+	events := map[string]any{}
+	for range 2 {
+		e := child.next()
+		events[e["event"].(string)] = e
+	}
+	f.equal(events["listen.ended"].(obj)["reason"], "device_removed")
+	f.equal(events["family.changed"].(obj)["change"], "member_removed")
 
 	a.connect().ready()
 	a.ok("listen.start", obj{"listen_id": listenID, "device_id": c.id})

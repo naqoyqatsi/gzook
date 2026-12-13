@@ -77,7 +77,7 @@ func New(cfg Config, st *store.Store) (*Server, error) {
 		"recovery.use":      rpc(public, s.recoveryUse),
 		"recovery.renew":    rpc(admin, s.recoveryRenew),
 
-		"family.get":    rpc(parent, s.familyGet),
+		"family.get":    rpc(anyDevice, s.familyGet),
 		"family.rename": rpc(admin, s.familyRename),
 		"family.delete": rpc(admin, s.familyDelete),
 		"family.export": rpc(admin, s.familyExport),

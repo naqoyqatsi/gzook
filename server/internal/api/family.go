@@ -44,7 +44,7 @@ func (s *Server) familyNotice(ctx context.Context, c *store.Caller, e familyEven
 		slog.Error("load push subscriptions", "error", err)
 	}
 	return func() {
-		s.hub.send(c.FamilyID, e, isParent)
+		s.hub.send(c.FamilyID, e, func(*store.Caller) bool { return true })
 		s.pushTo(c.FamilyID, subs, pushMessage{Event: e.Event, Change: e.Change, ByName: by,
 			MemberName: member, DeviceName: device, DeviceID: e.DeviceID}, func(sub store.Subscription) bool {
 			removed := (e.Change == "device_removed" && sub.DeviceID == e.DeviceID) ||
@@ -148,8 +148,19 @@ func (s *Server) recoveryRenew(ctx context.Context, c *store.Caller, _ empty) (a
 	return map[string]string{"recovery_code": code}, nil
 }
 
+// familyGet gives a child device the family's names and devices, without when
+// the devices were seen or their status.
 func (s *Server) familyGet(ctx context.Context, c *store.Caller, _ empty) (any, error) {
-	return result(s.store.Family(ctx, c.FamilyID))
+	f, err := s.store.Family(ctx, c.FamilyID)
+	if err != nil {
+		return nil, err
+	}
+	if c.Role == store.RoleChild {
+		for i := range f.Devices {
+			f.Devices[i].LastSeenAt, f.Devices[i].LastStatus = nil, nil
+		}
+	}
+	return f, nil
 }
 
 func (s *Server) familyRename(ctx context.Context, c *store.Caller, p struct {

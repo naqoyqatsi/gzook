@@ -93,7 +93,9 @@ Decisions moved here from `open-questions.md`.
 
 - **S8. Roles.** Each family member has a role: `admin`, `parent` or `child`.
   A device has the rights of its member, and the server enforces them. A child
-  device can't add or remove devices or change rules. Only an
+  device can't add or remove devices or change rules. It knows the names of all
+  family members and their devices, but not when they were last seen or their
+  status. A family chat will build on this. Only an
   admin can manage members and devices, including adding a child's phone. Any
   parent can change rules and send commands.
 

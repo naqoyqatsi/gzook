@@ -57,6 +57,12 @@ class ContractTest {
     }
 
     @Test
+    fun `the family is read without the parts a child doesn't get`() {
+        val family = json.decodeFromString<Family>(example("family.get", "result").toString())
+        assertTrue(family.members.isNotEmpty() && family.devices.isNotEmpty())
+    }
+
+    @Test
     fun `errors and events are read with fields the app doesn't know`() {
         assertEquals("version_conflict", json.decodeFromString<ErrorBody>(contract.getValue("error_example").toString()).error.code)
         val event = contract.child("events").child("rules.changed").getValue("example")

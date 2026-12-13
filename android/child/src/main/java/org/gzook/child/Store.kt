@@ -37,6 +37,11 @@ class Store(context: Context) {
         get() = read("messages")
         set(value) = write("messages", value)
 
+    /** Who is in the family. */
+    var family: Family?
+        get() = read("family")
+        set(value) = write("family", value)
+
     /** The child's requests as the server last gave them. */
     var asks: List<Ask>?
         get() = read("asks")

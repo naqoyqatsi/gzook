@@ -172,6 +172,22 @@ data class ListenSignalParams(@SerialName("listen_id") val listenId: String, val
 @Serializable
 data class ListenStopParams(@SerialName("listen_id") val listenId: String, val reason: String)
 
+/** The family as a child device sees it: names and devices, without their status. */
+@Serializable
+data class Family(
+    @SerialName("family_id") val id: String,
+    val name: String,
+    val members: List<Member>,
+    val devices: List<Device>,
+) {
+    /** [role] is `admin`, `parent` or `child`. */
+    @Serializable
+    data class Member(@SerialName("member_id") val id: String, val name: String, val role: String)
+
+    @Serializable
+    data class Device(@SerialName("device_id") val id: String, @SerialName("member_id") val memberId: String, val name: String)
+}
+
 @Serializable
 enum class AskKind {
     @SerialName("time") TIME,

@@ -343,6 +343,9 @@ example messages, and `child-steps.md`.
 
 ## 12. Later
 
+- **Family chat:** a group chat for the whole family and one-on-one chats between
+  any two members. It builds on every device knowing the family's names and
+  devices (`family.get` works for a child device).
 - **Plan together:** the child proposes a change to their schedule, and a parent
   approves it.
 - **Focus timer** for homework, which can count as a task.

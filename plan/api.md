@@ -88,7 +88,7 @@ after 7 days.
 
 | Method | Who | Parameters | Result |
 |---|---|---|---|
-| `family.get` | parent | | family, members, devices with their `last_status` |
+| `family.get` | parent, child | | family, members, devices with their `last_status` |
 | `family.rename` | admin | `name` | |
 | `family.export` | admin | | all of the family's data |
 | `family.delete` | admin | `family_name`, as confirmation | |
@@ -97,6 +97,9 @@ after 7 days.
 | `member.remove` | admin | `member_id` | |
 | `device.rename` | admin | `device_id`, `name` | |
 | `device.remove` | admin | `device_id` | |
+
+A child device gets the family too, so the child knows everyone's name and
+devices, but `last_seen_at` and `last_status` are null for it.
 
 Removing a member also removes their devices. The last admin can't be removed or
 given another role (`last_admin`). A child can't become a parent, or the reverse.
@@ -323,7 +326,7 @@ state, so a lost event does no harm.
 | Event | Sent to | Fields |
 |---|---|---|
 | `rules.changed` | that child device, parents | `device_id`, `rules_version`, `parts`, `by_member_id` |
-| `family.changed` | parents | `change`, `by_member_id`, `member_id`, `device_id` |
+| `family.changed` | all devices | `change`, `by_member_id`, `member_id`, `device_id` |
 | `status.changed` | parents | `device_id` |
 | `apps.changed` | parents | `device_id` |
 | `notifications.added` | parents | `device_id` |
