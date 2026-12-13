@@ -66,25 +66,6 @@ import org.gzook.design.Note
 import org.gzook.design.Screen
 import org.gzook.design.Section
 
-/** The home screen's theme and font, such as "Paper · Fredoka". */
-@Composable
-fun appearanceSummary(): String {
-    val home = LocalContext.current.app.home
-    val theme by home.theme.collectAsStateWithLifecycle()
-    val font by home.font.collectAsStateWithLifecycle()
-    return "${stringResource(theme.name)} · ${stringResource(font.label)}"
-}
-
-/** How many apps the home screen holds, such as "5 of 8". */
-@Composable
-fun homeAppsSummary(): String {
-    val app = LocalContext.current.app
-    val loaded by remember { app.appList.apps() }.collectAsStateWithLifecycle(null)
-    val favorites by app.home.favorites.collectAsStateWithLifecycle()
-    val count = loaded?.let { list -> favorites.count { id -> list.any { it.id == id } } } ?: favorites.size
-    return stringResource(R.string.home_apps_count, count, MAX_FAVORITES)
-}
-
 private val clocks = mapOf(TimeFormat.SYSTEM to R.string.clock_system, TimeFormat.H24 to R.string.clock_24, TimeFormat.H12 to R.string.clock_12)
 
 /**

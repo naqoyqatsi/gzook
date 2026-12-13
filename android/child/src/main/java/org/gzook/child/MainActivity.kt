@@ -35,6 +35,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import org.gzook.child.launcher.MenuIcons
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -44,8 +54,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.gzook.child.launcher.HomeAppsPage
 import org.gzook.child.launcher.AppearancePage
-import org.gzook.child.launcher.homeAppsSummary
-import org.gzook.child.launcher.appearanceSummary
 import org.gzook.design.Card
 import org.gzook.design.GzookTheme
 import org.gzook.design.ListRow
@@ -146,26 +154,24 @@ private fun HubPage(onBack: () -> Unit, open: (Page) -> Unit) {
                 val asks by app.asks.asks.collectAsStateWithLifecycle()
                 val now = Instant.now().epochSecond
                 val waiting = asks.count { it.status == AskStatus.OPEN && it.expiresAt > now }
-                ListRow(
-                    stringResource(R.string.ask),
-                    if (waiting > 0) pluralStringResource(R.plurals.ask_open_count, waiting, waiting) else null,
-                    onClick = { open(Page.ASK) },
-                )
+                HubRow(stringResource(R.string.ask), MenuIcons.Hand, Color(0xFFF2A93B), waiting) { open(Page.ASK) }
             }
-            ListRow(stringResource(R.string.appearance), appearanceSummary(), onClick = { open(Page.APPEARANCE) })
-            ListRow(stringResource(R.string.settings_apps), homeAppsSummary(), onClick = { open(Page.HOME_APPS) })
-            ListRow(stringResource(R.string.hub_phone_settings), onClick = {
+            HubRow(stringResource(R.string.appearance), MenuIcons.Palette, Color(0xFFE0607E)) { open(Page.APPEARANCE) }
+            HubRow(stringResource(R.string.settings_apps), MenuIcons.Grid, Color(0xFF4C8BF5)) { open(Page.HOME_APPS) }
+            if (joined) {
+                HubRow(stringResource(R.string.family), MenuIcons.Family, Color(0xFF3FA66B)) { open(Page.FAMILY) }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Card {
+            HubRow(stringResource(R.string.apps), MenuIcons.Download, Color(0xFF7A5AF5)) { open(Page.APPS) }
+            HubRow(stringResource(R.string.hub_phone_settings), MenuIcons.Settings, Color(0xFF7D8590)) {
                 try {
                     context.startActivity(Intent(Settings.ACTION_SETTINGS))
                 } catch (_: ActivityNotFoundException) {
                 }
-            })
-            if (joined) {
-                val family by app.family.family.collectAsStateWithLifecycle()
-                ListRow(stringResource(R.string.family), family?.name, onClick = { open(Page.FAMILY) })
             }
-            ListRow(stringResource(R.string.apps), onClick = { open(Page.APPS) })
-            ListRow(stringResource(R.string.about), BuildConfig.VERSION_NAME, onClick = { open(Page.ABOUT) })
+            HubRow(stringResource(R.string.about), MenuIcons.Info, Color(0xFF5B6B8C)) { open(Page.ABOUT) }
         }
     }
 }
@@ -354,3 +360,35 @@ private fun ScanPage(onDone: () -> Unit) {
 }
 
 private const val SOURCE = "https://github.com/naqoyqatsi/gzook"
+
+/** A hub row: a colored tile with [icon], the title, a count of waiting requests if any, and a chevron. */
+@Composable
+private fun HubRow(title: String, icon: ImageVector, tint: Color, count: Int = 0, onClick: () -> Unit) {
+    ListRow(
+        title,
+        onClick = onClick,
+        leading = {
+            Box(
+                Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(tint),
+                contentAlignment = Alignment.Center,
+            ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp)) }
+        },
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (count > 0) {
+                    Text(
+                        count.toString(),
+                        color = MaterialTheme.colorScheme.onError,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.error)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+                Icon(MenuIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+    )
+}

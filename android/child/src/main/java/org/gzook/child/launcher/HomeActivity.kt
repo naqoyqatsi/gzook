@@ -472,6 +472,28 @@ private fun HomePage(
                     .padding(start = 28.dp, end = 28.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.Bottom,
             ) {
+                // The mode at the start of the top edge, the Ask button at its end; the clock stays at the bottom.
+                val mode = modeText(state)
+                val ask = askIntent(context)
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    mode?.let {
+                        Text(
+                            it,
+                            style = TextStyle(color = onTop, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, shadow = textShadow).look(),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(onTop.copy(alpha = 0.14f))
+                                .then(if (ask != null) Modifier.clickable(onClickLabel = stringResource(R.string.home_ask_time), role = Role.Button) { context.startActivity(ask) } else Modifier)
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    ask?.let { AskButton(onTop) { context.startActivity(it) } }
+                }
+                Spacer(Modifier.weight(1f))
                 val big = TextStyle(
                     color = onTop, fontSize = 96.sp, lineHeight = 88.sp, fontWeight = FontWeight.Black, shadow = textShadow,
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -489,29 +511,6 @@ private fun HomePage(
                             style = TextStyle(color = onTop, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, shadow = textShadow).look(),
                         )
                         Text(clock.date, style = TextStyle(color = onTop.copy(alpha = 0.85f), fontSize = 17.sp, shadow = textShadow).look())
-                    }
-                }
-                val mode = modeText(state)
-                val ask = askIntent(context)
-                if (mode != null || ask != null) {
-                    val askLabel = stringResource(R.string.home_ask_time)
-                    Row(
-                        Modifier.padding(top = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        mode?.let {
-                            Text(
-                                it,
-                                style = TextStyle(color = onTop, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, shadow = textShadow).look(),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(onTop.copy(alpha = 0.14f))
-                                    .then(if (ask != null) Modifier.clickable(onClickLabel = askLabel, role = Role.Button) { context.startActivity(ask) } else Modifier)
-                                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                            )
-                        }
-                        ask?.let { AskButton(onTop) { context.startActivity(it) } }
                     }
                 }
             }
@@ -550,19 +549,19 @@ private fun AskButton(color: Color, onClick: () -> Unit) {
     Box {
         Box(
             Modifier
-                .size(40.dp)
+                .size(32.dp)
                 .clip(CircleShape)
                 .background(color.copy(alpha = 0.14f))
                 .clickable(onClickLabel = stringResource(R.string.ask), role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(MenuIcons.Hand, contentDescription = stringResource(R.string.ask), tint = color, modifier = Modifier.size(22.dp))
+            Icon(MenuIcons.Hand, contentDescription = stringResource(R.string.ask), tint = color, modifier = Modifier.size(18.dp))
         }
         if (waiting) {
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .size(12.dp)
+                    .size(9.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.error),
             )

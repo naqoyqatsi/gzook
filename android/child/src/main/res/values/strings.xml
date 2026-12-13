@@ -164,7 +164,6 @@
     <string name="full_edit">Edit home screen</string>
 
     <string name="settings_apps">Home apps</string>
-    <string name="home_apps_count">%1$d of %2$d</string>
     <string name="settings_apps_empty">Touch and hold an app in the app list to add it.</string>
     <string name="move_up">Move %s up</string>
     <string name="move_down">Move %s down</string>
