@@ -3,7 +3,7 @@ package org.gzook.child
 import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -90,7 +90,7 @@ fun AskPage(onBack: () -> Unit) {
     }
 
     Screen(stringResource(R.string.ask), onBack, stringResource(R.string.back)) {
-        Row(
+        FlowRow(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -99,12 +99,12 @@ fun AskPage(onBack: () -> Unit) {
             }
         }
         when (kind) {
-            AskKind.TIME -> Row(
+            AskKind.TIME -> FlowRow(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 for (m in MINUTES) {
-                    FilterChip(selected = minutes == m, onClick = { minutes = m }, label = { Text(stringResource(R.string.ask_time_minutes, m)) })
+                    FilterChip(selected = minutes == m, onClick = { minutes = m }, label = { Text(stringResource(R.string.ask_minutes, m)) })
                 }
             }
             AskKind.APP -> if (askable.isEmpty()) {
