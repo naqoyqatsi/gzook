@@ -98,7 +98,7 @@ function Hero() {
   const now = timelineAt(moment, added);
   const mode = now.mode();
   const end = now.nextChange()!;
-  const state = `${mode === "locked" ? "Locked" : "Open"} until ${showClock(end)}`;
+  const state = mode === "locked" ? `Opens at ${showClock(end)}` : `Open until ${showClock(end)}`;
   const whole = useMemo(() => timelineAt(added?.start ?? day, added), [added]);
   const add = (m: Mode) => {
     stop();
@@ -180,7 +180,7 @@ function eveningAfter(step: Step): Timeline {
   return new Timeline({ schedule, override }, evening, base);
 }
 
-const stateOf = (t: Timeline) => `${t.mode() === "locked" ? "Locked" : "Open"} until ${showClock(t.nextChange()!)}`;
+const stateOf = (t: Timeline) => t.mode() === "locked" ? `Opens at ${showClock(t.nextChange()!)}` : `Open until ${showClock(t.nextChange()!)}`;
 
 /** A small picture of the parent app's home page. */
 function ParentPhone({ who, timeline, children }: { who: string; timeline: Timeline; children?: ComponentChildren }) {

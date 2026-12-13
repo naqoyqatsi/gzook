@@ -11,7 +11,8 @@ type Device = Family["devices"][number];
 export function sentence(t: Timeline): string {
   const locked = t.mode() === "locked";
   const end = t.nextChange();
-  return `${locked ? "Locked" : "Open"} ${end === null ? "all the time" : `until ${showMoment(end, t.now)}`}`;
+  if (end === null) return `${locked ? "Locked" : "Open"} all the time`;
+  return locked ? `Opens at ${showMoment(end, t.now)}` : `Open until ${showMoment(end, t.now)}`;
 }
 
 export function timelineOf(d: Device): Timeline | undefined {

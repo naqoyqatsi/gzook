@@ -161,7 +161,7 @@ test("a family from setup to removal", { timeout: 180_000 }, async () => {
   await button(alex, "30 min bonus").click();
   await alex.getByText("20:00. Open until 21:30.").waitFor();
   await time.fill("1290");
-  await alex.getByText("21:30. Locked until 7:00.").waitFor();
+  await alex.getByText("21:30. Opens at 7:00.").waitFor();
   await screenshot(alex, "landing");
   // A family is set up only from the installed app.
   await alex.getByRole("link", { name: "Set up a new family" }).click();
@@ -243,7 +243,7 @@ test("a family from setup to removal", { timeout: 180_000 }, async () => {
   await button(alex, "Save schedule").click();
   await alex.getByText("Schedule saved").waitFor();
   assert.deepEqual((await sam.rules()).schedule, [{ weekdays: [1, 2, 3, 4, 5, 6, 7], from: clock(hour - 1), to: clock(hour + 5) }]);
-  await kim.getByRole("heading", { name: `Locked until ${(hour + 5) % 24}:00` }).waitFor();
+  await kim.getByRole("heading", { name: `Opens at ${(hour + 5) % 24}:00` }).waitFor();
   await kim.getByText("Alex changed the schedule on Sam's tablet").waitFor();
   await screenshot(kim, "home-dark-wide");
 
@@ -388,12 +388,12 @@ test("a family from setup to removal", { timeout: 180_000 }, async () => {
 
   // The app opens without a network and says so.
   await alex.reload();
-  await alex.getByRole("heading", { name: /^Locked until|^Open until/ }).waitFor();
+  await alex.getByRole("heading", { name: /^Opens at|^Open until/ }).waitFor();
   await alex.context().setOffline(true);
   await alex.reload();
   await alex.getByText("No connection to the server").waitFor();
   await alex.context().setOffline(false);
-  await alex.getByRole("heading", { name: /^Locked until|^Open until/ }).waitFor({ timeout: 40_000 });
+  await alex.getByRole("heading", { name: /^Opens at|^Open until/ }).waitFor({ timeout: 40_000 });
 
   // A removed parent loses access.
   await alex.getByRole("link", { name: "Family" }).click();
