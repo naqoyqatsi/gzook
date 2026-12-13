@@ -1,4 +1,4 @@
-import type { Error as ErrorBody, Joined, Methods, Rules } from "./contract";
+import type { Error as ErrorBody, Joined, Methods, Request, Rules } from "./contract";
 import * as db from "./db";
 
 export interface Identity extends Joined {
@@ -8,7 +8,7 @@ export interface Identity extends Joined {
 type Code = ErrorBody["error"]["code"] | "offline";
 
 export class RpcError extends Error {
-  constructor(readonly code: Code, message: string, readonly rules: Rules[] = []) {
+  constructor(readonly code: Code, message: string, readonly rules: Rules[] = [], readonly request?: Request) {
     super(message);
   }
 }
@@ -38,8 +38,8 @@ async function post<M extends keyof Methods>(method: M, params: Methods[M]["para
     throw new RpcError("offline", "The server can't be reached. Check the connection and try again.");
   }
   if (response.ok) return body;
-  const { code = "internal", message = "Something went wrong on the server", rules } = (body as Partial<ErrorBody>).error ?? {};
-  throw new RpcError(code, message, rules);
+  const { code = "internal", message = "Something went wrong on the server", rules, request } = (body as Partial<ErrorBody>).error ?? {};
+  throw new RpcError(code, message, rules, request);
 }
 
 async function login(who: Identity): Promise<string> {

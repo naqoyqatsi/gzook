@@ -4,6 +4,7 @@ import { localMoment, showAgo, showClock, showMoment, Timeline } from "../time";
 import { Button, Header, Hours, Icon, Ribbon } from "../ui";
 import { useState } from "preact/hooks";
 import { AddTime } from "./addtime";
+import { Answered, Requests } from "./requests";
 
 type Device = Family["devices"][number];
 
@@ -58,6 +59,7 @@ export function Home() {
   return (
     <>
       <Header title={family.value!.name} />
+      <Requests />
       <div class="panels">{childDevices.value.map((d) => <Panel key={d.device_id} device={d} linked />)}</div>
       {!childDevices.value.length && (
         <div class="empty">
@@ -66,6 +68,7 @@ export function Home() {
           {isAdmin.value && <a class="button main" href="#/family">Go to Family</a>}
         </div>
       )}
+      <Answered />
     </>
   );
 }

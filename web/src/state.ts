@@ -1,9 +1,10 @@
 // The family's data and the changes a parent can make.
 import { computed, signal } from "@preact/signals";
-import type { AppList, Command, Family, Notification, Override, Rules, Schedule, ServerEvent } from "./contract";
+import type { AppList, Command, Family, Notification, Override, Request, Rules, Schedule, ServerEvent } from "./contract";
 import { onEvent } from "./live";
-import { familyText, listenText, rulesText } from "./messages";
+import { askText, familyText, listenText, rulesText } from "./messages";
 import { call, type Identity, RpcError } from "./rpc";
+import { addTime, localMoment } from "./time";
 
 export const identity = signal<Identity | undefined>(undefined);
 export const family = signal<Family | undefined>(undefined);
@@ -11,6 +12,8 @@ export const rules = signal<Record<string, Rules>>({});
 export const apps = signal<Record<string, AppList>>({});
 export const commands = signal<Record<string, Command[]>>({});
 export const notifications = signal<Notification[] | undefined>(undefined);
+/** The family's requests of the last 7 days, oldest first. */
+export const requests = signal<Request[] | undefined>(undefined);
 /** A recovery code that the admin hasn't confirmed saving. */
 export const recoveryCode = signal<string | undefined>(undefined);
 
@@ -141,6 +144,69 @@ export async function copyRules(from: string, part: "schedule" | "app_modes", ta
   }
 }
 
+/** Open requests from phones that are still in the family, newest first. */
+export const openRequests = computed(() =>
+  (requests.value ?? []).filter((r) => r.status === "open" && device(r.device_id)).reverse());
+
+export const loadRequests = async () => { requests.value = (await call("request.list", {})).requests; };
+
+/** What a request asks for, with the app's name. */
+export const asked = (r: Request) => ({ ...r, app: r.label ?? r.package ?? "an app" });
+
+export interface Approval { minutes?: number; appMode?: "allowed" | "follow" }
+
+/**
+ * Answers a request. Approving time adds bonus time on the phone's clock, the
+ * same way as "Add time"; approving an app sets its mode. Both are sent with the
+ * answer, so another parent's change in between makes it try again.
+ */
+export async function answerRequest(r: Request, approved: boolean, reply: string, approval: Approval = {}): Promise<void> {
+  const base = { request_id: r.request_id, answer: approved ? "approved" : "declined", ...(reply.trim() && { reply: reply.trim() }) } as const;
+  try {
+    if (approved && r.kind === "time") {
+      const zone = device(r.device_id)?.last_status?.time_zone;
+      await change(r.device_id, async (current) => {
+        const ms = Date.now();
+        const override = addTime(current, "unlocked", approval.minutes ?? r.minutes ?? 30, localMoment(zone, ms), ms);
+        if (!override) {
+          await call("request.answer", base);
+          return current;
+        }
+        const done = await call("request.answer", { ...base, rules_version: current.rules_version, until: override.until });
+        return { override, rules_version: done.rules_version! };
+      });
+    } else if (approved && r.kind === "app" && r.package) {
+      const mode = approval.appMode ?? "follow";
+      const pkg = r.package;
+      await change(r.device_id, async (current) => {
+        const { [pkg]: _, ...others } = current.app_modes;
+        const app_modes = mode === "follow" ? others : { ...others, [pkg]: mode };
+        const done = await call("request.answer", { ...base, rules_version: current.rules_version, app_mode: mode });
+        return { app_modes, rules_version: done.rules_version! };
+      });
+    } else {
+      await call("request.answer", base);
+    }
+  } catch (e) {
+    if (!(e instanceof RpcError) || e.code !== "already_answered" || !e.request) throw e;
+    await loadRequests();
+    throw new Error(answeredText(e.request));
+  } finally {
+    await loadRequests().catch(() => {});
+  }
+}
+
+/** Why a request can't be answered anymore. */
+function answeredText(r: Request): string {
+  const by = member(r.answered_by ?? "")?.name ?? "Another parent";
+  switch (r.status) {
+    case "approved": return `${by} already said yes`;
+    case "declined": return `${by} already said no`;
+    case "cancelled": return "The request was withdrawn";
+    default: return "The request has expired";
+  }
+}
+
 export async function uninstall(id: string, pkg: string): Promise<void> {
   await call("command.send", { command_id: crypto.randomUUID(), device_id: id, type: "uninstall_app", package: pkg });
   await loadCommands(id);
@@ -153,6 +219,7 @@ async function handle(e: ServerEvent): Promise<void> {
     case "ready":
       await loadFamily();
       if (notifications.value) await loadNotifications();
+      await loadRequests();
       for (const id of Object.keys(apps.value)) await Promise.all([loadApps(id), loadCommands(id)]);
       return;
     case "rules.changed":
@@ -184,6 +251,19 @@ async function handle(e: ServerEvent): Promise<void> {
     case "listen.started":
       toast(listenText(name(e.by_member_id), label(e.device_id)));
       return;
+    case "request.added": {
+      await loadRequests();
+      const r = requests.value?.find((x) => x.request_id === e.request_id);
+      if (r?.status === "open") toast(askText(name(r.member_id), asked(r)));
+      return;
+    }
+    case "request.changed": {
+      await loadRequests();
+      if (e.status === "cancelled" || e.by_member_id === identity.value?.member_id) return;
+      const r = requests.value?.find((x) => x.request_id === e.request_id);
+      if (r) toast(`${name(e.by_member_id)} said ${e.status === "approved" ? "yes" : "no"} to ${name(r.member_id)}`);
+      return;
+    }
   }
 }
 

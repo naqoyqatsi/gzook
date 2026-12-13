@@ -297,6 +297,43 @@ test("a family from setup to removal", { timeout: 180_000 }, async () => {
   await alex.getByText("Couldn't be uninstalled: The app is protected").waitFor();
   await screenshot(alex, "apps", { fullPage: true });
 
+  // Requests: Sam asks, both parents see it, and one answers.
+  await alex.goto(`${url}/#/`);
+  await kim.goto(`${url}/#/`);
+  await sam.rpc("request.create", { request_id: "ask-time-00000001", kind: "time", minutes: 30, note: "I'm finishing a level" });
+  await alex.getByRole("heading", { name: "Asks for 30 min bonus time" }).waitFor();
+  await kim.getByText("Sam asks for 30 min bonus time").first().waitFor();
+  await alex.getByRole("link", { name: /^Phones.*1 open request$/ }).waitFor();
+  await screenshot(alex, "request", { fullPage: true });
+  await alex.locator(".request").getByRole("button", { name: "Yes", exact: true }).click();
+  await alex.getByLabel("Reply (optional)").fill("Have fun!");
+  await screenshot(alex, "request-yes");
+  await button(alex, "Say yes").click();
+  await sam.event("request.changed");
+  const [asked] = (await sam.rpc("request.list", {})).requests;
+  assert.equal(asked.status, "approved");
+  assert.equal(asked.reply, "Have fun!");
+  assert.equal((await sam.rules()).override?.until ?? null, asked.until);
+  await kim.getByText("Alex said yes to Sam").waitFor();
+  assert.equal(await alex.locator(".request").count(), 0);
+
+  await sam.rpc("request.create", { request_id: "ask-app-000000001", kind: "app", package: "com.mojang.minecraft" });
+  await kim.getByRole("heading", { name: "Asks to use Minecraft" }).waitFor();
+  await kim.locator(".request").getByRole("button", { name: "Yes", exact: true }).click();
+  await kim.getByRole("radio", { name: "Always" }).check();
+  await screenshot(kim, "request-app-dark-wide");
+  await button(kim, "Say yes").click();
+  await eventually(async () => assert.deepEqual((await sam.rules()).app_modes, { "com.mojang.minecraft": "allowed" }));
+  await alex.getByText("Kim said yes to Sam").waitFor();
+
+  await sam.rpc("request.create", { request_id: "ask-other-0000001", kind: "other", text: "Can Max sleep over on Friday?" });
+  await alex.locator(".request").getByRole("button", { name: "No", exact: true }).click();
+  await alex.getByLabel("Reply (optional)").fill("Next week");
+  await button(alex, "Say no").click();
+  await alex.getByText("Earlier requests").click();
+  await alex.getByText("Alex said no: “Next week”").waitFor();
+  await screenshot(alex, "requests-earlier", { fullPage: true });
+
   // Reports.
   await alex.goto(`${url}/#/device/${sam.id}/usage`);
   await alex.getByRole("heading", { name: "Today, 1 h 22 min" }).waitFor();

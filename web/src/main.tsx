@@ -17,7 +17,7 @@ import { NotificationsPage } from "./screens/notifications";
 import { SchedulePage } from "./screens/schedule";
 import { CreateFamily, JoinFamily, Recover, Removed, SaveRecoveryCode, Welcome } from "./screens/start";
 import { UsagePage } from "./screens/usage";
-import { device, dismiss, family, identity, recoveryCode, toasts } from "./state";
+import { device, dismiss, family, identity, openRequests, recoveryCode, toasts } from "./state";
 import "./style.css";
 import { Button, go, Icon, page } from "./ui";
 
@@ -37,6 +37,12 @@ function Screen() {
       }
     default: return <Home />;
   }
+}
+
+/** The number of open requests, on the Phones tab. */
+function Badge({ count }: { count: number }) {
+  if (!count) return null;
+  return <span class="badge"><span aria-hidden="true">{count}</span><span class="hidden">, {count} {count === 1 ? "open request" : "open requests"}</span></span>;
 }
 
 /** Shows on every page that a microphone is on. */
@@ -59,7 +65,10 @@ function App() {
     <div class="frame">
       <nav aria-label="Main">
         {tabs.map(([path, name, icon]) => (
-          <a key={path} href={`#/${path}`} aria-current={(current || "") === path ? "page" : undefined}><Icon name={icon} />{name}</a>
+          <a key={path} href={`#/${path}`} aria-current={(current || "") === path ? "page" : undefined}>
+            <Icon name={icon} />{name}
+            {path === "" && <Badge count={openRequests.value.length} />}
+          </a>
         ))}
       </nav>
       <main>

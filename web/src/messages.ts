@@ -1,5 +1,5 @@
 // What other people's changes look like in the app and in pushes.
-import type { Push } from "./contract";
+import type { Push, Request } from "./contract";
 
 type Part = Extract<Push, { event: "rules.changed" }>["parts"][number];
 type Change = Extract<Push, { event: "family.changed" }>["change"];
@@ -27,6 +27,19 @@ export function familyText(change: Change, by: string, member: string, device: s
 
 export const listenText = (by: string, device: string) => `${by} is listening to ${device}`;
 
+type Asked = Pick<Request, "kind" | "minutes" | "text"> & { app: string };
+
+/** What a child asks, such as "asks for 30 min bonus time". */
+export function asksText(r: Asked): string {
+  switch (r.kind) {
+    case "time": return `asks for ${r.minutes} min bonus time`;
+    case "app": return `asks to use ${r.app}`;
+    case "other": return `asks: “${r.text}”`;
+  }
+}
+
+export const askText = (child: string, r: Asked) => `${child} ${asksText(r)}`;
+
 /** The title, text and page of a push. */
 export function pushContent(p: Push): { title: string; body: string; page: string; tag?: string } {
   switch (p.event) {
@@ -38,6 +51,10 @@ export function pushContent(p: Push): { title: string; body: string; page: strin
       return { title: p.device_name, body: listenText(p.by_name, p.device_name), page: `#/device/${p.device_id}` };
     case "command.finished":
       return { title: p.device_name, body: "An app couldn't be uninstalled", page: `#/device/${p.device_id}/apps` };
+    case "request.added": {
+      const asked = askText(p.member_name, { kind: p.kind, minutes: p.minutes ?? null, text: p.text ?? null, app: p.title ?? "an app" });
+      return { title: p.device_name, body: p.note ? `${asked}\n“${p.note}”` : asked, page: "#/", tag: `request-${p.request_id}` };
+    }
     case "notifications.added": {
       const text = [p.title, p.text].filter(Boolean).join(": ") || p.package;
       return {
