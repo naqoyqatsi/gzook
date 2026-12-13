@@ -57,6 +57,18 @@
             </intent-filter>
         </activity>
 
+        <!-- Android opens it when an app, such as Chrome installing a web app, pins a shortcut. -->
+        <activity
+            android:name=".PinShortcutActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+            </intent-filter>
+        </activity>
+
         <!-- Opened from the home screen and from gzook's Preferences. -->
         <activity
             android:name=".SettingsActivity"

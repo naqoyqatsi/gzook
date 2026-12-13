@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
+import android.content.pm.ShortcutInfo
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -22,13 +23,24 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
-/** An app on the home screen or in the list. [suspended] means gzook has locked it for now. */
-data class AppEntry(val label: String, val component: ComponentName, val suspended: Boolean, val icon: ImageBitmap) {
-    val id: String get() = component.flattenToString()
+/**
+ * An app on the home screen or in the list. [suspended] means gzook has locked it for now.
+ * A [shortcut] is a pinned shortcut of the app [component] belongs to, such as a web app Chrome
+ * added to the home screen; it is locked when that app is.
+ */
+data class AppEntry(
+    val label: String,
+    val component: ComponentName,
+    val suspended: Boolean,
+    val icon: ImageBitmap,
+    val shortcut: String? = null,
+) {
+    val id: String get() = shortcut?.let { "shortcut:${component.packageName}/$it" } ?: component.flattenToString()
 }
 
 /**
- * The apps with an icon, as a home screen shows them. Apps that gzook blocks are hidden by Android.
+ * The apps with an icon and the pinned shortcuts, as a home screen shows them. Apps that gzook
+ * blocks are hidden by Android, and so are their shortcuts.
  * Icons come from the icon pack [iconPack] names, or from the apps themselves when it is null.
  */
 class AppList(private val context: Context, private val iconPack: Flow<String?>) {
@@ -40,7 +52,7 @@ class AppList(private val context: Context, private val iconPack: Flow<String?>)
 
     /**
      * Emits the list now and again whenever an app is installed, removed, changed, locked or opened,
-     * or the icon pack changes.
+     * a shortcut is pinned or changed, or the icon pack changes.
      */
     fun apps(): Flow<List<AppEntry>> = callbackFlow {
         trySend(Unit)
@@ -56,6 +68,7 @@ class AppList(private val context: Context, private val iconPack: Flow<String?>)
             override fun onPackagesUnavailable(packageNames: Array<String>, user: UserHandle, replacing: Boolean) = changed(*packageNames)
             override fun onPackagesSuspended(packageNames: Array<String>, user: UserHandle) { trySend(Unit) }
             override fun onPackagesUnsuspended(packageNames: Array<String>, user: UserHandle) { trySend(Unit) }
+            override fun onShortcutsChanged(packageName: String, shortcuts: List<ShortcutInfo>, user: UserHandle) { trySend(Unit) }
         }
         launcherApps.registerCallback(callback, Handler(Looper.getMainLooper()))
         awaitClose { launcherApps.unregisterCallback(callback) }
@@ -68,9 +81,15 @@ class AppList(private val context: Context, private val iconPack: Flow<String?>)
     /** Opens the app. Returns false if it can't be opened, such as when it was just uninstalled. */
     fun launch(entry: AppEntry): Boolean =
         try {
-            launcherApps.startMainActivity(entry.component, user, null, null)
+            if (entry.shortcut != null) {
+                launcherApps.startShortcut(entry.component.packageName, entry.shortcut, null, null, user)
+            } else {
+                launcherApps.startMainActivity(entry.component, user, null, null)
+            }
             true
         } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: IllegalStateException) {
             false
         } catch (_: SecurityException) {
             false
@@ -79,16 +98,47 @@ class AppList(private val context: Context, private val iconPack: Flow<String?>)
     private fun load(iconPack: String?): List<AppEntry> {
         val collator = Collator.getInstance()
         val pack = iconPack?.let(iconPacks::icons)
-        return launcherApps.getActivityList(null, user)
+        val activities = launcherApps.getActivityList(null, user)
             .filter { it.applicationInfo.packageName != context.packageName }
-            .map {
-                AppEntry(
-                    it.label.toString(),
-                    it.componentName,
-                    it.applicationInfo.flags and ApplicationInfo.FLAG_SUSPENDED != 0,
-                    (pack?.icon(it.componentName, it.getIcon(density), density, iconPx) ?: it.getIcon(density).toBitmap(iconPx, iconPx)).asImageBitmap(),
-                )
-            }
-            .sortedWith { a, b -> collator.compare(a.label, b.label) }
+        val suspended = activities
+            .filter { it.applicationInfo.flags and ApplicationInfo.FLAG_SUSPENDED != 0 }
+            .map { it.applicationInfo.packageName }
+            .toSet()
+        val apps = activities.map {
+            AppEntry(
+                it.label.toString(),
+                it.componentName,
+                it.applicationInfo.packageName in suspended,
+                (pack?.icon(it.componentName, it.getIcon(density), density, iconPx) ?: it.getIcon(density).toBitmap(iconPx, iconPx)).asImageBitmap(),
+            )
+        }
+        val shortcuts = pinnedShortcuts().mapNotNull { shortcut ->
+            val activity = shortcut.activity ?: return@mapNotNull null
+            val icon = launcherApps.getShortcutIconDrawable(shortcut, density) ?: return@mapNotNull null
+            AppEntry(
+                (shortcut.shortLabel ?: shortcut.longLabel ?: return@mapNotNull null).toString(),
+                activity,
+                shortcut.`package` in suspended,
+                icon.toBitmap(iconPx, iconPx).asImageBitmap(),
+                shortcut.id,
+            )
+        }
+        return (apps + shortcuts).sortedWith { a, b -> collator.compare(a.label, b.label) }
+    }
+
+    /**
+     * The enabled shortcuts pinned to this launcher. Only the default home screen may read them, so
+     * there are none while gzook launcher isn't it.
+     */
+    private fun pinnedShortcuts(): List<ShortcutInfo> {
+        if (!launcherApps.hasShortcutHostPermission()) return emptyList()
+        val query = LauncherApps.ShortcutQuery().setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED)
+        return try {
+            launcherApps.getShortcuts(query, user).orEmpty().filter { it.isEnabled }
+        } catch (_: IllegalStateException) {
+            emptyList()
+        } catch (_: SecurityException) {
+            emptyList()
+        }
     }
 }
