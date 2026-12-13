@@ -9,8 +9,7 @@
    (mode, messages, preferences, gzook apps, About). The launcher is a separate APK
    that the child app installs from the catalog (`app.list`) and makes the home screen for
    good. `./live deploy launcherapp` publishes it. To check on a real phone: that
-   Settings can't switch the home app (on Xiaomi too), and that installing works
-   with `DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY`, which debug builds leave out.
+   Settings can't switch the home app (on Xiaomi too).
 5. **Reports and commands:** app usage, relayed notifications, uninstalling apps.
 6. **Listening (done, except on a real phone):** WebRTC (`stream-webrtc-android`)
    in a microphone foreground service, with the notification "Alex is listening"

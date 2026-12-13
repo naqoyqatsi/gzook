@@ -32,13 +32,13 @@ object Restrictions {
         add(UserManager.DISALLOW_NETWORK_RESET)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(UserManager.DISALLOW_CONFIG_PRIVATE_DNS)
         // Debug builds are installed and tested over adb.
-        if (!BuildConfig.DEBUG) {
-            add(UserManager.DISALLOW_DEBUGGING_FEATURES)
-            add(
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY
-                else UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES,
-            )
-        }
+        if (!BuildConfig.DEBUG) add(UserManager.DISALLOW_DEBUGGING_FEATURES)
+    }
+
+    /** Restrictions that stay off, so the child can install apps from outside the Play Store. Each [apply] lifts them. */
+    private val lifted = buildList {
+        add(UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY)
     }
 
     /** Safe to call repeatedly. Does nothing unless gzook is Device Owner. */
@@ -49,6 +49,10 @@ object Restrictions {
         for (restriction in restrictions) {
             runCatching { policy.addUserRestriction(admin, restriction) }
                 .onFailure { Log.w(TAG, "Could not set $restriction", it) }
+        }
+        for (restriction in lifted) {
+            runCatching { policy.clearUserRestriction(admin, restriction) }
+                .onFailure { Log.w(TAG, "Could not lift $restriction", it) }
         }
         val others = otherApps(context)
         for (name in others) policy.setUninstallBlocked(admin, name, true)
