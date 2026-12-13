@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- Full bleed; the book stays inside the central safe zone that launchers never crop. -->
+  <rect width="108" height="108" fill="#1F3A57"/>
+  <path fill="#FFF" d="M32 40.5C38.5 37 45.5 36.5 52.5 40v31.5C45.5 68 38.5 68.5 32 72Z"/>
+  <path fill="#FFF" fill-opacity=".8" d="M55.5 40c7-3.5 14-3 20.5.5V72c-6.5-3.5-13.5-4-20.5-.5Z"/>
+</svg>

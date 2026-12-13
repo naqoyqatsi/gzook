@@ -13,6 +13,7 @@ See it at [gzook.am](https://gzook.am), where you can also try an example day.
 | Server, in Go | [`server`](server) | works |
 | Parent app, a web app in Preact | [`web`](web) | works |
 | Child app and launcher for Android | [`android`](android) | in progress |
+| Ohanyan school web apps, for parents and students | [`ohanyan`](ohanyan) | works |
 
 ## What it does
 
@@ -43,3 +44,8 @@ own. It is one program with one database file. See
 The server and the parent app are licensed under
 [AGPL-3.0-or-later](LICENSE). The Android apps are licensed under
 [GPL-3.0-or-later](android/LICENSE).
+
+The Ohanyan Educational Complex web apps in [`ohanyan`](ohanyan), online at
+[ohanyan-parent.gzook.am](https://ohanyan-parent.gzook.am) and
+[ohanyan-student.gzook.am](https://ohanyan-student.gzook.am), are not part of
+gzook. They are licensed under [GPL-3.0-or-later](ohanyan/LICENSE).

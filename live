@@ -13,9 +13,10 @@ usage() {
   cat <<END
 Usage:
   ./live setup                                      prepare the machine (once; asks for the sudo password)
-  ./live deploy server|childapp|launcherapp|parentapp|all
+  ./live deploy server|childapp|launcherapp|parentapp|ohanyan|all
                                                     test, build and put online
-  ./live rollback server|parentapp                  go back to the version before
+  ./live rollback server|parentapp|ohanyan-parent|ohanyan-student
+                                                    go back to the version before
   ./live status                                     show what is running
   ./live check                                      try the live site in Chrome with a temporary family
   ./live logs                                       show the server's last 200 log lines
@@ -95,6 +96,10 @@ opens_websocket() {
 
 app_works() { curl -fsS -m 10 "https://$domain/" | grep -q 'id="app"'; }
 
+# The Ohanyan apps are online at ohanyan-parent.$domain and ohanyan-student.$domain.
+ohanyan_parent_works() { curl -fsS -m 10 "https://ohanyan-parent.$domain/" | grep -q 'id="app"'; }
+ohanyan_student_works() { curl -fsS -m 10 "https://ohanyan-student.$domain/" | grep -q 'id="app"'; }
+
 # switch <part> <version> goes online with a version, or back if it fails.
 switch() {
   local part=$1 v=$2 before works=app_works
@@ -102,6 +107,8 @@ switch() {
   if [[ $part == server ]]; then
     works=server_works
     restart || true
+  elif [[ $part == ohanyan-* ]]; then
+    works=${part//-/_}_works
   fi
   if $works; then
     echo "$part $v is online."
@@ -138,6 +145,30 @@ deploy_parentapp() {
   v=$(upload app "$root/server/internal/web/dist")
   switch app "$v"
   clean app
+}
+
+# Puts each Ohanyan app online as its own site: the app's folder at the root,
+# next to the shared js/, css/ and service-worker.js. The apps' ../ paths then
+# lead to the shared files, because a URL never goes above the root.
+deploy_ohanyan() {
+  local app out v
+  for app in parent student; do
+    ssh "$host" "grep -qF 'ohanyan-$app.$domain' /etc/nginx/sites-enabled/$domain" ||
+      fail "nginx doesn't serve ohanyan-$app.$domain yet. Run ./live setup again."
+  done
+  say "Testing the Ohanyan apps"
+  (cd "$root/ohanyan" && npm test --silent)
+  for app in parent student; do
+    say "Deploying the Ohanyan $app app"
+    out=$(mktemp -d)
+    cp -r "$root/ohanyan/$app/." "$out/"
+    rm -rf "$out/test"
+    cp -r "$root/ohanyan/js" "$root/ohanyan/css" "$root/ohanyan/service-worker.js" "$out/"
+    v=$(upload "ohanyan-$app" "$out")
+    rm -rf "$out"
+    switch "ohanyan-$app" "$v"
+    clean "ohanyan-$app"
+  done
 }
 
 latest_release() { curl -fsS -m 10 -X POST -d "{\"app\":\"$1\",\"channel\":\"stable\"}" "https://$domain/rpc/release.latest" 2>/dev/null; }
@@ -200,7 +231,7 @@ rollback() {
 }
 
 status() {
-  ssh "$host" 'for part in server app; do echo "$part: $(basename "$(readlink /opt/gzook/$part || echo "not deployed")")"; done
+  ssh "$host" 'for part in server app ohanyan-parent ohanyan-student; do echo "$part: $(basename "$(readlink /opt/gzook/$part || echo "not deployed")")"; done
     systemctl show gzook.service -p ActiveState,SubState,NRestarts,ActiveEnterTimestamp'
   if server_works; then echo "https://$domain answers."; else echo "https://$domain doesn't answer."; fi
   echo "Certificate: $(echo | openssl s_client -connect "$domain:443" -servername "$domain" 2>/dev/null | openssl x509 -noout -enddate)"
@@ -212,9 +243,12 @@ case "${1:-} ${2:-}" in
   "deploy parentapp") require_setup; deploy_parentapp ;;
   "deploy childapp") require_setup; deploy_androidapp child ;;
   "deploy launcherapp") require_setup; deploy_androidapp launcher ;;
-  "deploy all") require_setup; deploy_server; deploy_parentapp; deploy_androidapp child; deploy_androidapp launcher ;;
+  "deploy ohanyan") require_setup; deploy_ohanyan ;;
+  "deploy all") require_setup; deploy_server; deploy_parentapp; deploy_ohanyan; deploy_androidapp child; deploy_androidapp launcher ;;
   "rollback server") rollback server ;;
   "rollback parentapp") rollback app ;;
+  "rollback ohanyan-parent") rollback ohanyan-parent ;;
+  "rollback ohanyan-student") rollback ohanyan-student ;;
   "status ") status ;;
   "check ") cd "$root/web" && node test/live.mjs "https://$domain" "$("$root/live" invite)" ;;
   "logs ") ssh "$host" sudo -n journalctl -u gzook.service -n 200 --no-pager ;;
