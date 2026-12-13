@@ -48,4 +48,5 @@ The server and the parent app are licensed under
 The Ohanyan Educational Complex web apps in [`ohanyan`](ohanyan), online at
 [ohanyan-parent.gzook.am](https://ohanyan-parent.gzook.am) and
 [ohanyan-student.gzook.am](https://ohanyan-student.gzook.am), are not part of
-gzook. They are licensed under [GPL-3.0-or-later](ohanyan/LICENSE).
+gzook. They are licensed under [GPL-3.0-or-later](ohanyan/LICENSE). The student's Android app,
+on the other hand, is a gzook app: the `ohanyan` module in [`android`](android).

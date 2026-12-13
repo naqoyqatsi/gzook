@@ -3175,10 +3175,6 @@
                 "url": {
                   "type": "string"
                 },
-                "package": {
-                  "description": "The Android package of an Android app.",
-                  "type": "string"
-                },
                 "version_code": {
                   "type": "integer",
                   "minimum": 1
@@ -3226,7 +3222,6 @@
               "install": "mandatory",
               "kind": "android",
               "url": "https://gzook.example.com/releases/child/1.apk",
-              "package": "org.gzook.child",
               "version_code": 1,
               "version_name": "1.0.0",
               "sha256": "60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752",
@@ -3240,20 +3235,6 @@
               "install": "optional",
               "kind": "web",
               "url": "https://ohanyan-student.gzook.example.com/"
-            },
-            {
-              "app": "ohanyan-student-android",
-              "name": "Ohanyan - Student",
-              "description": "Schedule, homework, marks and absences.",
-              "for": "child",
-              "install": "optional",
-              "kind": "android",
-              "url": "https://gzook.example.com/releases/ohanyan-student-android/11.apk",
-              "package": "io.github.naqoyqatsi.ohanyan.student",
-              "version_code": 11,
-              "version_name": "1.10",
-              "sha256": "9f2c6d1e8a7b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d",
-              "size": 9333915
             },
             {
               "app": "ohanyan-parent",

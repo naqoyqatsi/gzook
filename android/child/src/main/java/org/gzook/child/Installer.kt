@@ -41,7 +41,7 @@ fun isCheckDue(lastCheck: Long?, now: Instant): Boolean =
     lastCheck == null || now.epochSecond < lastCheck || now.epochSecond - lastCheck >= CHECK_INTERVAL.seconds
 
 /** [releases] in the order to install them: gzook ([self]) last, because installing it restarts gzook. */
-fun installOrder(releases: List<Release>, self: String): List<Release> = releases.sortedBy { it.packageName == self }
+fun installOrder(releases: List<Release>, self: String): List<Release> = releases.sortedBy { gzookPackage(it.app) == self }
 
 /**
  * Installs the gzook apps this phone should have and keeps them up to date, gzook itself included:
@@ -161,7 +161,7 @@ class Installer(private val context: Context, private val store: Store) {
         val policy = context.getSystemService(DevicePolicyManager::class.java)
         val owner = policy.isDeviceOwnerApp(context.packageName)
         for (app in catalog.filter { it.forChild && it.optional && it.release != null && it.app !in chosen }) {
-            val name = app.packageName
+            val name = gzookPackage(app.app)
             if (installedVersion(name) == null) {
                 setProgress(name, null)
                 continue
@@ -179,7 +179,7 @@ class Installer(private val context: Context, private val store: Store) {
         }
         val releases = appsForPhone(catalog, chosen).mapNotNull { it.release }
         for (release in installOrder(releases, context.packageName)) {
-            val name = release.packageName
+            val name = gzookPackage(release.app)
             val installed = installedVersion(name)
             if ((installed?.longVersionCode ?: 0) >= release.versionCode) {
                 setProgress(name, null)

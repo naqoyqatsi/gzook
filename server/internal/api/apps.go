@@ -10,8 +10,7 @@ import (
 )
 
 // catalogApp is an app that gzook offers. An Android app has releases under
-// its id and is the Android package pkg. A web app is online at the address
-// webURL makes of host.
+// its id. A web app is online at the address webURL makes of host.
 type catalogApp struct {
 	id, name, description string
 	// audience is child, parent or both.
@@ -22,18 +21,17 @@ type catalogApp struct {
 	// kind is android or web.
 	kind string
 	host string
-	pkg  string
 }
 
 var catalog = []catalogApp{
-	{id: "child", name: "gzook", audience: "child", install: "mandatory", kind: "android", pkg: "org.gzook.child",
+	{id: "child", name: "gzook", audience: "child", install: "mandatory", kind: "android",
 		description: "Goes on the child's phone. It is their home screen, follows the family's rules and installs the other apps by itself."},
 	{id: "parent", name: "gzook for parents", audience: "parent", kind: "web",
 		description: "Plan the child's week, answer their requests and see their phone. It installs from the browser."},
 	{id: "ohanyan-student", name: "Ohanyan - Student", audience: "child", install: "optional", kind: "web", host: "ohanyan-student",
 		description: "Schedule, homework, marks and absences."},
-	{id: "ohanyan-student-android", name: "Ohanyan - Student", audience: "child", install: "optional", kind: "android",
-		pkg: "io.github.naqoyqatsi.ohanyan.student", description: "Schedule, homework, marks and absences."},
+	{id: "ohanyan", name: "Ohanyan - Student", audience: "child", install: "optional", kind: "android",
+		description: "Schedule, homework, marks and absences."},
 	{id: "ohanyan-parent", name: "Ohanyan - Parent", audience: "parent", kind: "web", host: "ohanyan-parent",
 		description: "Schedule, homework, marks and absences of every child at the Ohanyan Educational Complex."},
 }
@@ -74,7 +72,6 @@ func (s *Server) appList(ctx context.Context, _ *store.Caller, p struct {
 			if !ok {
 				continue
 			}
-			out["package"] = a.pkg
 			out["url"] = s.releaseURL(r)
 			out["version_code"] = r.VersionCode
 			out["version_name"] = r.VersionName

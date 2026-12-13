@@ -199,7 +199,7 @@ private fun AppsPage(onBack: () -> Unit) {
     val progress by installer.progress.collectAsStateWithLifecycle()
     val state by installer.state.collectAsStateWithLifecycle()
     Screen(stringResource(R.string.apps), onBack, stringResource(R.string.back)) {
-        val self = offered.firstOrNull { it.packageName == context.packageName }
+        val self = offered.firstOrNull { gzookPackage(it.app) == context.packageName }
         val mandatory = offered.filter { !it.optional && it != self }
         val optional = offered.filter { it.optional }
         Card {
@@ -280,7 +280,7 @@ private fun openInChrome(context: android.content.Context, url: String) {
 @Composable
 private fun appState(app: CatalogApp, installer: Installer, progress: Map<String, Installer.Progress>): String {
     val release = app.release ?: return app.description
-    val name = release.packageName
+    val name = gzookPackage(release.app)
     val installed = installer.installedVersion(name)
     return when (val p = progress[name]) {
         Installer.Progress.Installing -> stringResource(R.string.apps_installing, release.versionName)

@@ -13,7 +13,7 @@ usage() {
   cat <<END
 Usage:
   ./live setup                                      prepare the machine (once; asks for the sudo password)
-  ./live deploy server|childapp|parentapp|ohanyan|ohanyanapp|all
+  ./live deploy server|childapp|ohanyanapp|parentapp|ohanyan|all
                                                     test, build and put online
   ./live rollback server|parentapp|ohanyan-parent|ohanyan-student
                                                     go back to the version before
@@ -174,12 +174,19 @@ deploy_ohanyan() {
 latest_release() { curl -fsS -m 10 -X POST -d "{\"app\":\"$1\",\"channel\":\"stable\"}" "https://$domain/rpc/release.latest" 2>/dev/null; }
 field() { sed -nE "s/.*\"$1\":\"?([^\",}]+).*/\1/p"; }
 
-# The signing key, and its password from GZOOK_KEYSTORE_PASSWORD, else from the
-# file GZOOK_KEYSTORE_PASSWORD_FILE, else asked for.
-keystore=${GZOOK_KEYSTORE:-$root/gzook-release.jks}
-load_keystore_password() {
+# Builds, signs and publishes an Android app: child, which holds the home screen
+# too, or ohanyan, the student's Ohanyan app. The key's password comes from GZOOK_KEYSTORE_PASSWORD, else from the file
+# GZOOK_KEYSTORE_PASSWORD_FILE, else it is asked for.
+deploy_androidapp() {
+  local app=$1 keystore=${GZOOK_KEYSTORE:-$root/gzook-release.jks} sdk code name apk cert known=$root/android/signing-certificate.sha256
+  local upload=/opt/gzook/releases/${app}app before hash
   local password_file=${GZOOK_KEYSTORE_PASSWORD_FILE:-$HOME/.config/gzook/keystore-password}
   [[ -f $keystore ]] || fail "The signing key $keystore doesn't exist. See android/README.md."
+  ssh "$host" sudo -n -l | grep -qF "release add -data /var/lib/gzook $upload" ||
+    fail "The machine doesn't allow releases yet. Run ./live setup again."
+  server_works || fail "https://$domain doesn't answer."
+  before=$(latest_release "$app" | field version_code || true)
+  code=$((${before:-0} + 1)) name=1.0.${before:-0}
   if [[ -z ${GZOOK_KEYSTORE_PASSWORD:-} && -f $password_file ]]; then
     GZOOK_KEYSTORE_PASSWORD=$(<"$password_file")
   fi
@@ -187,21 +194,14 @@ load_keystore_password() {
     read -rsp "Password of $keystore: " GZOOK_KEYSTORE_PASSWORD
     echo
   fi
-}
 
-# require_release_upload <directory> fails unless the server may add releases from it.
-require_release_upload() {
-  ssh "$host" sudo -n -l | grep -qF "release add -data /var/lib/gzook $1" ||
-    fail "The machine doesn't allow these releases yet. Run ./live setup again."
-  server_works || fail "https://$domain doesn't answer."
-}
+  say "Testing and building the $app app $name"
+  (cd "$root/android" && GZOOK_KEYSTORE=$keystore GZOOK_KEYSTORE_PASSWORD=$GZOOK_KEYSTORE_PASSWORD \
+    JAVA_HOME=${GZOOK_JAVA_HOME:-/usr/lib/jvm/java-17-openjdk} \
+    ./gradlew --console=plain -q "-Pgzook.versionCode=$code" ":$app:testDebugUnitTest" ":$app:assembleRelease")
+  apk=$root/android/$app/build/outputs/apk/release/$app-release.apk
 
-# publish_apk <app> <APK> <upload directory> checks that the APK is signed with
-# gzook's key and offers it to the phones. output-metadata.json, which Gradle
-# writes next to the APK, tells the server which app and version it is.
-publish_apk() {
-  local app=$1 apk=$2 upload=$3 sdk cert hash known=$root/android/signing-certificate.sha256
-  # Phones accept an update only if it has the same certificate, and gzook installs only apps with its own.
+  # Phones accept an update only if it has the same certificate.
   sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
   cert=$("$(ls -d "$sdk"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$apk" |
     sed -nE 's/.*certificate SHA-256 digest: ([0-9a-f]{64})$/\1/p' | head -1)
@@ -213,52 +213,15 @@ publish_apk() {
     echo "Wrote $known. Commit it, so that later releases are checked against it."
   fi
 
-  say "Deploying $app"
+  say "Deploying the $app app"
   hash=$(sha256sum "$apk" | cut -d' ' -f1)
-  tar -C "$(dirname "$apk")" --mode=u=rwX,go=rX -cz "$(basename "$apk")" output-metadata.json |
+  tar -C "$(dirname "$apk")" --mode=u=rwX,go=rX -cz "$app-release.apk" output-metadata.json |
     ssh "$host" "rm -rf $upload && mkdir $upload && tar -C $upload -xz &&
       sudo -n -u gzook /opt/gzook/server/gzook-server release add -data /var/lib/gzook $upload && rm -r $upload"
   [[ $(curl -fsS "$(latest_release "$app" | field url)" | sha256sum | cut -d' ' -f1) == "$hash" ]] ||
     fail "The server offers something else than the new APK."
-}
-
-# Builds, signs and publishes an Android app of gzook: child, which holds the
-# home screen too.
-deploy_androidapp() {
-  local app=$1 code name before upload=/opt/gzook/releases/${1}app
-  require_release_upload "$upload"
-  before=$(latest_release "$app" | field version_code || true)
-  code=$((${before:-0} + 1)) name=1.0.${before:-0}
-  load_keystore_password
-
-  say "Testing and building the $app app $name"
-  (cd "$root/android" && GZOOK_KEYSTORE=$keystore GZOOK_KEYSTORE_PASSWORD=$GZOOK_KEYSTORE_PASSWORD \
-    JAVA_HOME=${GZOOK_JAVA_HOME:-/usr/lib/jvm/java-17-openjdk} \
-    ./gradlew --console=plain -q "-Pgzook.versionCode=$code" ":$app:testDebugUnitTest" ":$app:assembleRelease")
-  publish_apk "$app" "$root/android/$app/build/outputs/apk/release/$app-release.apk" "$upload"
-  echo "${app}app $name is online. The parent app now shows the setup code for new phones."
-}
-
-# Builds the student's Ohanyan Android app from the school repository
-# (GZOOK_SCHOOL, by default ../school), signs it with gzook's key and offers it
-# to the phones. Its version is the one in that repository: raise it there with
-# android-parent/build-next.sh first.
-deploy_ohanyanapp() {
-  local app=ohanyan-student-android upload=/opt/gzook/releases/ohanyanapp before code
-  local project=${GZOOK_SCHOOL:-$root/../school}/android-parent
-  [[ -d $project ]] || fail "$project doesn't exist. Set GZOOK_SCHOOL to the school repository."
-  require_release_upload "$upload"
-  before=$(latest_release "$app" | field version_code || true)
-  code=$(sed -nE 's/^\s*versionCode = ([0-9]+)\s*$/\1/p' "$project/app/build.gradle.kts")
-  ((code > ${before:-0})) || fail "The server offers version code ${before:-0} already. Raise it with $project/build-next.sh first."
-  load_keystore_password
-
-  say "Testing and building the student's Ohanyan app ($code)"
-  (cd "$project" && RELEASE_KEYSTORE=$keystore RELEASE_KEY_ALIAS=gzook RELEASE_KEYSTORE_PASSWORD=$GZOOK_KEYSTORE_PASSWORD \
-    JAVA_HOME=${GZOOK_JAVA_HOME:-/usr/lib/jvm/java-17-openjdk} \
-    ./gradlew --console=plain -q testStudentDebugUnitTest assembleStudentRelease)
-  publish_apk "$app" "$project/app/build/outputs/apk/student/release/app-student-release.apk" "$upload"
-  echo "The student's Ohanyan app ($code) is online."
+  echo "${app}app $name is online."
+  if [[ $app == child ]]; then echo "The parent app now shows the setup code for new phones."; fi
 }
 
 rollback() {
@@ -281,8 +244,8 @@ case "${1:-} ${2:-}" in
   "deploy server") require_setup; deploy_server ;;
   "deploy parentapp") require_setup; deploy_parentapp ;;
   "deploy childapp") require_setup; deploy_androidapp child ;;
+  "deploy ohanyanapp") require_setup; deploy_androidapp ohanyan ;;
   "deploy ohanyan") require_setup; deploy_ohanyan ;;
-  "deploy ohanyanapp") require_setup; deploy_ohanyanapp ;;
   "deploy all") require_setup; deploy_server; deploy_parentapp; deploy_ohanyan; deploy_androidapp child ;;
   "rollback server") rollback server ;;
   "rollback parentapp") rollback app ;;

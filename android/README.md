@@ -4,11 +4,12 @@
 |---|---|
 | `child` | gzook on the child's phone. It is Device Owner, follows the rules and is the child's home screen: the clock and the mode above a torn edge, up to 8 home apps below it, and all apps with the pinned ones first. Touching and holding an app adds it to the home screen, pins it or uninstalls it. A raised hand next to the mode opens Ask, with a dot while a request waits. Touching and holding the home screen opens the gzook hub: Ask, Appearance (colors, text size, font, clock and icons), the home apps, the phone's settings, the family, the gzook apps and About. The bundled fonts are listed in [`child/FONTS.md`](child/FONTS.md). |
 | `design` | The look of gzook's screens: plain colors that follow the system's dark mode. |
+| `ohanyan` | Ohanyan - Student (Օհանյան Աշակերտ), an optional gzook app for students of the Ohanyan Educational Complex, backed by the school's SchoolM portal (`ohanyan.schoolm.store`). The student signs in with their portal account, kept on the phone encrypted with a Keystore key, and sees their schedule, homework, journal and absences under the school's name, with a bell for the school's notifications and a menu of Settings (theme), About and Sign out. It works offline from the last copy. It is in Armenian only. As a gzook app it is never blocked, so it works without Chrome, which its web app needs. |
 
 The child app reads the server's catalog (`app.list`) and installs every mandatory
 Android app for a child, itself included, but only an app signed with its own key.
 Its gzook apps screen lists the optional Android apps, which the child adds or
-removes, and the web apps, marked PWA, with an Open button that opens them in Chrome,
+removes, marked (APK), and the web apps, marked (PWA), with an Open button that opens them in Chrome,
 where the child can install them. The home screen lists an installed web app with the
 apps: a WebAPK is an app, and a shortcut Chrome pins instead is accepted and shown
 with them. It checks every hour, and the gzook apps
@@ -52,14 +53,8 @@ builds accept it over adb.
 ## Release
 
 `../live deploy childapp` builds, signs and publishes the child app. After that, the
-parent app shows the QR code that sets up a new phone.
-
-`../live deploy ohanyanapp` builds the student's Ohanyan Android app from the school
-repository (`GZOOK_SCHOOL`, by default `../../school`), signs it with the same key and
-publishes it. Children can add it under More apps, as "Ohanyan - Student (APK)". It
-isn't a gzook app, so the parents' rules allow or block it like any other app. Its
-version comes from that repository; raise it there first. The first time, run
-`../live setup` again so that the server accepts its releases.
+parent app shows the QR code that sets up a new phone. `../live deploy ohanyanapp` does
+the same for the Ohanyan app.
 
 Every release must be signed with the same key. Without it, phones can't be updated
 and have to be reset. Create it once and keep a backup away from the server:
