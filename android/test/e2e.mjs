@@ -207,6 +207,7 @@ test("a parent hears the phone, and the child sees it", async () => {
     await rpc("listen.stop", { listen_id: listenId, reason: "stopped" });
     await until("the notification to go", () => !notifications().includes("Alex is listening"));
     await until("the microphone service to stop", () => !shell(`dumpsys activity services ${app}`).includes("ListenService"));
+    await until("the notice that Alex listened", () => notifications().includes("Alex listened"));
   } finally {
     await browser.close();
     ws.close();
