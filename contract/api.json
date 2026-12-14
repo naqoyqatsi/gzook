@@ -3230,7 +3230,7 @@
             {
               "app": "ohanyan-student",
               "name": "Ohanyan - Student",
-              "description": "Schedule, homework, marks and absences.",
+              "description": "Schedule, homework, marks and absences, for students of the Ohanyan Educational Complex.",
               "for": "child",
               "install": "optional",
               "kind": "web",
