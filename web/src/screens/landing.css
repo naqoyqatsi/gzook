@@ -182,3 +182,30 @@
 .l-downloads p { max-width: 52ch; margin-top: 0.25rem; }
 .l-download-meta { color: var(--soft); font-size: 0.875rem; }
 .landing h2.l-apps-group { font-size: 1.5rem; margin-top: 2.5rem; }
+
+/* The apps table: a row per app, which opens its page. On a narrow screen each row is a card. */
+.l-apps { width: 100%; border-collapse: collapse; margin: 2rem 0; }
+.l-apps th, .l-apps td { text-align: left; vertical-align: top; padding: 1rem 0.75rem; border-top: 1.5px solid var(--soft); }
+.l-apps thead th { font-size: 0.875rem; color: var(--soft); border-top: 0; padding-top: 0; }
+.l-apps tbody tr { cursor: pointer; }
+.l-apps tbody tr:hover { background: color-mix(in srgb, var(--soft) 10%, transparent); }
+.l-apps tbody th a { font-weight: 600; }
+.l-apps-for { display: block; font-weight: normal; font-size: 0.875rem; color: var(--soft); }
+@media (max-width: 40rem) {
+  .l-apps thead { display: none; }
+  .l-apps, .l-apps tbody, .l-apps tr, .l-apps th, .l-apps td { display: block; }
+  .l-apps tr { border-top: 1.5px solid var(--soft); padding: 0.75rem 0; }
+  .l-apps th, .l-apps td { border: 0; padding: 0.25rem 0; }
+  .l-apps td[data-label="Platform"]::before, .l-apps td[data-label="Version"]::before { content: attr(data-label) ": "; color: var(--soft); }
+}
+
+/* An app's page: the facts and the steps, and beside them on a wide screen the QR code. */
+.l-app { display: grid; gap: 2rem; margin-top: 1rem; }
+@media (min-width: 52rem) { .l-app { grid-template-columns: minmax(0, 1fr) 16rem; align-items: start; } }
+.l-app-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 1rem; margin: 1.5rem 0; }
+.l-app-facts dt { color: var(--soft); }
+.l-hash { overflow-wrap: anywhere; font-size: 0.8125rem; }
+.l-app-install section { margin-top: 2rem; }
+.l-app-install ol { padding-left: 1.25rem; display: grid; gap: 0.5rem; margin: 0.75rem 0 1.25rem; }
+.l-app-qr { text-align: center; position: sticky; top: 1rem; }
+.l-app-qr p { color: var(--soft); font-size: 0.875rem; margin-top: 0.75rem; }
