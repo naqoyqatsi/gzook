@@ -189,7 +189,7 @@
 .l-apps thead th { font-size: 0.875rem; color: var(--soft); border-top: 0; padding-top: 0; }
 .l-apps tbody tr { cursor: pointer; }
 .l-apps tbody tr:hover { background: color-mix(in srgb, var(--soft) 10%, transparent); }
-.l-apps tbody th a { font-weight: 600; }
+.l-apps tbody th a { font-weight: 600; white-space: nowrap; }
 .l-apps-for { display: block; font-weight: normal; font-size: 0.875rem; color: var(--soft); }
 @media (max-width: 40rem) {
   .l-apps thead { display: none; }
