@@ -1,8 +1,8 @@
 import type { Family } from "../contract";
-import { childDevices, clearOverride, clock, family, isAdmin, member, rules } from "../state";
+import { childDay, childDevices, clearOverride, clock, family, isAdmin, loadTasks, member, rules, taskOn, tasks } from "../state";
 import { localMoment, showAgo, showClock, showMoment, Timeline } from "../time";
 import { Button, Header, Hours, Icon, Ribbon } from "../ui";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { AddTime } from "./addtime";
 import { Answered, Requests } from "./requests";
 
@@ -31,6 +31,21 @@ function Status({ device: d, now }: { device: Device; now: number }) {
   return <p class="status">{parts.join(" · ")}</p>;
 }
 
+/** Links to a child's to-do list, with how much of today's list is done. */
+function TaskLink({ memberId }: { memberId: string }) {
+  useEffect(() => { if (!tasks.value[memberId]) void loadTasks(memberId).catch(() => {}); }, [memberId]);
+  const list = tasks.value[memberId];
+  const day = childDay(memberId);
+  const today = list?.tasks.filter((t) => taskOn(t, day)) ?? [];
+  const done = today.filter((t) => list!.done.some((d) => d.task_id === t.task_id && d.day === day)).length;
+  return (
+    <a class="panel-tasks" href={`#/tasks/${memberId}`}>
+      <Icon name="next" />
+      <span>To-do list{today.length ? `: ${done} of ${today.length} done today` : ""}</span>
+    </a>
+  );
+}
+
 /** The state of one phone. The panel is yellow when the phone is open. */
 export function Panel({ device: d, linked }: { device: Device; linked?: boolean }) {
   const [adding, setAdding] = useState<"unlocked" | "locked">();
@@ -51,6 +66,7 @@ export function Panel({ device: d, linked }: { device: Device; linked?: boolean 
         <Button action={() => setAdding("locked")}>Break time</Button>
         {t.active && <Button kind="plain" action={() => clearOverride(d.device_id)}>Back to schedule</Button>}
       </div>
+      {linked && <TaskLink memberId={d.member_id} />}
       {adding && <AddTime device={d} mode={adding} close={() => setAdding(undefined)} />}
     </section>
   );
