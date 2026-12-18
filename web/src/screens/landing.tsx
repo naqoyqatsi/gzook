@@ -285,6 +285,57 @@ function Listening() {
   );
 }
 
+const todo: [string, string][] = [["Feed the cat", "16:00 · 15 min"], ["Homework", "17:00 · 1 h"], ["Read a chapter", ""]];
+
+/** The snail from the child's home screen, with a parcel for each task left. */
+function Snail({ left }: { left: number }) {
+  return (
+    <svg class={`l-snail ${left ? "" : "done"}`} viewBox="0 0 96 72" aria-hidden="true">
+      <path class="body" d="M6 66 Q4 56 14 54 L16 40 Q18 30 28 30 Q38 30 38 42 L38 54 H82 Q92 56 90 66 Z" />
+      <circle class="shell" cx="62" cy="44" r="19" />
+      <path class="swirl" d="M62 44 m0 -9 a9 9 0 1 1 -8 5 a5 5 0 1 1 8 -1" />
+      {left ? <>
+        <path class="eye" d="M22 32 L18 16 M32 32 L36 16" />
+        <circle cx="18" cy="15" r="3.5" /><circle cx="36" cy="15" r="3.5" />
+      </> : <path class="eye" d="M19 40 h5 M29 40 h5" />}
+      <path class="eye" d="M22 47 q5 4 10 0" />
+      {[0, 1, 2].map((i) => <rect key={i} class={i < left ? "" : "off"} x={54 + (i % 2) * 3} y={14 - i * 9} width="16" height="9" rx="2" />)}
+      {!left && <text x="38" y="24">z</text>}
+    </svg>
+  );
+}
+
+function Tasks() {
+  const [done, setDone] = useState<boolean[]>([false, false, false]);
+  const left = done.filter((d) => !d).length;
+  return (
+    <section class="l-section l-split l-tasks">
+      <div>
+        <h2>A to-do list without nagging</h2>
+        <p class="l-lead">You plan, the phone reminds once, and a snail carries what's left.</p>
+      </div>
+      <div class="l-todo">
+        <figure class="l-planner">
+          <p class="l-planner-top"><b>Alex plans</b><span>for Sam</span></p>
+          {todo.map(([title, time]) => <p key={title} class="l-plan"><b>{title}</b><span>{time || "any time"}</span></p>)}
+        </figure>
+        <div class="l-arrow" aria-hidden="true" />
+        <figure class="l-sam" aria-label="Sam's phone: tap a task to check it off">
+          <Snail left={left} />
+          <ul>
+            {todo.map(([title], i) => (
+              <li key={title}>
+                <label><input type="checkbox" checked={done[i]} onChange={() => setDone(done.map((d, j) => j === i ? !d : d))} />{title}</label>
+              </li>
+            ))}
+          </ul>
+          <p class="l-hint">{left ? "Tap a task" : "All done. The snail naps."}</p>
+        </figure>
+      </div>
+    </section>
+  );
+}
+
 const week = [95, 70, 120, 60, 135, 190, 160];
 const used: [string, number][] = [["Games", 70], ["Video", 40], ["Chat", 25]];
 
@@ -389,6 +440,7 @@ export function Landing() {
       <Hero />
       <Apps />
       <Change />
+      <Tasks />
       <Listening />
       <Reports />
       <Data />
