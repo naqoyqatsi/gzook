@@ -194,6 +194,9 @@ Decisions moved here from `open-questions.md`.
   - `blocked`: hidden even when the phone is unlocked.
   - `follow` (the default): works when unlocked. When locked, its icon stays in
     place but is grayed out, and Android refuses to open it.
+- **Apps that always work.** The phone app, the messages app, the camera,
+  Settings, the home screen and the keyboards ignore the schedule and the app
+  modes. The messages app and the camera count only if they came with the phone.
 
 ## Requests
 

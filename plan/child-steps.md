@@ -30,8 +30,9 @@
 
 ## Open points
 
-- **Apps that always work.** The phone app, Settings, the home screen and the
-  keyboards ignore the rules, but the parent app still offers modes for them. The
-  app list could mark them. gzook's own apps aren't reported at all.
+- **Apps that always work.** The phone app, the messages app, the camera,
+  Settings, the home screen and the keyboards ignore the rules, but the parent
+  app still offers modes for them. The app list could mark them. gzook's own
+  apps aren't reported at all.
 - **Usage access and notification access.** To check: whether a Device Owner can
   turn these on by itself. Otherwise, setup needs a screen that asks for them.
