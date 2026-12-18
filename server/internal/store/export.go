@@ -9,6 +9,8 @@ type Export struct {
 	ChildDevices  []ChildExport  `json:"child_devices"`
 	Notifications []Notification `json:"notifications"`
 	Requests      []Request      `json:"requests"`
+	Tasks         []Task         `json:"tasks"`
+	TaskDays      []TaskDay      `json:"task_days"`
 }
 
 type ChildExport struct {
@@ -50,6 +52,9 @@ func (s *Store) Export(ctx context.Context, family string) (Export, error) {
 	if e.Notifications, err = s.Notifications(ctx, family, 0, -1); err != nil {
 		return e, err
 	}
-	e.Requests, err = s.Requests(ctx, family, "")
+	if e.Requests, err = s.Requests(ctx, family, ""); err != nil {
+		return e, err
+	}
+	e.Tasks, e.TaskDays, err = s.AllTasks(ctx, family)
 	return e, err
 }

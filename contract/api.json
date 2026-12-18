@@ -955,6 +955,113 @@
       ],
       "additionalProperties": false,
       "description": "label is the app's name on the phone, for kind app. until is the end of the bonus time that an approval of kind time gave, or null if it changed nothing. An open request that has expired has the status expired. answered_by_name is the parent's name, for the child's phone."
+    },
+    "task": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "$ref": "#/$defs/client_id"
+        },
+        "member_id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "weekdays": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7
+              },
+              "minItems": 1,
+              "maxItems": 7,
+              "uniqueItems": true,
+              "description": "ISO numbers: 1 is Monday."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "day": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/day"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "start": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/clock"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "minutes": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 240
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_by": {
+          "$ref": "#/$defs/id"
+        },
+        "created_at": {
+          "$ref": "#/$defs/time"
+        }
+      },
+      "required": [
+        "task_id",
+        "member_id",
+        "title",
+        "weekdays",
+        "day",
+        "start",
+        "minutes",
+        "created_by",
+        "created_at"
+      ],
+      "additionalProperties": false,
+      "description": "Something a child should do, on one day or on the same weekdays every week. Exactly one of weekdays and day is set. minutes, how long it takes, needs start."
+    },
+    "task_day": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "$ref": "#/$defs/client_id"
+        },
+        "day": {
+          "$ref": "#/$defs/day"
+        },
+        "done_at": {
+          "$ref": "#/$defs/time"
+        }
+      },
+      "required": [
+        "task_id",
+        "day",
+        "done_at"
+      ],
+      "additionalProperties": false,
+      "description": "A task the child marked as done on a day, the child device's local date."
     }
   },
   "methods": {
@@ -1372,6 +1479,18 @@
             "items": {
               "$ref": "#/$defs/request"
             }
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/task"
+            }
+          },
+          "task_days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/task_day"
+            }
           }
         },
         "required": [
@@ -1379,7 +1498,9 @@
           "family",
           "child_devices",
           "notifications",
-          "requests"
+          "requests",
+          "tasks",
+          "task_days"
         ],
         "additionalProperties": false
       },
@@ -1497,7 +1618,33 @@
               "posted_at": 1796925600
             }
           ],
-          "requests": []
+          "requests": [],
+          "tasks": [
+            {
+              "task_id": "t1b2c3d4e5f60718",
+              "member_id": "000000000000000000000000000000c1",
+              "title": "Homework",
+              "weekdays": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "day": null,
+              "start": "16:00",
+              "minutes": 60,
+              "created_by": "000000000000000000000000000000a1",
+              "created_at": 1796925600
+            }
+          ],
+          "task_days": [
+            {
+              "task_id": "t1b2c3d4e5f60718",
+              "day": "2026-12-14",
+              "done_at": 1796990400
+            }
+          ]
         }
       }
     },
@@ -2841,6 +2988,264 @@
         }
       }
     },
+    "task.list": {
+      "who": "any",
+      "description": "A child device gets its member's tasks; a parent names the child with member_id. Days are the days in the range on which a task was done.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "member_id": {
+            "$ref": "#/$defs/id"
+          },
+          "from_day": {
+            "$ref": "#/$defs/day"
+          },
+          "to_day": {
+            "$ref": "#/$defs/day"
+          }
+        },
+        "required": [
+          "from_day",
+          "to_day"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/task"
+            }
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/task_day"
+            }
+          }
+        },
+        "required": [
+          "tasks",
+          "days"
+        ],
+        "additionalProperties": false
+      },
+      "example": {
+        "params": {
+          "from_day": "2026-12-14",
+          "to_day": "2026-12-20"
+        },
+        "result": {
+          "tasks": [
+            {
+              "task_id": "t1b2c3d4e5f60718",
+              "member_id": "000000000000000000000000000000c1",
+              "title": "Homework",
+              "weekdays": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "day": null,
+              "start": "16:00",
+              "minutes": 60,
+              "created_by": "000000000000000000000000000000a1",
+              "created_at": 1796925600
+            }
+          ],
+          "days": [
+            {
+              "task_id": "t1b2c3d4e5f60718",
+              "day": "2026-12-14",
+              "done_at": 1796990400
+            }
+          ]
+        }
+      }
+    },
+    "task.save": {
+      "who": "parent",
+      "description": "Adds a task, or changes the task with this task_id.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "$ref": "#/$defs/client_id"
+          },
+          "member_id": {
+            "$ref": "#/$defs/id"
+          },
+          "title": {
+            "type": "string"
+          },
+          "weekdays": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 7
+                },
+                "minItems": 1,
+                "maxItems": 7,
+                "uniqueItems": true,
+                "description": "ISO numbers: 1 is Monday."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "day": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/day"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/clock"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "task_id",
+          "member_id",
+          "title",
+          "weekdays",
+          "day",
+          "start",
+          "minutes"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "$ref": "#/$defs/task"
+      },
+      "example": {
+        "params": {
+          "task_id": "t1b2c3d4e5f60718",
+          "member_id": "000000000000000000000000000000c1",
+          "title": "Homework",
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "day": null,
+          "start": "16:00",
+          "minutes": 60
+        },
+        "result": {
+          "task_id": "t1b2c3d4e5f60718",
+          "member_id": "000000000000000000000000000000c1",
+          "title": "Homework",
+          "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "day": null,
+          "start": "16:00",
+          "minutes": 60,
+          "created_by": "000000000000000000000000000000a1",
+          "created_at": 1796925600
+        }
+      }
+    },
+    "task.delete": {
+      "who": "parent",
+      "params": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "$ref": "#/$defs/client_id"
+          }
+        },
+        "required": [
+          "task_id"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": {
+        "params": {
+          "task_id": "t1b2c3d4e5f60718"
+        },
+        "result": {}
+      }
+    },
+    "task.done": {
+      "who": "child",
+      "description": "Marks a task as done on a day, or not done.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "$ref": "#/$defs/client_id"
+          },
+          "day": {
+            "$ref": "#/$defs/day"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "task_id",
+          "day",
+          "done"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "example": {
+        "params": {
+          "task_id": "t1b2c3d4e5f60718",
+          "day": "2026-12-14",
+          "done": true
+        },
+        "result": {}
+      }
+    },
     "listen.start": {
       "who": "parent",
       "params": {
@@ -3671,6 +4076,34 @@
         "request_id": "c41a7e09b2d84f13",
         "device_id": "000000000000000000000000000000d2",
         "status": "approved",
+        "by_member_id": "000000000000000000000000000000a1"
+      }
+    },
+    "tasks.changed": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "const": "tasks.changed"
+          },
+          "member_id": {
+            "$ref": "#/$defs/id"
+          },
+          "by_member_id": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "required": [
+          "event",
+          "member_id",
+          "by_member_id"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Sent to the parents and to the devices of the child whose tasks or done days changed.",
+      "example": {
+        "event": "tasks.changed",
+        "member_id": "000000000000000000000000000000c1",
         "by_member_id": "000000000000000000000000000000a1"
       }
     },

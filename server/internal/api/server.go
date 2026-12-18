@@ -114,6 +114,11 @@ func New(cfg Config, st *store.Store) (*Server, error) {
 		"request.list":   rpc(anyDevice, s.requestList),
 		"request.answer": rpc(parent, s.requestAnswer),
 
+		"task.list":   rpc(anyDevice, s.taskList),
+		"task.save":   rpc(parent, s.taskSave),
+		"task.delete": rpc(parent, s.taskDelete),
+		"task.done":   rpc(child, s.taskDone),
+
 		"listen.start":  rpc(parent, s.listenStart),
 		"listen.signal": rpc(anyDevice, s.listenSignal),
 		"listen.check":  rpc(anyDevice, s.listenCheck),
@@ -239,6 +244,14 @@ func toAPIError(err error) *apiError {
 		return &apiError{status: http.StatusTooManyRequests, Code: "rate_limited", Message: "Wait for an answer to the open requests first"}
 	case errors.Is(err, store.ErrAskedTooSoon):
 		return &apiError{status: http.StatusTooManyRequests, Code: "rate_limited", Message: "This was just declined. Try again in 15 minutes"}
+	case errors.Is(err, store.ErrTaskIDInUse):
+		return &apiError{status: http.StatusBadRequest, Code: "invalid_params", Message: "task_id is already used for another child's task"}
+	case errors.Is(err, store.ErrTooManyTasks):
+		return &apiError{status: http.StatusBadRequest, Code: "invalid_params", Message: "A child can have at most 100 tasks"}
+	case errors.Is(err, store.ErrNotATaskDay):
+		return &apiError{status: http.StatusBadRequest, Code: "invalid_params", Message: "The task isn't on that day"}
+	case errors.Is(err, store.ErrNotChild):
+		return &apiError{status: http.StatusBadRequest, Code: "invalid_params", Message: "Tasks are for children"}
 	case errors.Is(err, store.ErrRoleChange):
 		return &apiError{status: http.StatusBadRequest, Code: "invalid_params", Message: "A child can't become a parent, or the reverse"}
 	}
