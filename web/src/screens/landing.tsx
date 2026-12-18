@@ -309,17 +309,15 @@ function Tasks() {
   const [done, setDone] = useState<boolean[]>([false, false, false]);
   const left = done.filter((d) => !d).length;
   return (
-    <section class="l-section l-split l-tasks">
-      <div>
-        <h2>A to-do list without nagging</h2>
-        <p class="l-lead">You plan, the phone reminds once, and a snail carries what's left.</p>
-      </div>
+    <section class="l-section l-tasks">
+      <h2>A to-do list without nagging</h2>
+      <p class="l-lead">You plan, the phone reminds once, and a snail carries what's left.</p>
       <div class="l-todo">
         <figure class="l-planner">
           <p class="l-planner-top"><b>Alex plans</b><span>for Sam</span></p>
           {todo.map(([title, time]) => <p key={title} class="l-plan"><b>{title}</b><span>{time || "any time"}</span></p>)}
         </figure>
-        <div class="l-arrow" aria-hidden="true" />
+        <div class="l-arrow" aria-hidden="true"><i /></div>
         <figure class="l-sam" aria-label="Sam's phone: tap a task to check it off">
           <Snail left={left} />
           <ul>

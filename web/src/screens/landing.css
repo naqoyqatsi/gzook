@@ -108,10 +108,15 @@
 .l-facts p { color: var(--soft); }
 
 /* Tasks */
-.l-todo { display: grid; justify-items: stretch; width: 100%; max-width: 20rem; justify-self: center; }
+.l-todo { display: grid; gap: 0.75rem; width: 100%; max-width: 20rem; margin: 2.5rem auto 0; }
 .l-planner { display: grid; gap: 0.375rem; padding: 0.875rem; border: 0.3rem solid #1d1a3b; border-radius: 1.5rem; background: #eef0f8; color: #1d1a3b; }
 .l-planner-top { display: flex; justify-content: space-between; font-size: 0.8125rem; padding: 0 0.25rem 0.25rem; }
-.l-arrow { justify-self: center; height: 2rem; border-left: 2px dashed var(--soft); opacity: 0.6; }
+/* The plan on its way from the parent's phone to the child's: a dot runs along a dashed arrow, down on a narrow screen and across on a wide one. */
+.l-arrow { position: relative; justify-self: center; width: 1rem; height: 3rem; }
+.l-arrow::before { content: ""; position: absolute; inset: 0 auto 0.25rem 50%; border-left: 2px dashed var(--soft); opacity: 0.6; }
+.l-arrow::after { content: ""; position: absolute; left: 50%; bottom: 0.125rem; width: 0.625rem; height: 0.625rem; border: solid var(--soft); border-width: 0 2px 2px 0; opacity: 0.6; translate: -50% 0; rotate: 45deg; }
+.l-arrow i { position: absolute; left: 50%; width: 0.75rem; height: 0.75rem; margin-left: -0.375rem; border-radius: 50%; background: var(--night-pale); animation: l-down 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .l-arrow i { display: none; } }
 .l-plan { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0.75rem; border-radius: 0.75rem; background: #fff; font-size: 0.875rem; }
 .l-plan span { color: #5b587a; font-variant-numeric: tabular-nums; }
 .l-sam { display: grid; gap: 0.5rem; padding: 1rem; border: 0.3rem solid #0f0d26; border-radius: 1.5rem; background: var(--day); color: #1d1a3b; }
@@ -204,6 +209,11 @@
   .l-side { padding: 2rem; }
   .l-kinds { grid-template-columns: repeat(3, 1fr); gap: 2.5rem; }
   .l-split { grid-template-columns: 1fr 1fr; gap: 5rem; }
+  .l-todo { grid-template-columns: minmax(0, 20rem) 5rem minmax(0, 20rem); justify-content: center; align-items: center; gap: 1.25rem; max-width: none; margin-top: 3rem; }
+  .l-arrow { width: 100%; height: 1rem; }
+  .l-arrow::before { inset: 50% 0.25rem auto 0; border-left: 0; border-top: 2px dashed var(--soft); }
+  .l-arrow::after { left: auto; right: 0.125rem; bottom: auto; top: 50%; translate: 0 -50%; rotate: -45deg; }
+  .l-arrow i { top: 50%; left: 0; margin: -0.375rem 0 0 -0.375rem; animation-name: l-across; }
 }
 
 .l-downloads { margin: 2rem 0; display: grid; gap: 1rem; }
