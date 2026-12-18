@@ -67,30 +67,78 @@ A child asks for something from their phone, and the parents answer.
 ## 4. Tasks
 
 A task is something the child should do: "Homework", "Tidy your room", "Walk
-the dog", "Read for 20 minutes".
+the dog", "Read for 20 minutes". The child's to-do list is their tasks.
 
 - A task belongs to a child member, not to a device, so it shows on all of the
   child's devices.
+- **Only parents add, change and delete tasks.** A child who wants a task
+  changed, such as a later start, agrees it with a parent in person, and the
+  parent changes it.
 - **Fields:**
   - a title of up to 100 characters;
   - stars, from 0 to 20;
   - when: one day, or the same weekdays every week;
-  - an optional time by which it should be done, such as 18:00;
-  - whether a parent checks it.
-- Parents add tasks with stars. The child can add tasks for themselves, without
-  stars, as their own to-do list.
-- **Doing a task:** the child marks it as done on their phone.
-  - If a parent checks it, it waits until a parent confirms it. The stars are
-    added then.
-  - Otherwise the stars are added at once.
+  - an optional start, such as 16:00, the device's local time;
+  - an optional duration, from 5 minutes to 4 hours, such as 30 minutes. It
+    needs a start;
+  - proof: `none`, `photo`, or `file`, which also takes a photo.
+- The list is in the order of the start, and tasks without a start come last.
+- **Doing a task:** the child marks it as done on their phone, and adds the
+  proof if the task asks for it (section 4a).
+  - A task without proof is confirmed at once, and its stars are added.
+  - A task with proof waits until a parent confirms it. The stars are added
+    then.
   - A parent who doesn't confirm a task sends it back with a reply, such as "The
     desk is still full". It is no longer done, and no stars are taken.
   - The child can unmark a task until it is confirmed.
+- A parent can react to any done task (section 4b).
 - A repeating task is done or not done separately on each day. A day is the
   child device's local date.
-- If a task has a time, the child gets one reminder 30 minutes before it, unless
+- If a task has a start, the child gets one notification when it starts, unless
   it is already done.
-- A task that wasn't done is simply not done. Nothing is taken away (K1, K2).
+- A task that wasn't done is simply not done. It doesn't look late, and nothing
+  is taken away (K1, K2, K5).
+- **Tasks never unlock the phone** (K1). The camera for proof opens inside the
+  child app, so it works while the phone is locked.
+
+### 4a. Proof
+
+- The child takes a photo in the child app, or, for `file`, also chooses a file
+  such as a PDF from the phone. One task day has at most 3 pieces of proof.
+- The child app shrinks a photo to at most 1600 pixels on its long side, as a
+  JPEG of about 300 KB. A file can be at most 10 MB.
+- Proof is sent with `proof.upload` (section 9) before `task.done`, so that a
+  task is never done without its proof. While the phone is offline, the child
+  app keeps the proof and the mark, and sends both when it is back online.
+- Only the family's parents and the child's devices can see the proof.
+- The server deletes proof 30 days after the task day is confirmed or sent
+  back, and at once when the child unmarks the task.
+
+### 4b. Reactions
+
+A parent's reaction counts for more than stars, so a parent can answer any done
+task with one:
+
+- a sticker from a fixed set of about 12, such as 👏 ⭐ 💪 🎉 😍 🤩 🚀 🏆;
+- an optional message of up to 200 characters, such as "Wow, the desk looks
+  great!".
+- A parent can react while confirming, or later, to a task without proof. There
+  is one reaction per task day; a later one replaces the earlier one.
+- The child gets a notification with the reaction and sees it on the task.
+
+### 4c. On the home screen
+
+While the child has tasks left for today, a small character sits next to the
+Ask button on the launcher's home screen. Tapping it opens the to-do list.
+
+- It is a gzook character of our own, such as a snail with a little backpack.
+  It carries one item for each task left.
+- Every 20 to 30 seconds it blinks, yawns or waves. It doesn't move in between.
+- It never gets more urgent: no red, no shaking, no counter of late tasks (K5).
+- When the last task of the day is done, it dances once and then naps until the
+  next day's tasks.
+- It doesn't move when Android's "Remove animations" is on.
+- It is drawn and animated in Compose, without a new library.
 
 ## 5. Stars
 
@@ -140,9 +188,11 @@ child chose in the launcher.
 ## 8. Parent app
 
 - **Home:** open requests and tasks waiting for a check, with a badge, above the
-  devices. Each can be answered in one tap.
+  devices. Each can be answered in one tap. A task waiting for a check shows its
+  proof, with buttons to confirm, with a sticker if the parent likes, or to send
+  it back.
 - **Each child:** their tasks, their stars and history, and buttons to add a
-  task or give stars.
+  task or give stars. Today's done tasks can get a reaction.
 - **Family:** the list of rewards.
 
 ## 9. API
@@ -180,16 +230,26 @@ child device, acting for its member.
 | Method | Who | Parameters | Result |
 |---|---|---|---|
 | `task.list` | parent, child | `member_id`, `from_day`, `to_day` | `tasks`, and their `days` in that range |
-| `task.save` | parent, child | `task_id`, `member_id`, `title`, `stars`, `weekdays` or `day`, `due`, `checked` | |
-| `task.delete` | parent, child | `task_id` | |
-| `task.done` | child | `task_id`, `day`, `done` | |
-| `task.check` | parent | `task_id`, `day`, `ok`, `reply` | |
+| `task.save` | parent | `task_id`, `member_id`, `title`, `stars`, `weekdays` or `day`, `start`, `minutes`, `proof` | |
+| `task.delete` | parent | `task_id` | |
+| `task.done` | child | `task_id`, `day`, `done`, `proof_ids` | |
+| `task.check` | parent | `task_id`, `day`, `ok`, `reply`, `sticker`, `message` | |
+| `task.react` | parent | `task_id`, `day`, `sticker`, `message` | |
+| `proof.upload` | child | `proof_id`, `task_id`, `day`, `name`, `type`, `data` | |
+| `proof.get` | parent, child | `proof_id` | `name`, `type`, `data` |
 
-- A child device can save and delete only its member's own tasks, and only with
-  0 stars. `member_id` is ignored for a child device.
-- `due` is a local time such as `18:00`, or null. `weekdays` uses ISO numbers, as
-  in a schedule.
-- Deleting a task keeps the stars it already earned.
+- `start` is a local time such as `16:00`, or null. `minutes` needs `start`.
+  `weekdays` uses ISO numbers, as in a schedule.
+- `task.done` with `done` true fails with `invalid_params` when the task asks
+  for proof and `proof_ids` is empty, or names proof that wasn't uploaded for
+  that task and day.
+- `task.check` with `ok` true may carry a reaction. `task.react` adds or
+  replaces the reaction of a done task day.
+- `proof.upload` and `proof.get` carry the file as base64 in `data`. These two
+  methods take a body of up to 14 MiB, for a 10 MB file; every other method
+  keeps the limit of 1 MiB. `type` is `image/jpeg`, `image/png` or
+  `application/pdf`.
+- Deleting a task keeps the stars it already earned, and deletes its proof.
 
 ### Stars and rewards
 
@@ -274,13 +334,15 @@ CREATE TABLE tasks (
   stars       INTEGER NOT NULL CHECK (stars BETWEEN 0 AND 20),
   weekdays    TEXT CHECK (json_valid(weekdays)),  -- [1, 3, 5], or NULL for one day
   day         TEXT,                     -- 2026-12-14, when weekdays is NULL
-  due         TEXT,                     -- 18:00, the device's local time
-  checked     INTEGER NOT NULL CHECK (checked IN (0, 1)),
-  created_by  TEXT NOT NULL,            -- member ID
+  start       TEXT,                     -- 16:00, the device's local time
+  minutes     INTEGER CHECK (minutes BETWEEN 5 AND 240),
+  proof       TEXT NOT NULL CHECK (proof IN ('none', 'photo', 'file')),
+  created_by  TEXT NOT NULL,            -- member ID of the parent
   created_at  INTEGER NOT NULL,
   deleted_at  INTEGER,                  -- kept for the history of its stars
   UNIQUE (family_id, id),
   CHECK ((weekdays IS NULL) != (day IS NULL)),
+  CHECK (minutes IS NULL OR start IS NOT NULL),
   FOREIGN KEY (family_id, member_id)
     REFERENCES members (family_id, id) ON DELETE CASCADE
 ) STRICT;
@@ -296,8 +358,26 @@ CREATE TABLE task_days (
   done_at       INTEGER NOT NULL,
   checked_by    TEXT,                   -- member ID of the parent
   checked_at    INTEGER,
+  sticker       TEXT,                   -- the parent's reaction
+  message       TEXT,
+  reacted_by    TEXT,                   -- member ID of the parent
+  reacted_at    INTEGER,
   PRIMARY KEY (task_id, day)
 ) STRICT;
+
+-- The files are in a folder next to the database, named by id.
+CREATE TABLE proofs (
+  id          TEXT PRIMARY KEY,
+  task_id     TEXT NOT NULL REFERENCES tasks ON DELETE CASCADE,
+  day         TEXT NOT NULL,
+  name        TEXT NOT NULL,            -- the file's name on the phone
+  type        TEXT NOT NULL CHECK (type IN ('image/jpeg', 'image/png', 'application/pdf')),
+  size        INTEGER NOT NULL CHECK (size BETWEEN 1 AND 10000000),
+  created_at  INTEGER NOT NULL,
+  delete_at   INTEGER                   -- set when the day is confirmed or sent back
+) STRICT;
+
+CREATE INDEX proofs_by_day ON proofs (task_id, day);
 
 CREATE TABLE star_entries (
   id          TEXT PRIMARY KEY,
@@ -334,9 +414,13 @@ CREATE INDEX star_entries_by_member ON star_entries (family_id, member_id, creat
 1. **Requests (in progress):** `time`, `app` and `other`, in the server, both apps
    and the launcher's "Ask" button. It is small and changes the most.
    `requirements.md`, `api.md` and `db.md` describe what is built.
-2. **Tasks and stars:** tasks, checks, gifts, undo and the child's history.
-3. **Rewards:** the family's list and buying, with `time` rewards first.
-4. **"My day"** on the launcher's home screen.
+2. **Tasks:** parents' tasks with start and duration, the child's to-do list,
+   the character on the home screen and the start notification.
+3. **Proof, checks and reactions:** uploads, confirming and sending back, and
+   stickers with a message.
+4. **Stars and rewards:** stars for confirmed tasks, gifts, undo, the child's
+   history, the family's reward list and buying, with `time` rewards first.
+5. **"My day"** on the launcher's home screen.
 
 Each step updates `requirements.md`, `api.md`, `db.md`, the contract and its
 example messages, and `child-steps.md`.
@@ -351,7 +435,14 @@ example messages, and `child-steps.md`.
 - **Focus timer** for homework, which can count as a task.
 - **Streaks:** a few gentle ones, such as "In bed on time 5 nights in a row".
 - **Making the phone theirs:** launcher themes and an avatar that stars unlock.
-- **Stickers:** a parent adds a sticker to a confirmation or an answer.
+- **The child's own tasks:** the child adds tasks for themselves, without
+  stars, and suggests changes to a parent's tasks, which a parent approves.
+- **"Things I did":** an album of the child's confirmed proof, kept longer than
+  30 days if the parents choose.
+- **Voice reactions:** a parent records a short voice note as a reaction.
+- **Stickers on answers:** a parent adds a sticker to the answer to a request.
+- **A family goal:** stars that siblings save together for one reward, such as
+  a trip.
 
 ## 13. Open questions
 
