@@ -238,13 +238,11 @@ CREATE TABLE tasks (
   title       TEXT NOT NULL,
   weekdays    TEXT CHECK (json_valid(weekdays)),  -- [1, 3, 5], or NULL for one day
   day         TEXT,                     -- 2026-12-14, when weekdays is NULL
-  start       TEXT,                     -- 16:00, the device's local time
-  minutes     INTEGER CHECK (minutes BETWEEN 5 AND 240),
+  due         TEXT,                     -- 17:00, the device's local time
   created_by  TEXT NOT NULL,            -- member ID of the parent
   created_at  INTEGER NOT NULL,
   deleted_at  INTEGER,                  -- kept for the history of its days
   CHECK ((weekdays IS NULL) != (day IS NULL)),
-  CHECK (minutes IS NULL OR start IS NOT NULL),
   FOREIGN KEY (family_id, member_id)
     REFERENCES members (family_id, id) ON DELETE CASCADE
 ) STRICT;

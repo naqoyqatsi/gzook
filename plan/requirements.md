@@ -228,7 +228,7 @@ Decisions moved here from `open-questions.md`.
 - **Only parents plan.** Parents add, change and delete a child's tasks. A child
   who wants a change talks to a parent.
 - **A task** has a title, one day or the same weekdays every week, and an
-  optional start and duration, such as 16:00 for an hour.
+  optional time by which it should be done, such as 17:00.
 - **The child's to-do list** is in gzook on the phone. The child checks off a task
   there, also without a connection; the server hears of it later. A check can be
   undone.
@@ -238,7 +238,8 @@ Decisions moved here from `open-questions.md`.
   urgent. When the last task is done it dances once, then naps until the next day
   with tasks. It keeps still when Android's animations are off. Tapping it opens
   the to-do list.
-- **One reminder** when a task with a start begins, unless it is done.
+- **One reminder** 30 minutes before a task's deadline, unless it is done. After
+  the deadline, the task stays on the list as it was.
 - **Nothing is taken away** (K1): a task that wasn't done is simply not done, and
   tasks never lock or open the phone.
 - **Parents** see which of today's tasks are done, and are told in the app when

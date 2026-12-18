@@ -1,10 +1,13 @@
 package org.gzook.child
 
 import android.content.Context
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.SerializationException
 import java.io.IOException
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -23,7 +26,14 @@ class TaskBook(private val context: Context, private val store: Store) {
     suspend fun load(api: Api) {
         sendMarks(api)
         val today = LocalDate.now().toString()
-        update(api.tasks(today, today))
+        // A list this version can't read keeps the old one, so that the connection goes on and an update can arrive.
+        val list = try {
+            api.tasks(today, today)
+        } catch (e: SerializationException) {
+            Log.w(TAG, "Can't read the tasks", e)
+            return
+        }
+        update(list)
     }
 
     /** Checks or unchecks [task] today. */
@@ -59,9 +69,9 @@ class TaskBook(private val context: Context, private val store: Store) {
         update(EMPTY)
     }
 
-    /** Shows a notification for each task that starts at [at] and isn't done, and sets the next alarm. */
+    /** Shows a notification for each task that is due soon after [at] and isn't done, and sets the next alarm. */
     fun remind(at: LocalDateTime) {
-        for (task in startingAt(_list.value, at)) Notifications.showTaskStart(context, task)
+        for (task in dueSoon(_list.value, at)) Notifications.showTaskDue(context, task)
         setAlarm()
     }
 
@@ -71,11 +81,12 @@ class TaskBook(private val context: Context, private val store: Store) {
     }
 
     private fun setAlarm() {
-        val next = nextStart(_list.value, LocalDateTime.now())
-        if (next == null) Alarms.cancelTaskStart(context) else Alarms.setTaskStart(context, next.atZone(ZoneId.systemDefault()).toInstant())
+        val next = nextReminder(_list.value, LocalDateTime.now())
+        if (next == null) Alarms.cancelTaskReminder(context) else Alarms.setTaskReminder(context, next.atZone(ZoneId.systemDefault()).toInstant())
     }
 
     companion object {
+        private const val TAG = "gzook.tasks"
         val EMPTY = TaskList(emptyList(), emptyList())
 
         /** [list] with [marks] applied to its done days. */
@@ -91,23 +102,32 @@ class TaskBook(private val context: Context, private val store: Store) {
 
         fun TaskList.done(task: Task, day: LocalDate): Boolean = days.any { it.taskId == task.id && it.day == day.toString() }
 
-        /** The tasks on [day], those with a start first, by start. */
-        fun TaskList.on(day: LocalDate): List<Task> = tasks.filter { it.on(day) }.sortedBy { it.start ?: "99:99" }
+        /** How long before a task's deadline the child is reminded. */
+        val REMIND_BEFORE: Duration = Duration.ofMinutes(30)
+
+        /** The tasks on [day], those with a deadline first, by deadline. */
+        fun TaskList.on(day: LocalDate): List<Task> = tasks.filter { it.on(day) }.sortedBy { it.due ?: "99:99" }
 
         /** How many tasks on [day] aren't done. */
         fun TaskList.left(day: LocalDate): Int = on(day).count { !done(it, day) }
 
-        /** The next start after [now] of a task that isn't done, within a week. */
-        fun nextStart(list: TaskList, now: LocalDateTime): LocalDateTime? = (0L..7L).asSequence()
+        /** When the child is reminded of [task] on [day], or null if it has no deadline. */
+        private fun reminder(task: Task, day: LocalDate): LocalDateTime? =
+            task.due?.let { day.atTime(LocalTime.parse(it)).minus(REMIND_BEFORE) }
+
+        /** The next reminder after [now] for a task that isn't done, within a week. */
+        fun nextReminder(list: TaskList, now: LocalDateTime): LocalDateTime? = (0L..7L).asSequence()
             .map { now.toLocalDate().plusDays(it) }
-            .flatMap { day -> list.on(day).filter { !list.done(it, day) }.mapNotNull { t -> t.start?.let { day.atTime(LocalTime.parse(it)) } } }
+            .flatMap { day -> list.on(day).filter { !list.done(it, day) }.mapNotNull { reminder(it, day) } }
             .filter { it > now }
             .minOrNull()
 
-        /** The tasks that start at [at] and aren't done. */
-        fun startingAt(list: TaskList, at: LocalDateTime): List<Task> {
-            val day = at.toLocalDate()
-            return list.on(day).filter { it.start == at.toLocalTime().toString().take(5) && !list.done(it, day) }
+        /** The tasks whose reminder is at [at] and that aren't done. A reminder before midnight is for the next day's task. */
+        fun dueSoon(list: TaskList, at: LocalDateTime): List<Task> {
+            val minute = at.withSecond(0).withNano(0)
+            return listOf(minute.toLocalDate(), minute.toLocalDate().plusDays(1)).flatMap { day ->
+                list.on(day).filter { reminder(it, day) == minute && !list.done(it, day) }
+            }
         }
     }
 }

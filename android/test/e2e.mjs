@@ -253,21 +253,21 @@ test("the default apps a parent chooses always work", async () => {
   await until("a suspended app", is(game, true, false));
 });
 
-test("shows the child's tasks, reminds at the start and sends what is done", async () => {
-  // A task that starts at the phone's next minute, and one without a start.
+test("shows the child's tasks, reminds before the deadline and sends what is done", async () => {
+  // A task whose reminder, 30 minutes before its deadline, is at the phone's next minute, and one without a deadline.
   const [today, minute] = shell("date '+%F %H:%M'").trim().split(" ");
-  const later = new Date(Date.parse(`${today}T${minute}:00Z`) + 60_000).toISOString();
-  const [day, next] = [later.slice(0, 10), later.slice(11, 16)];
+  const due = new Date(Date.parse(`${today}T${minute}:00Z`) + 31 * 60_000).toISOString();
+  const [day, by] = [due.slice(0, 10), due.slice(11, 16)];
   const everyDay = [1, 2, 3, 4, 5, 6, 7];
-  const cat = { task_id: crypto.randomUUID(), member_id: sam, title: "Feed the cat", weekdays: everyDay, day: null, start: next, minutes: 15 };
-  const read = { task_id: crypto.randomUUID(), member_id: sam, title: "Read a chapter", weekdays: everyDay, day: null, start: null, minutes: null };
+  const cat = { task_id: crypto.randomUUID(), member_id: sam, title: "Feed the cat", weekdays: everyDay, day: null, due: by };
+  const read = { task_id: crypto.randomUUID(), member_id: sam, title: "Read a chapter", weekdays: everyDay, day: null, due: null };
   await rpc("task.save", cat);
   await rpc("task.save", read);
   shell("input keyevent KEYCODE_HOME");
   const screen = () => { shell("uiautomator dump /sdcard/ui.xml >/dev/null"); return shell("cat /sdcard/ui.xml"); };
   await until("the snail with two parcels", () => screen().includes("To-do list: 2 things left"), 20);
   if (process.env.GZOOK_SHOTS) execFileSync("sh", ["-c", `adb exec-out screencap -p > ${process.env.GZOOK_SHOTS}/android-home-tasks.png`]);
-  await until("the reminder", () => notifications().includes("Time for: Feed the cat"), 150);
+  await until("the reminder", () => notifications().includes("To do by"), 150);
 
   // The child opens the to-do page with the snail and checks the task off.
   const snail = screen().match(/content-desc="To-do list: 2 things left"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);

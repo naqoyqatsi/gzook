@@ -251,7 +251,7 @@ explains why.
 | Method | Who | Parameters | Result |
 |---|---|---|---|
 | `task.list` | parent, child | `member_id`, `from_day`, `to_day` | `tasks`, `days` |
-| `task.save` | parent | `task_id`, `member_id`, `title`, `weekdays`, `day`, `start`, `minutes` | the task |
+| `task.save` | parent | `task_id`, `member_id`, `title`, `weekdays`, `day`, `due` | the task |
 | `task.delete` | parent | `task_id` | |
 | `task.done` | child | `task_id`, `day`, `done` | |
 
@@ -260,12 +260,13 @@ checks them off on their phone. `../plan/child-features.md` explains why.
 
 - A task belongs to a child member, so it shows on all of the child's devices.
 - A task is on one `day`, or on the same `weekdays` every week (ISO numbers),
-  never both. `start` is an optional local time such as `16:00`, and `minutes`,
-  how long it takes, is from 5 to 240 and needs `start`. `title` has 1 to 100
-  characters.
+  never both. `due` is an optional local time such as `17:00` by which it should
+  be done. `title` has 1 to 100 characters.
+- A task also has `start` and `minutes`, which are always null: child app 1.0.17
+  can read a task only with them.
 - The parent app chooses `task_id`. `task.save` with the ID of an existing task
   changes it, but not its child. A child has at most 100 tasks.
-- `task.list` gives the tasks, those with a start first, and the `days` from
+- `task.list` gives the tasks, those with a deadline first, and the `days` from
   `from_day` to `to_day` (at most 62 days) on which a task was done. A child device
   gets its member's; a parent names the child with `member_id`.
 - `task.done` marks a task as done on a day, the child device's local date, or not

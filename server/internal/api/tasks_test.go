@@ -27,7 +27,7 @@ func TestTasks(t *testing.T) {
 	}
 	tomorrow := weekday%7 + 1
 	homework := obj{"task_id": "homework00000001", "member_id": sam, "title": "  Homework ", "weekdays": []int{weekday, tomorrow},
-		"day": nil, "start": "16:00", "minutes": 60}
+		"day": nil, "due": "17:00"}
 	saved := a.ok("task.save", homework)
 	f.equal(saved["title"], "Homework")
 	f.equal(saved["created_by"], a.member)
@@ -35,12 +35,12 @@ func TestTasks(t *testing.T) {
 	f.equal(parent.next(), changed)
 	f.equal(child.next(), changed)
 	room := obj{"task_id": "room000000000001", "member_id": sam, "title": "Tidy your room", "weekdays": nil, "day": today,
-		"start": nil, "minutes": nil}
+		"due": nil}
 	kim.ok("task.save", room)
 	parent.next()
 	child.next()
 
-	// A child device sees its member's tasks, with those that have a start first.
+	// A child device sees its member's tasks, with those that have a deadline first.
 	week := obj{"from_day": today, "to_day": today}
 	list := c.ok("task.list", week)
 	f.equal(len(list["tasks"].([]any)), 2)
@@ -86,7 +86,7 @@ func TestTasks(t *testing.T) {
 	f.equal(len(export["tasks"].([]any)), 1)
 	// Max's phone heard of none of Sam's changes: after the export, its next event is about Max.
 	f.equal(other.next()["change"], "family_exported")
-	a.ok("task.save", obj{"task_id": "maxtask000000001", "member_id": max.member, "title": "Walk the dog", "weekdays": nil, "day": today, "start": nil, "minutes": nil})
+	a.ok("task.save", obj{"task_id": "maxtask000000001", "member_id": max.member, "title": "Walk the dog", "weekdays": nil, "day": today, "due": nil})
 	f.equal(other.next(), obj{"event": "tasks.changed", "member_id": max.member, "by_member_id": a.member})
 
 	// Another family can't see or change them.
@@ -106,7 +106,7 @@ func TestInvalidTasks(t *testing.T) {
 	sam := a.addMember("Sam", "child")
 	bad := func(extra obj) {
 		t.Helper()
-		p := obj{"task_id": "task000000000001", "member_id": sam, "title": "Read", "weekdays": []int{1}, "day": nil, "start": nil, "minutes": nil}
+		p := obj{"task_id": "task000000000001", "member_id": sam, "title": "Read", "weekdays": []int{1}, "day": nil, "due": nil}
 		for k, v := range extra {
 			p[k] = v
 		}
@@ -121,10 +121,8 @@ func TestInvalidTasks(t *testing.T) {
 	bad(obj{"weekdays": []int{1, 1}})
 	bad(obj{"weekdays": []int{8}})
 	bad(obj{"weekdays": nil, "day": "2026-02-30"})
-	bad(obj{"start": "7:00"})
-	bad(obj{"minutes": 30})
-	bad(obj{"start": "07:00", "minutes": 4})
-	bad(obj{"start": "07:00", "minutes": 241})
+	bad(obj{"due": "7:00"})
+	bad(obj{"due": "24:00"})
 	bad(obj{"member_id": a.member})
 	a.fails("task.list", obj{"from_day": "2026-12-14", "to_day": "2026-12-14"}, 400, "invalid_params")
 	a.fails("task.list", obj{"member_id": sam, "from_day": "2026-12-14", "to_day": "2026-12-13"}, 400, "invalid_params")

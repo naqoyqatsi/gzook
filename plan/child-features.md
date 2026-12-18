@@ -72,17 +72,15 @@ the dog", "Read for 20 minutes". The child's to-do list is their tasks.
 - A task belongs to a child member, not to a device, so it shows on all of the
   child's devices.
 - **Only parents add, change and delete tasks.** A child who wants a task
-  changed, such as a later start, agrees it with a parent in person, and the
+  changed, such as a later deadline, agrees it with a parent in person, and the
   parent changes it.
 - **Fields:**
   - a title of up to 100 characters;
   - stars, from 0 to 20;
   - when: one day, or the same weekdays every week;
-  - an optional start, such as 16:00, the device's local time;
-  - an optional duration, from 5 minutes to 4 hours, such as 30 minutes. It
-    needs a start;
+  - an optional deadline, such as 17:00, the device's local time;
   - proof: `none`, `photo`, or `file`, which also takes a photo.
-- The list is in the order of the start, and tasks without a start come last.
+- The list is in the order of the deadline, and tasks without one come last.
 - **Doing a task:** the child marks it as done on their phone, and adds the
   proof if the task asks for it (section 4a).
   - A task without proof is confirmed at once, and its stars are added.
@@ -94,8 +92,8 @@ the dog", "Read for 20 minutes". The child's to-do list is their tasks.
 - A parent can react to any done task (section 4b).
 - A repeating task is done or not done separately on each day. A day is the
   child device's local date.
-- If a task has a start, the child gets one notification when it starts, unless
-  it is already done.
+- If a task has a deadline, the child gets one notification 30 minutes before
+  it, unless it is already done.
 - A task that wasn't done is simply not done. It doesn't look late, and nothing
   is taken away (K1, K2, K5).
 - **Tasks never unlock the phone** (K1). The camera for proof opens inside the
@@ -238,7 +236,7 @@ child device, acting for its member.
 | `proof.upload` | child | `proof_id`, `task_id`, `day`, `name`, `type`, `data` | |
 | `proof.get` | parent, child | `proof_id` | `name`, `type`, `data` |
 
-- `start` is a local time such as `16:00`, or null. `minutes` needs `start`.
+- `due` is a local time such as `17:00`, or null.
   `weekdays` uses ISO numbers, as in a schedule.
 - `task.done` with `done` true fails with `invalid_params` when the task asks
   for proof and `proof_ids` is empty, or names proof that wasn't uploaded for
@@ -414,9 +412,9 @@ CREATE INDEX star_entries_by_member ON star_entries (family_id, member_id, creat
 1. **Requests (done):** `time`, `app` and `other`, in the server, both apps
    and the launcher's "Ask" button. It is small and changes the most.
    `requirements.md`, `api.md` and `db.md` describe what is built.
-2. **Tasks (done, except on a real phone):** parents' tasks with start and
-   duration, the child's to-do list, the character on the home screen and the
-   start notification. `requirements.md`, `api.md` and `db.md` describe what is
+2. **Tasks (done, except on a real phone):** parents' tasks with a
+   deadline, the child's to-do list, the character on the home screen and the
+   reminder before the deadline. `requirements.md`, `api.md` and `db.md` describe what is
    built.
 3. **Proof, checks and reactions:** uploads, confirming and sending back, and
    stickers with a message.

@@ -27,7 +27,7 @@
    child gets a notification with each answer, and sees it on the Ask page.
 9. **Tasks (done, except on a real phone):** the to-do list in the hub and from
    the snail on the home screen, check-offs that also work offline, and one
-   reminder when a task starts.
+   reminder 30 minutes before a task's deadline.
 10. **Battery test (postponed):** S14 in `requirements.md`, on a Xiaomi and one other
    phone. It decides the keepalive interval, which is 5 minutes until then.
 

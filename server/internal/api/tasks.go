@@ -85,11 +85,8 @@ func (s *Server) taskSave(ctx context.Context, c *store.Caller, p store.Task) (a
 			return nil, err
 		}
 	}
-	if p.Start != nil && !clockTime.MatchString(*p.Start) {
-		return nil, invalid("start must be a time such as 16:00")
-	}
-	if p.Minutes != nil && (p.Start == nil || *p.Minutes < 5 || *p.Minutes > 240) {
-		return nil, invalid("minutes must be from 5 to 240, and needs start")
+	if p.Due != nil && !clockTime.MatchString(*p.Due) {
+		return nil, invalid("due must be a time such as 17:00")
 	}
 	t, err := s.store.SaveTask(ctx, c, p)
 	if err != nil {

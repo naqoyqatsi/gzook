@@ -23,17 +23,19 @@ var (
 )
 
 // Task is something a child should do, on one Day or on the same Weekdays every
-// week. Start is a local time such as "16:00", and Minutes how long it takes.
+// week. Due is a local time such as "17:00" by which it should be done.
 type Task struct {
-	ID        string  `json:"task_id"`
-	MemberID  string  `json:"member_id"`
-	Title     string  `json:"title"`
-	Weekdays  []int   `json:"weekdays"`
-	Day       *string `json:"day"`
-	Start     *string `json:"start"`
-	Minutes   *int64  `json:"minutes"`
-	CreatedBy string  `json:"created_by"`
-	CreatedAt int64   `json:"created_at"`
+	ID       string  `json:"task_id"`
+	MemberID string  `json:"member_id"`
+	Title    string  `json:"title"`
+	Weekdays []int   `json:"weekdays"`
+	Day      *string `json:"day"`
+	Due      *string `json:"due"`
+	// Always null. Child app 1.0.17 can read a task only with these fields.
+	OldStart   *string `json:"start"`
+	OldMinutes *int64  `json:"minutes"`
+	CreatedBy  string  `json:"created_by"`
+	CreatedAt  int64   `json:"created_at"`
 }
 
 // TaskDay is a day on which the child marked a task as done.
@@ -44,12 +46,12 @@ type TaskDay struct {
 }
 
 const selectTask = `
-	SELECT id, member_id, title, weekdays, day, start, minutes, created_by, created_at FROM tasks`
+	SELECT id, member_id, title, weekdays, day, due, created_by, created_at FROM tasks`
 
 func scanTask(row scanner) (Task, error) {
 	var t Task
 	var weekdays sql.NullString
-	err := row.Scan(&t.ID, &t.MemberID, &t.Title, &weekdays, &t.Day, &t.Start, &t.Minutes, &t.CreatedBy, &t.CreatedAt)
+	err := row.Scan(&t.ID, &t.MemberID, &t.Title, &weekdays, &t.Day, &t.Due, &t.CreatedBy, &t.CreatedAt)
 	if err == nil && weekdays.Valid {
 		err = json.Unmarshal([]byte(weekdays.String), &t.Weekdays)
 	}
@@ -104,11 +106,11 @@ func (s *Store) SaveTask(ctx context.Context, c *Caller, t Task) (Task, error) {
 			weekdays = string(text)
 		}
 		_, err = tx.ExecContext(ctx, `
-			INSERT INTO tasks (id, family_id, member_id, title, weekdays, day, start, minutes, created_by, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			INSERT INTO tasks (id, family_id, member_id, title, weekdays, day, due, created_by, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (id) DO UPDATE SET title = excluded.title, weekdays = excluded.weekdays, day = excluded.day,
-				start = excluded.start, minutes = excluded.minutes`,
-			t.ID, c.FamilyID, t.MemberID, t.Title, weekdays, t.Day, t.Start, t.Minutes, t.CreatedBy, t.CreatedAt)
+				due = excluded.due`,
+			t.ID, c.FamilyID, t.MemberID, t.Title, weekdays, t.Day, t.Due, t.CreatedBy, t.CreatedAt)
 		return err
 	})
 	return t, err
@@ -132,7 +134,7 @@ func (s *Store) DeleteTask(ctx context.Context, family, id string) (string, erro
 func (s *Store) Tasks(ctx context.Context, family, member, from, to string) ([]Task, []TaskDay, error) {
 	tasks, days := []Task{}, []TaskDay{}
 	rows, err := s.db.QueryContext(ctx, selectTask+`
-		WHERE family_id = ? AND member_id = ? AND deleted_at IS NULL ORDER BY coalesce(start, '99:99'), created_at, rowid`,
+		WHERE family_id = ? AND member_id = ? AND deleted_at IS NULL ORDER BY coalesce(due, '99:99'), created_at, rowid`,
 		family, member)
 	if err != nil {
 		return tasks, days, err

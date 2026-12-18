@@ -5,10 +5,6 @@ import { clockMinutes, dayName, showClock } from "../time";
 import { Button, Choice, Confirm, Field, Header, Sheet } from "../ui";
 import { useLoad } from "./device";
 
-const durations: [number | null, string][] = [
-  [null, "Not set"], [15, "15 min"], [30, "30 min"], [45, "45 min"], [60, "1 h"], [90, "1 h 30 min"], [120, "2 h"], [180, "3 h"], [240, "4 h"],
-];
-
 /** The days of a task, such as "Weekdays" or "Mon, Wed". */
 function showDays(t: Task): string {
   if (t.day) return new Date(`${t.day}T00:00:00Z`).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
@@ -19,12 +15,9 @@ function showDays(t: Task): string {
   return (t.weekdays ?? []).map((d) => dayName(d, "short")).join(", ");
 }
 
-/** When a task is, such as "Weekdays, 4:00 PM to 5:00 PM". */
+/** When a task is, such as "Weekdays, by 5:00 PM". */
 export function showWhen(t: Task): string {
-  if (!t.start) return showDays(t);
-  const start = clockMinutes(t.start);
-  const time = t.minutes ? `${showClock(start)} to ${showClock(start + t.minutes)}` : showClock(start);
-  return `${showDays(t)}, ${time}`;
+  return t.due ? `${showDays(t)}, by ${showClock(clockMinutes(t.due))}` : showDays(t);
 }
 
 /** A child's tasks, which their parents plan and the child checks off on the phone. */
@@ -71,15 +64,14 @@ function TaskSheet({ memberId, task, close }: { memberId: string; task?: Task; c
   const [repeats, setRepeats] = useState<"repeats" | "once">(task?.day ? "once" : "repeats");
   const [weekdays, setWeekdays] = useState(task?.weekdays ?? [1, 2, 3, 4, 5]);
   const [day, setDay] = useState(task?.day ?? childDay(memberId));
-  const [start, setStart] = useState(task?.start ?? "");
-  const [minutes, setMinutes] = useState(task?.minutes ?? null);
+  const [due, setDue] = useState(task?.due ?? "");
   const [deleting, setDeleting] = useState(false);
   const valid = title.trim() && (repeats === "once" ? !!day : weekdays.length > 0);
   const save = async () => {
     await saveTask({
       task_id: task?.task_id ?? crypto.randomUUID(), member_id: memberId, title: title.trim(),
       weekdays: repeats === "repeats" ? [...weekdays].sort() : null, day: repeats === "once" ? day : null,
-      start: start || null, minutes: start ? minutes : null,
+      due: due || null,
     });
     close();
   };
@@ -108,20 +100,11 @@ function TaskSheet({ memberId, task, close }: { memberId: string; task?: Task; c
             <input id="task-day" type="date" value={day} onInput={(e) => setDay(e.currentTarget.value)} />
           </div>
         )}
-        <div class="task-times">
-          <div class="field">
-            <label for="task-start">Starts at</label>
-            <input id="task-start" type="time" class="time" value={start} onInput={(e) => setStart(e.currentTarget.value)} />
-          </div>
-          <div class="field">
-            <label for="task-minutes">Takes</label>
-            <select id="task-minutes" disabled={!start} value={String(minutes ?? "")}
-              onChange={(e) => setMinutes(e.currentTarget.value ? Number(e.currentTarget.value) : null)}>
-              {durations.map(([m, text]) => <option key={text} value={m ?? ""}>{text}</option>)}
-            </select>
-          </div>
+        <div class="field">
+          <label for="task-due">Done by</label>
+          <input id="task-due" type="time" class="time" value={due} onInput={(e) => setDue(e.currentTarget.value)} />
         </div>
-        <p class="hint">{start ? `${member(memberId)?.name} gets a reminder when it starts.` : "Without a start, it can be done any time that day."}</p>
+        <p class="hint">{due ? `${member(memberId)?.name} gets a reminder 30 minutes before.` : "Without a time, it can be done any time that day."}</p>
       </form>
       <Button kind="main" disabled={!valid} action={save}>{task ? "Save" : "Add"}</Button>
       {task && <Button kind="plain" action={() => setDeleting(true)}>Delete this task</Button>}

@@ -69,10 +69,9 @@ fun TasksPage(onBack: () -> Unit) {
     }
 }
 
-/** When a task is, such as "16:00 to 17:00", or null if it has no start. */
+/** When a task should be done, such as "by 17:00", or null if it has no deadline. */
 fun taskTime(context: Context, task: Task): String? {
-    val start = task.start?.let(LocalTime::parse) ?: return null
+    val due = task.due?.let(LocalTime::parse) ?: return null
     val format = DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a")
-    val minutes = task.minutes ?: return start.format(format)
-    return context.getString(R.string.task_from_to, start.format(format), start.plusMinutes(minutes.toLong()).format(format))
+    return context.getString(R.string.task_due, due.format(format))
 }

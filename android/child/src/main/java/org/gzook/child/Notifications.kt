@@ -133,10 +133,9 @@ object Notifications {
         )
     }
 
-    /** Tells the child once that [task] starts now. */
-    fun showTaskStart(context: Context, task: Task) {
-        val text = task.minutes?.let { context.getString(R.string.task_start_takes, duration(context, it)) }
-            ?: context.getString(R.string.task_start_text)
+    /** Tells the child once that [task] should be done soon. */
+    fun showTaskDue(context: Context, task: Task) {
+        val text = context.getString(R.string.task_due_text, taskTime(context, task))
         manager(context).notify(
             "task:${task.id}",
             TASK_ID,
@@ -144,17 +143,11 @@ object Notifications {
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentIntent(openApp(context, MainActivity.TASKS))
                 .setAutoCancel(true)
-                .setContentTitle(context.getString(R.string.task_start_title, task.title))
+                .setContentTitle(task.title)
                 .setContentText(text)
                 .build(),
         )
     }
-
-    /** A length such as "1 h 30 min". */
-    fun duration(context: Context, minutes: Int): String = listOfNotNull(
-        (minutes / 60).takeIf { it > 0 }?.let { context.getString(R.string.duration_hours, it) },
-        (minutes % 60).takeIf { it > 0 }?.let { context.getString(R.string.duration_minutes, it) },
-    ).joinToString(" ")
 
     fun answerTitle(context: Context, ask: Ask): String {
         val by = ask.answeredByName ?: context.getString(R.string.ask_a_parent)

@@ -309,7 +309,7 @@ data class ErrorBody(val error: Error) {
     data class Error(val code: String, val message: String)
 }
 
-/** Something the child should do, on one [day] or on the same [weekdays] every week, from [start] for [minutes]. */
+/** Something the child should do, on one [day] or on the same [weekdays] every week, by [due] if it is set. */
 @Serializable
 data class Task(
     @SerialName("task_id") val id: String,
@@ -317,8 +317,7 @@ data class Task(
     val title: String,
     val weekdays: List<Int>?,
     val day: String?,
-    val start: String?,
-    val minutes: Int?,
+    val due: String? = null,
     @SerialName("created_by") val createdBy: String,
     @SerialName("created_at") val createdAt: Long,
 )

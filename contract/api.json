@@ -999,7 +999,7 @@
             }
           ]
         },
-        "start": {
+        "due": {
           "anyOf": [
             {
               "$ref": "#/$defs/clock"
@@ -1009,17 +1009,13 @@
             }
           ]
         },
+        "start": {
+          "type": "null",
+          "description": "Always null. Child app 1.0.17 reads a task only with this field."
+        },
         "minutes": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "minimum": 5,
-              "maximum": 240
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "null",
+          "description": "Always null. Child app 1.0.17 reads a task only with this field."
         },
         "created_by": {
           "$ref": "#/$defs/id"
@@ -1034,13 +1030,12 @@
         "title",
         "weekdays",
         "day",
-        "start",
-        "minutes",
+        "due",
         "created_by",
         "created_at"
       ],
       "additionalProperties": false,
-      "description": "Something a child should do, on one day or on the same weekdays every week. Exactly one of weekdays and day is set. minutes, how long it takes, needs start."
+      "description": "Something a child should do, on one day or on the same weekdays every week. Exactly one of weekdays and day is set. due is the local time by which it should be done."
     },
     "task_day": {
       "type": "object",
@@ -1632,8 +1627,7 @@
                 5
               ],
               "day": null,
-              "start": "16:00",
-              "minutes": 60,
+              "due": "17:00",
               "created_by": "000000000000000000000000000000a1",
               "created_at": 1796925600
             }
@@ -3051,8 +3045,7 @@
                 5
               ],
               "day": null,
-              "start": "16:00",
-              "minutes": 60,
+              "due": "17:00",
               "created_by": "000000000000000000000000000000a1",
               "created_at": 1796925600
             }
@@ -3111,20 +3104,10 @@
               }
             ]
           },
-          "start": {
+          "due": {
             "anyOf": [
               {
                 "$ref": "#/$defs/clock"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "minutes": {
-            "anyOf": [
-              {
-                "type": "integer"
               },
               {
                 "type": "null"
@@ -3138,8 +3121,7 @@
           "title",
           "weekdays",
           "day",
-          "start",
-          "minutes"
+          "due"
         ],
         "additionalProperties": false
       },
@@ -3159,8 +3141,7 @@
             5
           ],
           "day": null,
-          "start": "16:00",
-          "minutes": 60
+          "due": "17:00"
         },
         "result": {
           "task_id": "t1b2c3d4e5f60718",
@@ -3174,8 +3155,7 @@
             5
           ],
           "day": null,
-          "start": "16:00",
-          "minutes": 60,
+          "due": "17:00",
           "created_by": "000000000000000000000000000000a1",
           "created_at": 1796925600
         }

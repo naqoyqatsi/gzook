@@ -285,7 +285,7 @@ function Listening() {
   );
 }
 
-const todo: [string, string][] = [["Feed the cat", "16:00 · 15 min"], ["Homework", "17:00 · 1 h"], ["Read a chapter", ""]];
+const todo: [string, string][] = [["Feed the cat", "by 16:30"], ["Homework", "by 18:00"], ["Read a chapter", ""]];
 
 /** The snail from the child's home screen, with a parcel for each task left. */
 function Snail({ left }: { left: number }) {

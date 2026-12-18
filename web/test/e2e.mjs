@@ -285,7 +285,7 @@ test("a family from setup to removal", { timeout: 180_000 }, async () => {
   // Default apps: the phone's own until a parent chooses one, which then always works.
   await alex.getByRole("link", { name: /^Default apps/ }).click();
   const messages = alex.getByLabel("Messages", { exact: true });
-  assert.equal(await messages.locator("option:checked").textContent(), "The phone's own: Messages");
+  await eventually(async () => assert.equal(await messages.locator("option:checked").textContent(), "The phone's own: Messages"));
   await messages.selectOption({ label: "Textra" });
   await eventually(async () => assert.deepEqual((await sam.rules()).default_apps, { messages: "com.textra" }));
   await kim.getByText("Alex changed the default apps on Sam's tablet").waitFor();
@@ -302,26 +302,29 @@ test("a family from setup to removal", { timeout: 180_000 }, async () => {
   await button(alex, "Add a task").click();
   await alex.getByLabel("What to do").fill("Homework");
   for (const d of ["Saturday", "Sunday"]) await alex.getByLabel(d, { exact: true }).check();
-  await alex.getByLabel("Starts at").fill("16:00");
-  await alex.getByLabel("Takes").selectOption({ label: "1 h" });
+  await alex.getByLabel("Done by").fill("17:00");
   await screenshot(alex, "task-new");
   await button(alex, "Add").click();
   await alex.getByText("To do today").waitFor();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Yerevan" }).format(Date.now());
   const list = await sam.rpc("task.list", { from_day: today, to_day: today });
   assert.equal(list.tasks.length, 1);
-  assert.deepEqual([list.tasks[0].title, list.tasks[0].weekdays, list.tasks[0].start, list.tasks[0].minutes], ["Homework", [1, 2, 3, 4, 5, 6, 7], "16:00", 60]);
+  assert.deepEqual([list.tasks[0].title, list.tasks[0].weekdays, list.tasks[0].due], ["Homework", [1, 2, 3, 4, 5, 6, 7], "17:00"]);
   await kim.goto(`${url}/#/tasks/${list.tasks[0].member_id}`);
   await kim.getByText("To do today").waitFor();
   await sam.rpc("task.done", { task_id: list.tasks[0].task_id, day: today, done: true });
   await alex.getByText('Sam did "Homework"').waitFor();
   await kim.getByText("Done today").waitFor();
   await screenshot(alex, "tasks");
+  await kim.goto(`${url}/#/`);
+  await kim.getByRole("link", { name: "To-do list: 1 of 1 done today" }).waitFor();
+  await screenshot(kim, "home-tasks");
   await alex.getByRole("button", { name: "Change Homework" }).click();
   await button(alex, "Delete this task").click();
   await button(alex, "Delete").click();
   await alex.getByText("Sam has no tasks yet", { exact: false }).waitFor();
-  await kim.getByText("Alex changed Sam's to-do list").waitFor();
+  await kim.getByRole("link", { name: "To-do list", exact: true }).waitFor();
+  await kim.getByText("Alex changed Sam's to-do list").last().waitFor();
   await alex.goBack();
 
   // Two parents edit the same schedule.
