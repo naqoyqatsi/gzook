@@ -67,6 +67,10 @@ export function DevicePage({ id }: { id: string }) {
             <h2>Apps <Icon name="next" /></h2>
             <p>{modes.length ? [count("allowed") && `${count("allowed")} allowed`, count("blocked") && `${count("blocked")} blocked`].filter(Boolean).join(", ") : "All follow the schedule"}</p>
           </a>
+          <a class="block link" href={`#/device/${id}/defaults`}>
+            <h2>Default apps <Icon name="next" /></h2>
+            <p>Phone, messages, camera, clock and contacts always work</p>
+          </a>
           <a class="block link" href={`#/device/${id}/usage`}>
             <h2>Screen time <Icon name="next" /></h2>
             <p>Last 7 days</p>

@@ -15,6 +15,10 @@ const (
 	ModeBlocked = "blocked"
 )
 
+// DefaultRoles are the jobs on a child device for which a parent can choose the
+// app.
+var DefaultRoles = []string{"phone", "messages", "camera", "clock", "contacts"}
+
 // Window is a time during which a device is locked. From and To are local times
 // such as "21:00". Weekdays are ISO numbers and name the day the window starts.
 type Window struct {
@@ -29,13 +33,15 @@ type Override struct {
 }
 
 // Rules are the rules of one child device. An app missing from AppModes has the
-// mode "follow".
+// mode "follow". DefaultApps maps a job from DefaultRoles to the app a parent
+// chose for it; a missing job keeps the phone's own default.
 type Rules struct {
-	DeviceID string            `json:"device_id"`
-	Version  int64             `json:"rules_version"`
-	Schedule []Window          `json:"schedule"`
-	AppModes map[string]string `json:"app_modes"`
-	Override *Override         `json:"override"`
+	DeviceID    string            `json:"device_id"`
+	Version     int64             `json:"rules_version"`
+	Schedule    []Window          `json:"schedule"`
+	AppModes    map[string]string `json:"app_modes"`
+	DefaultApps map[string]string `json:"default_apps"`
+	Override    *Override         `json:"override"`
 	// Developer lets the child turn on Android's developer options and USB
 	// debugging.
 	Developer bool `json:"developer"`
@@ -54,14 +60,14 @@ type querier interface {
 
 func loadRules(ctx context.Context, q querier, family, device string) (Rules, error) {
 	r := Rules{DeviceID: device}
-	var schedule, modes string
+	var schedule, modes, defaults string
 	var mode sql.NullString
 	var until sql.NullInt64
 	err := q.QueryRowContext(ctx, `
-		SELECT d.rules_version, d.schedule, d.app_modes, d.override_mode, d.override_until, d.developer
+		SELECT d.rules_version, d.schedule, d.app_modes, d.override_mode, d.override_until, d.developer, d.default_apps
 		FROM devices d JOIN members m ON m.id = d.member_id
 		WHERE d.id = ? AND d.family_id = ? AND d.revoked_at IS NULL AND m.role = 'child'`,
-		device, family).Scan(&r.Version, &schedule, &modes, &mode, &until, &r.Developer)
+		device, family).Scan(&r.Version, &schedule, &modes, &mode, &until, &r.Developer, &defaults)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r, ErrNotFound
 	}
@@ -74,7 +80,10 @@ func loadRules(ctx context.Context, q querier, family, device string) (Rules, er
 	if err := json.Unmarshal([]byte(schedule), &r.Schedule); err != nil {
 		return r, err
 	}
-	return r, json.Unmarshal([]byte(modes), &r.AppModes)
+	if err := json.Unmarshal([]byte(modes), &r.AppModes); err != nil {
+		return r, err
+	}
+	return r, json.Unmarshal([]byte(defaults), &r.DefaultApps)
 }
 
 // saveRules stores r and increases its version.
@@ -87,14 +96,19 @@ func saveRules(ctx context.Context, tx *sql.Tx, r *Rules) error {
 	if err != nil {
 		return err
 	}
+	defaults, err := json.Marshal(r.DefaultApps)
+	if err != nil {
+		return err
+	}
 	var mode, until any
 	if r.Override != nil {
 		mode, until = r.Override.Mode, r.Override.Until
 	}
 	r.Version++
 	_, err = tx.ExecContext(ctx, `
-		UPDATE devices SET schedule = ?, app_modes = ?, override_mode = ?, override_until = ?, developer = ?, rules_version = ?
-		WHERE id = ?`, string(schedule), string(modes), mode, until, r.Developer, r.Version, r.DeviceID)
+		UPDATE devices SET schedule = ?, app_modes = ?, override_mode = ?, override_until = ?, developer = ?, default_apps = ?,
+		rules_version = ? WHERE id = ?`,
+		string(schedule), string(modes), mode, until, r.Developer, string(defaults), r.Version, r.DeviceID)
 	return err
 }
 

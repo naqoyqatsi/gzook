@@ -4,7 +4,7 @@ import type { Push, Request } from "./contract";
 type Part = Extract<Push, { event: "rules.changed" }>["parts"][number];
 type Change = Extract<Push, { event: "family.changed" }>["change"];
 
-const partNames: Record<Part, string> = { schedule: "the schedule", app_modes: "the apps", override: "the bonus or break time", developer: "developer options" };
+const partNames: Record<Part, string> = { schedule: "the schedule", app_modes: "the apps", override: "the bonus or break time", developer: "developer options", default_apps: "the default apps" };
 
 export function rulesText(by: string, device: string, parts: Part[]): string {
   return `${by} changed ${parts.map((p) => partNames[p]).join(" and ")} on ${device}`;

@@ -1,6 +1,6 @@
 // The family's data and the changes a parent can make.
 import { computed, signal } from "@preact/signals";
-import type { AppList, Command, Family, Notification, Override, Request, Rules, Schedule, ServerEvent } from "./contract";
+import type { AppList, Command, DefaultRole, Family, Notification, Override, Request, Rules, Schedule, ServerEvent } from "./contract";
 import { onEvent } from "./live";
 import { askText, familyText, listenText, rulesText } from "./messages";
 import { call, type Identity, RpcError } from "./rpc";
@@ -113,6 +113,13 @@ export const clearOverride = (id: string) => change(id, async (r) =>
 
 export const setDeveloper = (id: string, allowed: boolean) => change(id, async (r) =>
   ({ developer: allowed, ...(await call("rules.setDeveloper", { device_id: id, rules_version: r.rules_version, allowed })) }));
+
+/** Chooses the app for a job, or with null gives the job back to the phone's own default. */
+export const setDefaultApp = (id: string, role: DefaultRole, pkg: string | null) => change(id, async (r) => {
+  const { [role]: _, ...others } = r.default_apps;
+  const default_apps = pkg ? { ...others, [role]: pkg } : others;
+  return { default_apps, ...(await call("rules.setDefaultApp", { device_id: id, rules_version: r.rules_version, role, package: pkg })) };
+});
 
 export type AppMode = "allowed" | "follow" | "blocked";
 export const setAppMode = (id: string, pkg: string, mode: AppMode) => change(id, async (r) => {

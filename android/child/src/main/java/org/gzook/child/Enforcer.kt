@@ -38,6 +38,7 @@ class Enforcer(private val context: Context, private val store: Store, private v
             hide(managed, blocked)
             suspend(managed - blocked, if (plan.mode == Mode.LOCKED) managed - rules.appModes.keys else emptySet())
             Restrictions.allowDeveloperOptions(context, rules.developer)
+            apps.defaults.enforce(policy, admin, rules.defaultApps)
         } else {
             Log.w(TAG, "Not Device Owner, so the rules have no effect")
         }
@@ -54,6 +55,7 @@ class Enforcer(private val context: Context, private val store: Store, private v
             val names = apps.packageNames()
             hide(names, emptySet())
             suspend(names, emptySet())
+            apps.defaults.release(policy, admin)
         }
         Alarms.cancelModeChange(context)
         _plan.value = null

@@ -392,21 +392,25 @@ func TestRules(t *testing.T) {
 	until := time.Now().Unix() + 1800
 	window := obj{"weekdays": []int{1, 2, 7}, "from": "21:00", "to": "07:00"}
 
-	f.equal(a.rules(c.id), obj{"device_id": c.id, "rules_version": 1, "schedule": []any{}, "app_modes": obj{}, "override": nil, "developer": false})
+	f.equal(a.rules(c.id), obj{"device_id": c.id, "rules_version": 1, "schedule": []any{}, "app_modes": obj{}, "default_apps": obj{}, "override": nil, "developer": false})
 	f.equal(a.ok("rules.setSchedule", obj{"device_id": c.id, "rules_version": 1, "schedule": []obj{window}}), obj{"rules_version": 2})
 	a.ok("rules.setAppMode", obj{"device_id": c.id, "rules_version": 2, "package": "com.a.b", "mode": "blocked"})
 	a.ok("rules.setAppMode", obj{"device_id": c.id, "rules_version": 3, "package": "com.c", "mode": "allowed"})
 	a.ok("rules.setAppMode", obj{"device_id": c.id, "rules_version": 4, "package": "com.c", "mode": "follow"})
 	a.ok("rules.setOverride", obj{"device_id": c.id, "rules_version": 5, "mode": "unlocked", "until": until})
 	a.ok("rules.setDeveloper", obj{"device_id": c.id, "rules_version": 6, "allowed": true})
-	want := obj{"device_id": c.id, "rules_version": 7, "schedule": []obj{window},
-		"app_modes": obj{"com.a.b": "blocked"}, "override": obj{"mode": "unlocked", "until": until}, "developer": true}
+	a.ok("rules.setDefaultApp", obj{"device_id": c.id, "rules_version": 7, "role": "messages", "package": "com.sms"})
+	a.ok("rules.setDefaultApp", obj{"device_id": c.id, "rules_version": 8, "role": "camera", "package": "com.cam"})
+	a.ok("rules.setDefaultApp", obj{"device_id": c.id, "rules_version": 9, "role": "camera", "package": nil})
+	want := obj{"device_id": c.id, "rules_version": 10, "schedule": []obj{window}, "app_modes": obj{"com.a.b": "blocked"},
+		"default_apps": obj{"messages": "com.sms"}, "override": obj{"mode": "unlocked", "until": until}, "developer": true}
 	f.equal(c.rules(c.id), want)
 
 	e := a.fails("rules.clearOverride", obj{"device_id": c.id, "rules_version": 5}, 409, "version_conflict")
 	f.equal(e["rules"], []obj{want})
-	a.ok("rules.clearOverride", obj{"device_id": c.id, "rules_version": 7})
-	c.fails("rules.setDeveloper", obj{"device_id": c.id, "rules_version": 8, "allowed": false}, 403, "forbidden")
+	a.ok("rules.clearOverride", obj{"device_id": c.id, "rules_version": 10})
+	c.fails("rules.setDeveloper", obj{"device_id": c.id, "rules_version": 11, "allowed": false}, 403, "forbidden")
+	c.fails("rules.setDefaultApp", obj{"device_id": c.id, "rules_version": 11, "role": "phone", "package": "com.x"}, 403, "forbidden")
 
 	// A stale target stops the whole copy.
 	x, y := a.enroll(sam), a.enroll(a.addMember("Max", "child"))
@@ -414,13 +418,13 @@ func TestRules(t *testing.T) {
 		return obj{"from_device_id": c.id, "parts": []string{"schedule", "app_modes"},
 			"targets": []obj{{"device_id": x.id, "rules_version": 1}, {"device_id": y.id, "rules_version": version}}}
 	}
-	e = a.fails("rules.copy", targets(9), 409, "version_conflict")
+	e = a.fails("rules.copy", targets(12), 409, "version_conflict")
 	f.equal(e["rules"].([]any)[0].(obj)["device_id"], y.id)
 	f.equal(a.rules(x.id)["rules_version"], 1)
 	a.ok("rules.copy", targets(1))
 	for _, d := range []*device{x, y} {
 		f.equal(a.rules(d.id), obj{"device_id": d.id, "rules_version": 2, "schedule": []obj{window},
-			"app_modes": obj{"com.a.b": "blocked"}, "override": nil, "developer": false})
+			"app_modes": obj{"com.a.b": "blocked"}, "default_apps": obj{}, "override": nil, "developer": false})
 	}
 }
 
@@ -449,6 +453,8 @@ func TestInvalidRules(t *testing.T) {
 	}
 	bad("rules.setAppMode", obj{"package": "com.a", "mode": "limited"})
 	bad("rules.setAppMode", obj{"package": "com..a", "mode": "blocked"})
+	bad("rules.setDefaultApp", obj{"role": "browser", "package": "com.a"})
+	bad("rules.setDefaultApp", obj{"role": "camera", "package": "com..a"})
 	now := time.Now()
 	bad("rules.setOverride", obj{"mode": "unlocked", "until": now.Unix() - 1})
 	bad("rules.setOverride", obj{"mode": "unlocked", "until": now.UnixMilli()})

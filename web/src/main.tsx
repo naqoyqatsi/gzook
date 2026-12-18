@@ -8,6 +8,7 @@ import { isInstalled } from "./install";
 import { restorePush } from "./push";
 import { loadIdentity } from "./rpc";
 import { AppsPage } from "./screens/apps";
+import { DefaultsPage } from "./screens/defaults";
 import { DevicePage } from "./screens/device";
 import { AppDetails, Downloads } from "./screens/downloads";
 import { FamilyPage } from "./screens/family";
@@ -32,6 +33,7 @@ function Screen() {
       switch (part) {
         case "schedule": return <SchedulePage key={id} id={id} />;
         case "apps": return <AppsPage key={id} id={id} />;
+        case "defaults": return <DefaultsPage key={id} id={id} />;
         case "usage": return <UsagePage key={id} id={id} />;
         default: return <DevicePage key={id} id={id} />;
       }

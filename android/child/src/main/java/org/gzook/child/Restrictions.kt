@@ -32,6 +32,8 @@ object Restrictions {
         add(UserManager.DISALLOW_CONFIG_VPN)
         add(UserManager.DISALLOW_NETWORK_RESET)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(UserManager.DISALLOW_CONFIG_PRIVATE_DNS)
+        // The parents choose the default apps.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) add(UserManager.DISALLOW_CONFIG_DEFAULT_APPS)
     }
 
     /**

@@ -45,6 +45,18 @@ func truncate(text string, n int) string {
 	return string(runes)
 }
 
+// knownRoles reports whether roles are different jobs from store.DefaultRoles.
+func knownRoles(roles []string) bool {
+	seen := map[string]bool{}
+	for _, r := range roles {
+		if seen[r] || !slices.Contains(store.DefaultRoles, r) {
+			return false
+		}
+		seen[r] = true
+	}
+	return true
+}
+
 func checkPackage(name string) error {
 	if len(name) > 255 || !packageName.MatchString(name) {
 		return invalid("package isn't a valid package name")
@@ -85,6 +97,9 @@ func (s *Server) reportApps(ctx context.Context, c *store.Caller, p struct {
 		a := &p.Apps[i]
 		if err := checkPackage(a.Package); err != nil {
 			return nil, err
+		}
+		if !knownRoles(a.Roles) || !knownRoles(a.DefaultFor) {
+			return nil, invalid("roles and default_for may contain phone, messages, camera, clock and contacts, once each")
 		}
 		a.Label, a.Version = truncate(a.Label, maxLabel), truncate(a.Version, maxLabel)
 	}

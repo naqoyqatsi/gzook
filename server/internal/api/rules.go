@@ -14,6 +14,7 @@ const (
 	partAppModes  = "app_modes"
 	partOverride  = "override"
 	partDeveloper = "developer"
+	partDefaults  = "default_apps"
 
 	maxWindows     = 50
 	maxCopyTargets = 50
@@ -147,6 +148,30 @@ func (s *Server) rulesSetDeveloper(ctx context.Context, c *store.Caller, p struc
 	Allowed bool `json:"allowed"`
 }) (any, error) {
 	return s.changeRules(ctx, c, p.rulesTarget, partDeveloper, func(r *store.Rules) { r.Developer = p.Allowed })
+}
+
+// rulesSetDefaultApp chooses the app for a job, or with a null package gives
+// the job back to the phone's own default.
+func (s *Server) rulesSetDefaultApp(ctx context.Context, c *store.Caller, p struct {
+	rulesTarget
+	Role    string  `json:"role"`
+	Package *string `json:"package"`
+}) (any, error) {
+	if !slices.Contains(store.DefaultRoles, p.Role) {
+		return nil, invalid("role must be phone, messages, camera, clock or contacts")
+	}
+	if p.Package != nil {
+		if err := checkPackage(*p.Package); err != nil {
+			return nil, err
+		}
+	}
+	return s.changeRules(ctx, c, p.rulesTarget, partDefaults, func(r *store.Rules) {
+		if p.Package == nil {
+			delete(r.DefaultApps, p.Role)
+		} else {
+			r.DefaultApps[p.Role] = *p.Package
+		}
+	})
 }
 
 func (s *Server) rulesCopy(ctx context.Context, c *store.Caller, p struct {

@@ -32,11 +32,15 @@ type Status struct {
 	ReportedAt int64   `json:"reported_at"`
 }
 
+// App is an app on a child device. Roles are the jobs from DefaultRoles it can
+// do, and DefaultFor those it is the phone's default for.
 type App struct {
-	Package string `json:"package"`
-	Label   string `json:"label"`
-	Version string `json:"version"`
-	System  bool   `json:"system"`
+	Package    string   `json:"package"`
+	Label      string   `json:"label"`
+	Version    string   `json:"version"`
+	System     bool     `json:"system"`
+	Roles      []string `json:"roles,omitempty"`
+	DefaultFor []string `json:"default_for,omitempty"`
 }
 
 type AppList struct {

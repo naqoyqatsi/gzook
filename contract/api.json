@@ -104,6 +104,26 @@
         ]
       }
     },
+    "default_role": {
+      "enum": [
+        "phone",
+        "messages",
+        "camera",
+        "clock",
+        "contacts"
+      ],
+      "description": "A job on the phone for which a parent chooses the app: calls, text messages, photos, alarms or contacts."
+    },
+    "default_apps": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/default_role"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/package"
+      },
+      "description": "The app a parent chose for each job. It always works, whatever the schedule and the app modes say, and the child can't make another app the default. A job that is missing keeps the phone's own default."
+    },
     "override": {
       "type": "object",
       "properties": {
@@ -138,6 +158,9 @@
         "app_modes": {
           "$ref": "#/$defs/app_modes"
         },
+        "default_apps": {
+          "$ref": "#/$defs/default_apps"
+        },
         "override": {
           "anyOf": [
             {
@@ -158,6 +181,7 @@
         "rules_version",
         "schedule",
         "app_modes",
+        "default_apps",
         "override",
         "developer"
       ],
@@ -335,6 +359,22 @@
         },
         "system": {
           "type": "boolean"
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/default_role"
+          },
+          "uniqueItems": true,
+          "description": "The jobs the app can do. Missing means none."
+        },
+        "default_for": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/default_role"
+          },
+          "uniqueItems": true,
+          "description": "The jobs for which the app is the phone's default. Missing means none."
         }
       },
       "required": [
@@ -1407,6 +1447,7 @@
                 "app_modes": {
                   "com.example.game": "blocked"
                 },
+                "default_apps": {},
                 "override": {
                   "mode": "unlocked",
                   "until": 1796929200
@@ -1690,6 +1731,9 @@
           "app_modes": {
             "com.example.game": "blocked"
           },
+          "default_apps": {
+            "messages": "com.google.android.apps.messaging"
+          },
           "override": {
             "mode": "unlocked",
             "until": 1796929200
@@ -1948,6 +1992,64 @@
         }
       }
     },
+    "rules.setDefaultApp": {
+      "who": "parent",
+      "description": "Chooses the app for a job, or with a null package gives the job back to the phone's own default.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "device_id": {
+            "$ref": "#/$defs/id"
+          },
+          "rules_version": {
+            "$ref": "#/$defs/rules_version"
+          },
+          "role": {
+            "$ref": "#/$defs/default_role"
+          },
+          "package": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/package"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "device_id",
+          "rules_version",
+          "role",
+          "package"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "rules_version": {
+            "$ref": "#/$defs/rules_version"
+          }
+        },
+        "required": [
+          "rules_version"
+        ],
+        "additionalProperties": false
+      },
+      "example": {
+        "params": {
+          "device_id": "000000000000000000000000000000d2",
+          "rules_version": 7,
+          "role": "messages",
+          "package": "com.google.android.apps.messaging"
+        },
+        "result": {
+          "rules_version": 8
+        }
+      }
+    },
     "rules.copy": {
       "who": "parent",
       "params": {
@@ -2087,6 +2189,18 @@
               "label": "Game",
               "version": "1.4",
               "system": false
+            },
+            {
+              "package": "com.google.android.apps.messaging",
+              "label": "Messages",
+              "version": "20261201",
+              "system": true,
+              "roles": [
+                "messages"
+              ],
+              "default_for": [
+                "messages"
+              ]
             }
           ]
         },
@@ -2182,6 +2296,18 @@
               "label": "Game",
               "version": "1.4",
               "system": false
+            },
+            {
+              "package": "com.google.android.apps.messaging",
+              "label": "Messages",
+              "version": "20261201",
+              "system": true,
+              "roles": [
+                "messages"
+              ],
+              "default_for": [
+                "messages"
+              ]
             }
           ],
           "reported_at": 1796925600
@@ -3287,7 +3413,8 @@
                 "schedule",
                 "app_modes",
                 "override",
-                "developer"
+                "developer",
+                "default_apps"
               ]
             },
             "minItems": 1
@@ -3719,7 +3846,8 @@
                 "schedule",
                 "app_modes",
                 "override",
-                "developer"
+                "developer",
+                "default_apps"
               ]
             },
             "minItems": 1
@@ -3988,6 +4116,7 @@
           "app_modes": {
             "com.example.game": "blocked"
           },
+          "default_apps": {},
           "override": {
             "mode": "unlocked",
             "until": 1796929200

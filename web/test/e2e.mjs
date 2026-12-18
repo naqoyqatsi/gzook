@@ -208,6 +208,9 @@ test("a family from setup to removal", { timeout: 180_000 }, async () => {
   const now = Math.floor(Date.now() / 1000);
   const apps = [["com.android.dialer", "Phone", true], ["com.android.settings", "Settings", true], ["org.telegram.messenger", "Telegram", false], ["com.mojang.minecraft", "Minecraft", false], ["com.duolingo", "Duolingo", false], ["com.video", "Видео", false]]
     .map(([pkg, label, system]) => ({ package: pkg, label, version: "1.0", system }));
+  apps[0].roles = apps[0].default_for = ["phone"];
+  apps.push({ package: "com.google.android.apps.messaging", label: "Messages", version: "1.0", system: true, roles: ["messages"], default_for: ["messages"] },
+    { package: "com.textra", label: "Textra", version: "1.0", system: false, roles: ["messages"] });
   await sam.rpc("report.status", { status: { battery: 82, charging: false, network: "wifi", app_version: "1.0.0", time_zone: "Asia/Yerevan" } });
   await sam.rpc("report.apps", { apps });
   const day = (ago) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Yerevan" }).format(Date.now() - ago * 86400_000);
@@ -278,6 +281,21 @@ test("a family from setup to removal", { timeout: 180_000 }, async () => {
   await kim.getByText("Alex changed developer options on Sam's tablet").waitFor();
   await alex.getByRole("switch", { name: /^Developer options/ }).click();
   await eventually(async () => assert.equal((await sam.rules()).developer, false));
+
+  // Default apps: the phone's own until a parent chooses one, which then always works.
+  await alex.getByRole("link", { name: /^Default apps/ }).click();
+  const messages = alex.getByLabel("Messages", { exact: true });
+  assert.equal(await messages.locator("option:checked").textContent(), "The phone's own: Messages");
+  await messages.selectOption({ label: "Textra" });
+  await eventually(async () => assert.deepEqual((await sam.rules()).default_apps, { messages: "com.textra" }));
+  await kim.getByText("Alex changed the default apps on Sam's tablet").waitFor();
+  await screenshot(alex, "default-apps");
+  await alex.goto(`${url}/#/device/${sam.id}/apps`);
+  await alex.getByText("Always works: the messages app").waitFor();
+  await alex.goto(`${url}/#/device/${sam.id}/defaults`);
+  await messages.selectOption({ label: "The phone's own: Messages" });
+  await eventually(async () => assert.deepEqual((await sam.rules()).default_apps, {}));
+  await alex.getByRole("link", { name: "Back" }).click();
 
   // Two parents edit the same schedule.
   await alex.getByRole("link", { name: /^Schedule/ }).click();

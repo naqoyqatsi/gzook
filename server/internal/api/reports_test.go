@@ -36,11 +36,15 @@ func TestReports(t *testing.T) {
 
 	f.equal(a.ok("apps.get", obj{"device_id": c.id}), obj{"apps": []any{}, "reported_at": nil})
 	app := obj{"package": "com.game", "label": "Game", "version": "1", "system": false}
-	c.ok("report.apps", obj{"apps": []obj{app}})
-	c.ok("report.apps", obj{"apps": []obj{app}})
+	sms := obj{"package": "com.sms", "label": "Messages", "version": "2", "system": true, "roles": []string{"messages"}, "default_for": []string{"messages"}}
+	c.ok("report.apps", obj{"apps": []obj{app, sms}})
+	c.ok("report.apps", obj{"apps": []obj{app, sms}})
 	f.equal(s.next()["event"], "apps.changed")
 	f.equal(s.next()["event"], "apps.changed")
-	f.equal(a.ok("apps.get", obj{"device_id": c.id})["apps"], []obj{app})
+	f.equal(a.ok("apps.get", obj{"device_id": c.id})["apps"], []obj{app, sms})
+	for _, roles := range [][]string{{"browser"}, {"camera", "camera"}} {
+		c.fails("report.apps", obj{"apps": []obj{{"package": "com.x", "label": "X", "version": "1", "system": false, "roles": roles}}}, 400, "invalid_params")
+	}
 
 	c.ok("report.usage", obj{"day": today, "seconds": obj{"com.game": 10, "com.old": 5}})
 	c.ok("report.usage", obj{"day": today, "seconds": obj{"com.game": 20}})

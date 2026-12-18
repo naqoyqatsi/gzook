@@ -299,6 +299,8 @@ input.time { width: auto; min-width: 0; font-variant-numeric: tabular-nums; }
 .apps .app-name { min-width: 0; overflow-wrap: anywhere; }
 .apps .choice { grid-row: 2; grid-column: 1 / -1; }
 .apps .button.plain { margin-right: -0.75rem; }
+.apps .always { grid-row: 2; grid-column: 1 / -1; }
+.defaults { display: grid; gap: 1rem; }
 .notifications li { padding: 0.875rem 0; overflow-wrap: anywhere; }
 .notifications .from { font-size: 0.8125rem; color: var(--soft); margin-bottom: 0.125rem; }
 .notifications .from b { color: var(--ink); }
@@ -392,7 +394,7 @@ input.time { width: auto; min-width: 0; font-variant-numeric: tabular-nums; }
   .panel > h2 { font-size: 2.5rem; }
   .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.5rem; align-items: start; }
   .apps li { grid-template-columns: 1fr 18rem 6rem; }
-  .apps .choice { grid-row: auto; grid-column: 2; }
+  .apps :is(.choice, .always) { grid-row: auto; grid-column: 2; }
   .sheet { margin: auto; border-radius: 1.75rem; }
   .sheet[open] { animation: pop 0.22s var(--ease); }
   .sheet-handle { display: none; }

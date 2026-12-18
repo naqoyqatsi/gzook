@@ -4,6 +4,7 @@ import { type AppMode, apps, attempt, childDevices, clock, commands, device, loa
 import { showAgo } from "../time";
 import { Button, Choice, Confirm, Field, Header, Toggle } from "../ui";
 import { Missing, useLoad } from "./device";
+import { roles } from "./defaults";
 import { Copy } from "./schedule";
 
 const modes: [AppMode, string][] = [["allowed", "Allowed"], ["follow", "Schedule"], ["blocked", "Blocked"]];
@@ -23,6 +24,8 @@ export function AppsPage({ id }: { id: string }) {
     ...(list?.apps ?? []),
     ...Object.keys(r.app_modes).filter((p) => !known.has(p)).map((p) => ({ package: p, label: p, version: "", system: false, missing: true })),
   ];
+  /** The jobs a parent chose the app for, which make it always work. */
+  const jobs = (pkg: string) => roles.filter(([role]) => r.default_apps[role] === pkg).map(([, name]) => name.toLowerCase());
   const words = search.trim().toLowerCase();
   const shown = all
     .filter((a) => (system || words || !a.system || r.app_modes[a.package]) && `${a.label} ${a.package}`.toLowerCase().includes(words))
@@ -48,8 +51,9 @@ export function AppsPage({ id }: { id: string }) {
                   : last?.status === "pending" ? <small>Uninstalling…</small>
                   : last?.status === "failed" ? <small class="bad">Couldn't be uninstalled{last.error ? `: ${last.error}` : ""}</small> : null}
               </div>
-              <Choice label={`When ${a.label} works`} options={modes} value={r.app_modes[a.package] ?? "follow"}
-                set={(m) => void attempt(() => setAppMode(id, a.package, m))} />
+              {jobs(a.package).length ? <p class="hint always">Always works: the {jobs(a.package).join(" and ")} app</p>
+                : <Choice label={`When ${a.label} works`} options={modes} value={r.app_modes[a.package] ?? "follow"}
+                  set={(m) => void attempt(() => setAppMode(id, a.package, m))} />}
               {!a.system && !a.missing && last?.status !== "pending" && (
                 <button type="button" class="button plain small" onClick={() => setRemoving(a)} aria-label={`Uninstall ${a.label}`}>Uninstall</button>
               )}

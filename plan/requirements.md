@@ -194,10 +194,16 @@ Decisions moved here from `open-questions.md`.
   - `blocked`: hidden even when the phone is unlocked.
   - `follow` (the default): works when unlocked. When locked, its icon stays in
     place but is grayed out, and Android refuses to open it.
-- **Apps that always work.** The phone app, the messages app, the camera, the
-  clock, the contacts, the emergency apps, Settings, the home screen and the
-  keyboards ignore the schedule and the app modes. All but the phone app count
-  only if they came with the phone.
+- **Default apps.** A parent chooses the app for each job on the phone: calls,
+  messages, camera, clock and contacts. The chosen apps always work, whatever
+  the schedule and the app modes say, and other apps that can do the same job
+  follow the rules. The child can't choose other defaults on Android 14 and
+  later; on older phones gzook puts the parent's choice back whenever it checks
+  the rules. A job without a choice keeps the phone's own default, which counts
+  only if it came with the phone. gzook's home screen is always the launcher.
+- **Apps that always work.** Besides the default apps, the current phone app,
+  the emergency apps, Settings, the home screen and the keyboards ignore the
+  schedule and the app modes. The phone app does because calls ring through it.
 
 ## Requests
 

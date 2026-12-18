@@ -45,6 +45,8 @@ CREATE TABLE devices (
                                       -- JSON list of locked windows
   app_modes       TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(app_modes)),
                                       -- JSON object: package -> mode
+  default_apps    TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(default_apps)),
+                                      -- JSON object: job -> package
   override_mode   TEXT CHECK (override_mode IN ('locked', 'unlocked')),
                                       -- unlocked = bonus time, locked = break time
   override_until  INTEGER,
@@ -254,7 +256,8 @@ Notes:
 
 ## 2. Rules for a child device
 
-A device's rules are its `schedule`, its `app_modes` and its override.
+A device's rules are its `schedule`, its `app_modes`, its `default_apps` and its
+override.
 
 `schedule` is a JSON list of windows:
 
@@ -278,6 +281,16 @@ A device's rules are its `schedule`, its `app_modes` and its override.
 - An app that isn't listed has the mode `follow`.
 - It may name apps that aren't installed on the device. The mode applies if the
   app is installed later.
+
+`default_apps` is a JSON object with the app a parent chose for each job:
+
+```json
+{ "messages": "com.google.android.apps.messaging" }
+```
+
+- The jobs are `phone`, `messages`, `camera`, `clock` and `contacts`. A job that
+  isn't listed keeps the phone's own default.
+- Copying rules doesn't copy `default_apps`, because each phone has its own apps.
 
 How rules are changed and delivered:
 

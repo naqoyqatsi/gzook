@@ -114,6 +114,7 @@ Names have 1 to 100 characters.
 | `rules.setAppMode` | parent | `device_id`, `rules_version`, `package`, `mode` | `rules_version` |
 | `rules.setOverride` | parent | `device_id`, `rules_version`, `mode`, `until` | `rules_version` |
 | `rules.clearOverride` | parent | `device_id`, `rules_version` | `rules_version` |
+| `rules.setDefaultApp` | parent | `device_id`, `rules_version`, `role`, `package` | `rules_version` |
 | `rules.copy` | parent | `from_device_id`, `parts`, `targets` | `targets` |
 
 Rules look like this:
@@ -130,6 +131,9 @@ Rules look like this:
 
 - `override` is `null` when there is none.
 - `rules.setAppMode` with the mode `follow` removes the app from `app_modes`.
+- `rules.setDefaultApp` chooses the app for a job: `phone`, `messages`,
+  `camera`, `clock` or `contacts`. A null `package` removes the job from
+  `default_apps`, so the phone's own default applies again.
 - `rules.setOverride` takes an end time, so repeating the call adds no extra
   time. The end time can be at most a year away.
 - A schedule has at most 50 windows.
@@ -178,6 +182,9 @@ updated or none is:
 
 - `status` includes the device's time zone, because the schedule is in its local
   time and a parent may be somewhere else.
+- Each reported app can have `roles`, the jobs it can do, and `default_for`, the
+  jobs it is the phone's default for. The parent app offers the apps with a job
+  as choices for that job.
 - `report.usage` replaces the totals for that day.
 - Each reported notification has a `client_id` chosen by the child device, so
   sending one twice stores it once. One call takes at most 100 notifications.

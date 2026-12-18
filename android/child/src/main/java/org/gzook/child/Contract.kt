@@ -24,6 +24,16 @@ enum class AppMode {
     @SerialName("blocked") BLOCKED,
 }
 
+/** A job on the phone for which a parent chooses the app. */
+@Serializable
+enum class DefaultRole {
+    @SerialName("phone") PHONE,
+    @SerialName("messages") MESSAGES,
+    @SerialName("camera") CAMERA,
+    @SerialName("clock") CLOCK,
+    @SerialName("contacts") CONTACTS,
+}
+
 /** A stretch of the week in which the phone is locked. Times are local, such as 21:00. */
 @Serializable
 data class Window(val weekdays: List<Int>, val from: String, val to: String)
@@ -42,6 +52,8 @@ data class Rules(
     val override: Override?,
     /** The child may turn on Android's developer options and USB debugging. */
     val developer: Boolean = false,
+    /** The app the parents chose for each job. A job that is missing keeps the phone's own default. */
+    @SerialName("default_apps") val defaultApps: Map<DefaultRole, String> = emptyMap(),
 )
 
 @Serializable
@@ -92,12 +104,17 @@ data class Status(
 @Serializable
 data class AppsParams(val apps: List<InstalledApp>)
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class InstalledApp(
     @SerialName("package") val packageName: String,
     val label: String,
     val version: String,
     val system: Boolean,
+    /** The jobs the app can do. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val roles: List<DefaultRole> = emptyList(),
+    /** The jobs for which the app is the phone's default. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) @SerialName("default_for") val defaultFor: List<DefaultRole> = emptyList(),
 )
 
 @Serializable
