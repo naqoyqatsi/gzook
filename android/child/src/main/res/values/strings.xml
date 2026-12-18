@@ -29,6 +29,7 @@
     <string name="channel_updates">App updates</string>
     <string name="channel_listening">Listening</string>
     <string name="channel_answers">Answers from your parents</string>
+    <string name="channel_tasks">To-do reminders</string>
     <string name="listening_title">%s is listening</string>
     <string name="listening_text">%s hears what is around your phone until they stop.</string>
     <string name="listened_title">%s listened</string>
@@ -208,4 +209,25 @@
     <string name="size_normal">Normal</string>
     <string name="size_large">Large</string>
     <string name="size_largest">Largest</string>
+
+    <!-- The to-do list -->
+    <string name="tasks">To-do list</string>
+    <string name="tasks_none">Nothing to do today.</string>
+    <string name="tasks_all_done">All done for today!</string>
+    <plurals name="tasks_left">
+        <item quantity="one">One thing to do today</item>
+        <item quantity="other">%d things to do today</item>
+    </plurals>
+    <string name="tasks_note">Your parents plan your to-do list. If something should change, talk to them.</string>
+    <string name="task_from_to">%1$s to %2$s</string>
+    <string name="task_start_title">Time for: %s</string>
+    <string name="task_start_text">Check it off when you\'re done.</string>
+    <string name="task_start_takes">It takes about %s. Check it off when you\'re done.</string>
+    <string name="duration_hours">%d h</string>
+    <string name="duration_minutes">%d min</string>
+    <plurals name="buddy_label">
+        <item quantity="one">To-do list: one thing left</item>
+        <item quantity="other">To-do list: %d things left</item>
+    </plurals>
+    <string name="buddy_done">To-do list: all done</string>
 </resources>

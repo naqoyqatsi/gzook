@@ -33,10 +33,12 @@ class Enforcer(private val context: Context, private val store: Store, private v
         val timeline = Timeline(rules, ZoneId.systemDefault())
         val plan = Plan(timeline.mode(now), timeline.nextChange(now))
         if (policy.isDeviceOwnerApp(context.packageName)) {
-            val managed = apps.packageNames() - apps.essential()
+            // Essential apps are given back too, since an app can become essential while it is locked.
+            val all = apps.packageNames()
+            val managed = all - apps.essential()
             val blocked = managed.filter { rules.appModes[it] == AppMode.BLOCKED }.toSet()
-            hide(managed, blocked)
-            suspend(managed - blocked, if (plan.mode == Mode.LOCKED) managed - rules.appModes.keys else emptySet())
+            hide(all, blocked)
+            suspend(all - blocked, if (plan.mode == Mode.LOCKED) managed - rules.appModes.keys else emptySet())
             Restrictions.allowDeveloperOptions(context, rules.developer)
             apps.defaults.enforce(policy, admin, rules.defaultApps)
         } else {

@@ -70,6 +70,13 @@ class Api(val server: String) {
     /** The requests of this child from the last 7 days, oldest first. */
     suspend fun asks(): List<Ask> = call<_, AskList>("request.list", Empty()).requests
 
+    /** The child's tasks, and the days from [from] to [to] on which they were done. */
+    suspend fun tasks(from: String, to: String): TaskList = call("task.list", TaskListParams(from, to))
+
+    suspend fun taskDone(params: TaskDoneParams) {
+        call<_, Empty>("task.done", params)
+    }
+
     /** Every app gzook offers, for the child and for parents. Needs no login. */
     suspend fun apps(): List<CatalogApp> = call<_, AppList>("app.list", AppListParams("stable")).apps
 

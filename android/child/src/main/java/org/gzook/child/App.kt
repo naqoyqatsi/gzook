@@ -17,9 +17,10 @@ class App : Application() {
     val installer by lazy { Installer(this, store) }
     val updates by lazy { UpdateLog(store) }
     val asks by lazy { AskLog(this, store) }
+    val tasks by lazy { TaskBook(this, store) }
     val family by lazy { FamilyBook(store) }
     val listening by lazy { Listening(this) }
-    val connection by lazy { Connection(this, store, apps, enforcer, installer, listening, asks, family) }
+    val connection by lazy { Connection(this, store, apps, enforcer, installer, listening, asks, tasks, family) }
     val home by lazy { HomeStore(this) }
     val appList by lazy { AppList(this, home.iconPack) }
     private val worker = Executors.newSingleThreadExecutor()

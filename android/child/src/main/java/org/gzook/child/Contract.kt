@@ -308,3 +308,34 @@ data class ErrorBody(val error: Error) {
     @Serializable
     data class Error(val code: String, val message: String)
 }
+
+/** Something the child should do, on one [day] or on the same [weekdays] every week, from [start] for [minutes]. */
+@Serializable
+data class Task(
+    @SerialName("task_id") val id: String,
+    @SerialName("member_id") val memberId: String,
+    val title: String,
+    val weekdays: List<Int>?,
+    val day: String?,
+    val start: String?,
+    val minutes: Int?,
+    @SerialName("created_by") val createdBy: String,
+    @SerialName("created_at") val createdAt: Long,
+)
+
+/** A day, the phone's local date, on which the child did a task. */
+@Serializable
+data class TaskDay(
+    @SerialName("task_id") val taskId: String,
+    val day: String,
+    @SerialName("done_at") val doneAt: Long,
+)
+
+@Serializable
+data class TaskListParams(@SerialName("from_day") val fromDay: String, @SerialName("to_day") val toDay: String)
+
+@Serializable
+data class TaskList(val tasks: List<Task>, val days: List<TaskDay>)
+
+@Serializable
+data class TaskDoneParams(@SerialName("task_id") val taskId: String, val day: String, val done: Boolean)

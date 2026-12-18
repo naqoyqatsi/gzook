@@ -222,3 +222,24 @@ Decisions moved here from `open-questions.md`.
   sent again for 15 minutes. The child can withdraw an open request.
 - **Expiry.** A request for time expires after an hour, others after 24 hours.
 - The child is told about every answer and every expired request.
+
+## Tasks
+
+- **Only parents plan.** Parents add, change and delete a child's tasks. A child
+  who wants a change talks to a parent.
+- **A task** has a title, one day or the same weekdays every week, and an
+  optional start and duration, such as 16:00 for an hour.
+- **The child's to-do list** is in gzook on the phone. The child checks off a task
+  there, also without a connection; the server hears of it later. A check can be
+  undone.
+- **On the home screen**, a small snail sits next to the Ask button while the
+  child has tasks today. It carries one parcel for each task left, at most three.
+  Every 20 to 30 seconds it blinks, waves its eyes or wiggles, and it never looks
+  urgent. When the last task is done it dances once, then naps until the next day
+  with tasks. It keeps still when Android's animations are off. Tapping it opens
+  the to-do list.
+- **One reminder** when a task with a start begins, unless it is done.
+- **Nothing is taken away** (K1): a task that wasn't done is simply not done, and
+  tasks never lock or open the phone.
+- **Parents** see which of today's tasks are done, and are told in the app when
+  the child does one or another parent changes the list.

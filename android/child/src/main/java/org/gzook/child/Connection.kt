@@ -31,6 +31,7 @@ class Connection(
     private val installer: Installer,
     private val listening: Listening,
     private val asks: AskLog,
+    private val tasks: TaskBook,
     private val family: FamilyBook,
 ) {
     private val syncs = Channel<Unit>(Channel.CONFLATED)
@@ -104,6 +105,7 @@ class Connection(
         store.identity = null
         family.clear()
         asks.update(emptyList())
+        tasks.clear()
         DeviceKey.delete()
         ChildState.changed()
         Notifications.showLeft(context, removed)
@@ -130,6 +132,7 @@ class Connection(
                         loadRules(api, identity)
                         family.load(api)
                         asks.load(api)
+                        tasks.load(api)
                         report(api)
                         installer.check(manual = false)
                         onReady()
@@ -138,12 +141,14 @@ class Connection(
                         loadRules(api, identity)
                         family.load(api)
                         asks.load(api)
+                        tasks.load(api)
                         report(api)
                         installer.check(manual = false)
                         onReady()
                     }
                     "rules.changed" -> loadRules(api, identity)
                     "request.changed" -> asks.load(api)
+                    "tasks.changed" -> tasks.load(api)
                     "family.changed" -> family.load(api)
                     "listen.requested" -> listening.requested(json.decodeFromString(text!!), api)
                     "listen.signal" -> listening.signal(json.decodeFromString(text!!))

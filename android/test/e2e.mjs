@@ -237,6 +237,55 @@ test("allowed apps stay open and blocked apps are hidden", async () => {
   await until("a suspended app", is(game, true, false));
 });
 
+test("the default apps a parent chooses always work", async () => {
+  const { apps } = await until("the jobs of the apps", async () => {
+    const list = await rpc("apps.get", { device_id: child });
+    return list.apps.some((a) => a.default_for?.includes("clock")) && list;
+  });
+  const clock = apps.find((a) => a.default_for?.includes("clock"));
+  assert(clock.roles.includes("clock"), JSON.stringify(clock));
+  // The schedule locks the phone now; the app chosen for a job works anyway.
+  await until("a suspended app", is(game, true, false));
+  await change("rules.setDefaultApp", { role: "camera", package: game });
+  await until("the chosen app open", is(game, false, false));
+  assert(!state(clock.package).suspended, "the phone's own clock is locked");
+  await change("rules.setDefaultApp", { role: "camera", package: null });
+  await until("a suspended app", is(game, true, false));
+});
+
+test("shows the child's tasks, reminds at the start and sends what is done", async () => {
+  // A task that starts at the phone's next minute, and one without a start.
+  const [today, minute] = shell("date '+%F %H:%M'").trim().split(" ");
+  const later = new Date(Date.parse(`${today}T${minute}:00Z`) + 60_000).toISOString();
+  const [day, next] = [later.slice(0, 10), later.slice(11, 16)];
+  const everyDay = [1, 2, 3, 4, 5, 6, 7];
+  const cat = { task_id: crypto.randomUUID(), member_id: sam, title: "Feed the cat", weekdays: everyDay, day: null, start: next, minutes: 15 };
+  const read = { task_id: crypto.randomUUID(), member_id: sam, title: "Read a chapter", weekdays: everyDay, day: null, start: null, minutes: null };
+  await rpc("task.save", cat);
+  await rpc("task.save", read);
+  shell("input keyevent KEYCODE_HOME");
+  const screen = () => { shell("uiautomator dump /sdcard/ui.xml >/dev/null"); return shell("cat /sdcard/ui.xml"); };
+  await until("the snail with two parcels", () => screen().includes("To-do list: 2 things left"), 20);
+  if (process.env.GZOOK_SHOTS) execFileSync("sh", ["-c", `adb exec-out screencap -p > ${process.env.GZOOK_SHOTS}/android-home-tasks.png`]);
+  await until("the reminder", () => notifications().includes("Time for: Feed the cat"), 150);
+
+  // The child opens the to-do page with the snail and checks the task off.
+  const snail = screen().match(/content-desc="To-do list: 2 things left"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+  shell(`input tap ${(Number(snail[1]) + Number(snail[3])) / 2} ${(Number(snail[2]) + Number(snail[4])) / 2}`);
+  const bounds = await until("the task on the page", () => screen().match(/text="Feed the cat"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/));
+  if (process.env.GZOOK_SHOTS) execFileSync("sh", ["-c", `adb exec-out screencap -p > ${process.env.GZOOK_SHOTS}/android-tasks.png`]);
+  shell(`input tap ${(Number(bounds[1]) + Number(bounds[3])) / 2} ${(Number(bounds[2]) + Number(bounds[4])) / 2}`);
+  await until("the server to hear it", async () => {
+    const { days } = await rpc("task.list", { member_id: sam, from_day: day, to_day: day });
+    return days.some((d) => d.task_id === cat.task_id);
+  });
+  shell("input keyevent KEYCODE_HOME");
+  await until("one parcel left", () => screen().includes("To-do list: one thing left"));
+  await rpc("task.delete", { task_id: cat.task_id });
+  await rpc("task.delete", { task_id: read.task_id });
+  await until("no snail on a day without tasks", () => !screen().includes("To-do list"));
+});
+
 test("bonus time ends by itself without a connection", async () => {
   await change("rules.setOverride", { mode: "unlocked", until: inSeconds(12) });
   await until("an open app", is(game, false, false));
@@ -267,9 +316,9 @@ test("a removed phone lifts the rules but stays managed", async () => {
   await change("rules.setSchedule", { schedule: always });
   await change("rules.setAppMode", { package: game, mode: "blocked" });
   await until("a hidden app", () => state(game).hidden);
-  await until("a suspended app", () => state("com.android.deskclock").suspended);
+  await until("a suspended app", () => state("com.android.gallery3d").suspended);
   await rpc("device.remove", { device_id: child });
-  await until("open apps", () => !state(game).hidden && !state(game).suspended && !state("com.android.deskclock").suspended);
+  await until("open apps", () => !state(game).hidden && !state(game).suspended && !state("com.android.gallery3d").suspended);
   assert(managed(), "gzook stays Device Owner");
   assert(shell("dumpsys user").includes("no_factory_reset"));
   await until("a notification", () => notifications().includes("This phone has left the family"));

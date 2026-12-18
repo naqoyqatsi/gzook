@@ -62,8 +62,10 @@ import org.gzook.design.Note
 import org.gzook.design.Screen
 import org.gzook.design.Section
 import java.time.Instant
+import java.time.LocalDate
+import org.gzook.child.TaskBook.Companion.left
 
-private enum class Page { HUB, ASK, APPEARANCE, HOME_APPS, FAMILY, APPS, ABOUT, SCAN }
+private enum class Page { HUB, ASK, TASKS, APPEARANCE, HOME_APPS, FAMILY, APPS, ABOUT, SCAN }
 
 /**
  * The gzook hub, opened by touching and holding the home screen: asking the parents, the home
@@ -103,6 +105,7 @@ class MainActivity : ComponentActivity() {
                         page = it
                     }
                     Page.ASK -> AskPage(back, askFor)
+                    Page.TASKS -> TasksPage(back)
                     Page.FAMILY -> FamilyPage(back)
                     Page.APPS -> AppsPage(back)
                     Page.ABOUT -> AboutPage(back)
@@ -127,14 +130,16 @@ class MainActivity : ComponentActivity() {
 
     private fun pageOf(intent: Intent?): Page? = when (intent?.getStringExtra(PAGE)) {
         ASK -> Page.ASK
+        TASKS -> Page.TASKS
         HOME_APPS -> Page.HOME_APPS
         else -> null
     }
 
     companion object {
-        /** An extra that opens a page: [ASK] or [HOME_APPS]. */
+        /** An extra that opens a page: [ASK], [TASKS] or [HOME_APPS]. */
         const val PAGE = "page"
         const val ASK = "ask"
+        const val TASKS = "tasks"
         const val HOME_APPS = "home_apps"
 
         /** An extra with the package name of the app that the [ASK] page asks for. */
@@ -169,6 +174,8 @@ private fun HubPage(onBack: () -> Unit, open: (Page) -> Unit) {
                 val now = Instant.now().epochSecond
                 val waiting = asks.count { it.status == AskStatus.OPEN && it.expiresAt > now }
                 HubRow(stringResource(R.string.ask), MenuIcons.Hand, Color(0xFFF2A93B), waiting) { open(Page.ASK) }
+                val tasks by app.tasks.list.collectAsStateWithLifecycle()
+                HubRow(stringResource(R.string.tasks), MenuIcons.Checklist, Color(0xFF2FA4A9), tasks.left(LocalDate.now())) { open(Page.TASKS) }
             }
             HubRow(stringResource(R.string.appearance), MenuIcons.Palette, Color(0xFFE0607E)) { open(Page.APPEARANCE) }
             HubRow(stringResource(R.string.settings_apps), MenuIcons.Grid, Color(0xFF4C8BF5)) { open(Page.HOME_APPS) }

@@ -246,6 +246,34 @@ explains why.
   error includes the request in `request`, so the parent app can show who
   answered first.
 
+### Tasks
+
+| Method | Who | Parameters | Result |
+|---|---|---|---|
+| `task.list` | parent, child | `member_id`, `from_day`, `to_day` | `tasks`, `days` |
+| `task.save` | parent | `task_id`, `member_id`, `title`, `weekdays`, `day`, `start`, `minutes` | the task |
+| `task.delete` | parent | `task_id` | |
+| `task.done` | child | `task_id`, `day`, `done` | |
+
+A task is something a child should do. Parents plan a child's tasks, and the child
+checks them off on their phone. `../plan/child-features.md` explains why.
+
+- A task belongs to a child member, so it shows on all of the child's devices.
+- A task is on one `day`, or on the same `weekdays` every week (ISO numbers),
+  never both. `start` is an optional local time such as `16:00`, and `minutes`,
+  how long it takes, is from 5 to 240 and needs `start`. `title` has 1 to 100
+  characters.
+- The parent app chooses `task_id`. `task.save` with the ID of an existing task
+  changes it, but not its child. A child has at most 100 tasks.
+- `task.list` gives the tasks, those with a start first, and the `days` from
+  `from_day` to `to_day` (at most 62 days) on which a task was done. A child device
+  gets its member's; a parent names the child with `member_id`.
+- `task.done` marks a task as done on a day, the child device's local date, or not
+  done. The day must be one of the task's days, and at most 2 days from the
+  server's date. Marking it twice changes nothing.
+- Deleting a task takes it off the lists. Its done days are kept until they are
+  deleted as old.
+
 ### Listening
 
 | Method | Who | Parameters | Result |
@@ -349,6 +377,7 @@ state, so a lost event does no harm.
 | `command.finished` | parents | `command_id`, `device_id`, `status` |
 | `request.added` | parents | `request_id`, `device_id` |
 | `request.changed` | parents, the device that asked | `request_id`, `device_id`, `status`, `by_member_id` |
+| `tasks.changed` | parents, the child's devices | `member_id`, `by_member_id` |
 | `listen.requested` | that child device | `listen_id`, `by_member_id`, `by_name`, `ice_servers` |
 | `listen.signal` | the other side | `listen_id`, `data` |
 | `listen.started` | other parents | `device_id`, `by_member_id` |
@@ -381,7 +410,7 @@ the parent app must close it when the app is hidden, except while listening.
 | `rules.changed`, `family.changed`, `listen.started`, `request.added` | yes |
 | `command.finished` | only if the command failed |
 | `notifications.added` | only if `relayed_notifications` is on (default: off) |
-| `status.changed`, `apps.changed`, `listen.ended`, `request.changed` | no |
+| `status.changed`, `apps.changed`, `listen.ended`, `request.changed`, `tasks.changed` | no |
 
 - `relayed_notifications` is set per parent device. Calling `push.subscribe`
   again replaces the device's subscription and setting.

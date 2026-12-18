@@ -9,6 +9,8 @@ import android.os.Build
 import android.os.SystemClock
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 /** Alarms that also go off while the phone sleeps. */
 object Alarms {
@@ -29,6 +31,18 @@ object Alarms {
 
     fun cancelModeChange(context: Context) = alarms(context).cancel(intent(context, WakeReceiver.MODE_CHANGE))
 
+    /** Wakes gzook when a task starts, to remind the child. A few minutes late is fine. */
+    fun setTaskStart(context: Context, at: Instant) {
+        val intent = PendingIntent.getBroadcast(
+            context, 0,
+            Intent(WakeReceiver.TASK_START, null, context, WakeReceiver::class.java).putExtra(WakeReceiver.AT, at.epochSecond),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        alarms(context).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), intent)
+    }
+
+    fun cancelTaskStart(context: Context) = alarms(context).cancel(intent(context, WakeReceiver.TASK_START))
+
     /** Wakes gzook to check for changes, in case the WebSocket is dead. */
     fun setSync(context: Context) = alarms(context).setAndAllowWhileIdle(
         AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + SYNC_INTERVAL.toMillis(), intent(context, WakeReceiver.SYNC),
@@ -48,6 +62,11 @@ class WakeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.app
         if (intent.action == SYNC && app.store.identity != null) Alarms.setSync(app)
+        if (intent.action == TASK_START) {
+            val at = Instant.ofEpochSecond(intent.getLongExtra(AT, 0))
+            app.tasks.remind(LocalDateTime.ofInstant(at, ZoneId.systemDefault()))
+            return
+        }
         val pending = goAsync()
         Thread {
             try {
@@ -63,5 +82,9 @@ class WakeReceiver : BroadcastReceiver() {
     companion object {
         const val MODE_CHANGE = "org.gzook.child.MODE_CHANGE"
         const val SYNC = "org.gzook.child.SYNC"
+        const val TASK_START = "org.gzook.child.TASK_START"
+
+        /** The extra with the start of a task, as a Unix time in seconds. */
+        const val AT = "at"
     }
 }

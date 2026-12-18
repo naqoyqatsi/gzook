@@ -133,6 +133,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import org.gzook.child.MainActivity
 import org.gzook.child.AskStatus
+import org.gzook.child.TaskBook.Companion.left
+import org.gzook.child.TaskBook.Companion.on
 import org.gzook.child.R
 import org.gzook.child.app
 import org.gzook.design.GzookTheme
@@ -477,7 +479,7 @@ private fun HomePage(
                     .statusBarsPadding()
                     .padding(start = 28.dp, end = 28.dp, bottom = 40.dp),
             ) {
-                // The mode at the start of the top edge, the Ask button at its end, the clock below them.
+                // The mode at the start of the top edge, the snail and the Ask button at its end, the clock below them.
                 val mode = modeText(state)
                 val ask = askIntent(context)
                 Row(
@@ -496,6 +498,14 @@ private fun HomePage(
                         )
                     }
                     Spacer(Modifier.weight(1f))
+                    if (ask != null) {
+                        val tasks by context.app.tasks.list.collectAsStateWithLifecycle()
+                        val today = now.toLocalDate()
+                        TaskBuddy(onTop, tasks.left(today), tasks.on(today).size) {
+                            context.startActivity(MainActivity.intent(context, MainActivity.TASKS))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                    }
                     ask?.let { AskButton(onTop) { context.startActivity(it) } }
                 }
                 Spacer(Modifier.height(28.dp))

@@ -19,6 +19,8 @@ object Notifications {
     private const val LISTENING = "listening"
     private const val UPDATES_ID = 3
     private const val ANSWERS = "answers"
+    private const val TASKS = "tasks"
+    private const val TASK_ID = 6
     const val PLAN = "plan"
     const val CHANGES = "changes"
 
@@ -29,6 +31,7 @@ object Notifications {
             NotificationChannel(UPDATES, context.getString(R.string.channel_updates), NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(LISTENING, context.getString(R.string.channel_listening), NotificationManager.IMPORTANCE_HIGH),
             NotificationChannel(ANSWERS, context.getString(R.string.channel_answers), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(TASKS, context.getString(R.string.channel_tasks), NotificationManager.IMPORTANCE_DEFAULT),
         ),
     )
 
@@ -57,6 +60,7 @@ object Notifications {
         PLAN to R.string.channel_plan,
         CHANGES to R.string.channel_changes,
         ANSWERS to R.string.channel_answers,
+        TASKS to R.string.channel_tasks,
         UPDATES to R.string.channel_updates,
     )
 
@@ -120,7 +124,7 @@ object Notifications {
             ANSWER_ID,
             NotificationCompat.Builder(context, ANSWERS)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentIntent(openApp(context, ask = true))
+                .setContentIntent(openApp(context, MainActivity.ASK))
                 .setAutoCancel(true)
                 .setContentTitle(title)
                 .setContentText(text)
@@ -128,6 +132,29 @@ object Notifications {
                 .build(),
         )
     }
+
+    /** Tells the child once that [task] starts now. */
+    fun showTaskStart(context: Context, task: Task) {
+        val text = task.minutes?.let { context.getString(R.string.task_start_takes, duration(context, it)) }
+            ?: context.getString(R.string.task_start_text)
+        manager(context).notify(
+            "task:${task.id}",
+            TASK_ID,
+            NotificationCompat.Builder(context, TASKS)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentIntent(openApp(context, MainActivity.TASKS))
+                .setAutoCancel(true)
+                .setContentTitle(context.getString(R.string.task_start_title, task.title))
+                .setContentText(text)
+                .build(),
+        )
+    }
+
+    /** A length such as "1 h 30 min". */
+    fun duration(context: Context, minutes: Int): String = listOfNotNull(
+        (minutes / 60).takeIf { it > 0 }?.let { context.getString(R.string.duration_hours, it) },
+        (minutes % 60).takeIf { it > 0 }?.let { context.getString(R.string.duration_minutes, it) },
+    ).joinToString(" ")
 
     fun answerTitle(context: Context, ask: Ask): String {
         val by = ask.answeredByName ?: context.getString(R.string.ask_a_parent)
@@ -204,10 +231,11 @@ object Notifications {
 
     private const val ANSWER_ID = 5
 
-    private fun openApp(context: Context, ask: Boolean = false) = PendingIntent.getActivity(
+    /** Opens the hub, or [page] in it. */
+    private fun openApp(context: Context, page: String? = null) = PendingIntent.getActivity(
         context,
-        if (ask) 1 else 0,
-        Intent(context, MainActivity::class.java).apply { if (ask) putExtra(MainActivity.PAGE, MainActivity.ASK) },
+        when (page) { null -> 0; MainActivity.ASK -> 1; else -> 2 },
+        Intent(context, MainActivity::class.java).apply { if (page != null) putExtra(MainActivity.PAGE, page) },
         PendingIntent.FLAG_IMMUTABLE,
     )
 

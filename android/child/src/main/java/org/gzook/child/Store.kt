@@ -52,6 +52,16 @@ class Store(context: Context) {
         get() = read("asks")
         set(value) = write("asks", value)
 
+    /** The child's tasks, and those done today, as the server last gave them. */
+    var tasks: TaskList?
+        get() = read("tasks")
+        set(value) = write("tasks", value)
+
+    /** Tasks the child checked or unchecked that the server hasn't heard of yet. */
+    var taskMarks: List<TaskDoneParams>?
+        get() = read("task_marks")
+        set(value) = write("task_marks", value)
+
     /** When the last check for updates succeeded, as a Unix time in seconds. */
     var lastUpdateCheck: Long?
         get() = read("last_update_check")

@@ -411,11 +411,13 @@ CREATE INDEX star_entries_by_member ON star_entries (family_id, member_id, creat
 
 ## 11. Build steps
 
-1. **Requests (in progress):** `time`, `app` and `other`, in the server, both apps
+1. **Requests (done):** `time`, `app` and `other`, in the server, both apps
    and the launcher's "Ask" button. It is small and changes the most.
    `requirements.md`, `api.md` and `db.md` describe what is built.
-2. **Tasks:** parents' tasks with start and duration, the child's to-do list,
-   the character on the home screen and the start notification.
+2. **Tasks (done, except on a real phone):** parents' tasks with start and
+   duration, the child's to-do list, the character on the home screen and the
+   start notification. `requirements.md`, `api.md` and `db.md` describe what is
+   built.
 3. **Proof, checks and reactions:** uploads, confirming and sending back, and
    stickers with a message.
 4. **Stars and rewards:** stars for confirmed tasks, gifts, undo, the child's
