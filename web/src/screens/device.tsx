@@ -63,6 +63,10 @@ export function DevicePage({ id }: { id: string }) {
           {r.schedule.length ? <Week timeline={week} /> : <p>Always open</p>}
         </a>
         <div>
+          <a class="block link" href={`#/tasks/${d.member_id}`}>
+            <h2>To-do list <Icon name="next" /></h2>
+            <p>{member(d.member_id)?.name}'s tasks</p>
+          </a>
           <a class="block link" href={`#/device/${id}/apps`}>
             <h2>Apps <Icon name="next" /></h2>
             <p>{modes.length ? [count("allowed") && `${count("allowed")} allowed`, count("blocked") && `${count("blocked")} blocked`].filter(Boolean).join(", ") : "All follow the schedule"}</p>

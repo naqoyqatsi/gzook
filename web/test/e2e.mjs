@@ -297,6 +297,33 @@ test("a family from setup to removal", { timeout: 180_000 }, async () => {
   await eventually(async () => assert.deepEqual((await sam.rules()).default_apps, {}));
   await alex.getByRole("link", { name: "Back" }).click();
 
+  // To-do list: a parent adds a task, the child does it, and both parents see it.
+  await alex.getByRole("link", { name: /^To-do list/ }).click();
+  await button(alex, "Add a task").click();
+  await alex.getByLabel("What to do").fill("Homework");
+  for (const d of ["Saturday", "Sunday"]) await alex.getByLabel(d, { exact: true }).check();
+  await alex.getByLabel("Starts at").fill("16:00");
+  await alex.getByLabel("Takes").selectOption({ label: "1 h" });
+  await screenshot(alex, "task-new");
+  await button(alex, "Add").click();
+  await alex.getByText("To do today").waitFor();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Yerevan" }).format(Date.now());
+  const list = await sam.rpc("task.list", { from_day: today, to_day: today });
+  assert.equal(list.tasks.length, 1);
+  assert.deepEqual([list.tasks[0].title, list.tasks[0].weekdays, list.tasks[0].start, list.tasks[0].minutes], ["Homework", [1, 2, 3, 4, 5, 6, 7], "16:00", 60]);
+  await kim.goto(`${url}/#/tasks/${list.tasks[0].member_id}`);
+  await kim.getByText("To do today").waitFor();
+  await sam.rpc("task.done", { task_id: list.tasks[0].task_id, day: today, done: true });
+  await alex.getByText('Sam did "Homework"').waitFor();
+  await kim.getByText("Done today").waitFor();
+  await screenshot(alex, "tasks");
+  await alex.getByRole("button", { name: "Change Homework" }).click();
+  await button(alex, "Delete this task").click();
+  await button(alex, "Delete").click();
+  await alex.getByText("Sam has no tasks yet", { exact: false }).waitFor();
+  await kim.getByText("Alex changed Sam's to-do list").waitFor();
+  await alex.goBack();
+
   // Two parents edit the same schedule.
   await alex.getByRole("link", { name: /^Schedule/ }).click();
   await alex.getByLabel("Locked to").fill("12:34");

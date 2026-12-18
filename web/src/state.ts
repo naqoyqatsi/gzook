@@ -1,10 +1,10 @@
 // The family's data and the changes a parent can make.
 import { computed, signal } from "@preact/signals";
-import type { AppList, Command, DefaultRole, Family, Notification, Override, Request, Rules, Schedule, ServerEvent } from "./contract";
+import type { AppList, Command, DefaultRole, Family, Notification, Override, Request, Rules, Schedule, ServerEvent, Task, TaskDay } from "./contract";
 import { onEvent } from "./live";
 import { askText, familyText, listenText, rulesText } from "./messages";
 import { call, type Identity, RpcError } from "./rpc";
-import { addTime, localMoment } from "./time";
+import { addTime, localDay, localMoment } from "./time";
 
 export const identity = signal<Identity | undefined>(undefined);
 export const family = signal<Family | undefined>(undefined);
@@ -14,6 +14,8 @@ export const commands = signal<Record<string, Command[]>>({});
 export const notifications = signal<Notification[] | undefined>(undefined);
 /** The family's requests of the last 7 days, oldest first. */
 export const requests = signal<Request[] | undefined>(undefined);
+/** Each child's tasks, and the tasks they did today, by member ID. */
+export const tasks = signal<Record<string, { tasks: Task[]; done: TaskDay[] }>>({});
 /** A recovery code that the admin hasn't confirmed saving. */
 export const recoveryCode = signal<string | undefined>(undefined);
 
@@ -217,6 +219,35 @@ function answeredText(r: Request): string {
   }
 }
 
+/** Today on the child's phone, or in the parent's browser before the phone has reported its time zone. */
+export function childDay(memberId: string): string {
+  const zone = family.value?.devices.find((d) => d.member_id === memberId && d.last_status?.time_zone)?.last_status?.time_zone;
+  return localDay(zone, clock.value);
+}
+
+export async function loadTasks(memberId: string): Promise<void> {
+  const today = childDay(memberId);
+  const r = await call("task.list", { member_id: memberId, from_day: today, to_day: today });
+  tasks.value = { ...tasks.value, [memberId]: { tasks: r.tasks, done: r.days } };
+}
+
+export async function saveTask(t: Omit<Task, "created_by" | "created_at">): Promise<void> {
+  await call("task.save", t);
+  await loadTasks(t.member_id);
+}
+
+export async function deleteTask(t: Task): Promise<void> {
+  await call("task.delete", { task_id: t.task_id });
+  await loadTasks(t.member_id);
+}
+
+/** Whether a task is on a day such as 2026-12-14. */
+export function taskOn(t: Task, day: string): boolean {
+  if (t.day) return t.day === day;
+  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay() || 7;
+  return !!t.weekdays?.includes(weekday);
+}
+
 export async function uninstall(id: string, pkg: string): Promise<void> {
   await call("command.send", { command_id: crypto.randomUUID(), device_id: id, type: "uninstall_app", package: pkg });
   await loadCommands(id);
@@ -230,6 +261,7 @@ async function handle(e: ServerEvent): Promise<void> {
       await loadFamily();
       if (notifications.value) await loadNotifications();
       await loadRequests();
+      for (const id of Object.keys(tasks.value)) await loadTasks(id);
       for (const id of Object.keys(apps.value)) await Promise.all([loadApps(id), loadCommands(id)]);
       return;
     case "rules.changed":
@@ -265,6 +297,23 @@ async function handle(e: ServerEvent): Promise<void> {
       await loadRequests();
       const r = requests.value?.find((x) => x.request_id === e.request_id);
       if (r?.status === "open") toast(askText(name(r.member_id), asked(r)));
+      return;
+    }
+    case "tasks.changed": {
+      const before = tasks.value[e.member_id];
+      if (!before) return;
+      await loadTasks(e.member_id);
+      if (e.by_member_id === identity.value?.member_id) return;
+      if (e.by_member_id !== e.member_id) {
+        toast(`${name(e.by_member_id)} changed ${name(e.member_id)}'s to-do list`);
+        return;
+      }
+      const after = tasks.value[e.member_id]!;
+      for (const d of after.done) {
+        if (before.done.some((x) => x.task_id === d.task_id)) continue;
+        const t = after.tasks.find((x) => x.task_id === d.task_id);
+        if (t) toast(`${name(e.member_id)} did "${t.title}"`);
+      }
       return;
     }
     case "request.changed": {

@@ -9,6 +9,7 @@ import { restorePush } from "./push";
 import { loadIdentity } from "./rpc";
 import { AppsPage } from "./screens/apps";
 import { DefaultsPage } from "./screens/defaults";
+import { TasksPage } from "./screens/tasks";
 import { DevicePage } from "./screens/device";
 import { AppDetails, Downloads } from "./screens/downloads";
 import { FamilyPage } from "./screens/family";
@@ -29,6 +30,7 @@ function Screen() {
   switch (first) {
     case "notifications": return <NotificationsPage />;
     case "family": return <FamilyPage />;
+    case "tasks": return <TasksPage key={id} memberId={id} />;
     case "device":
       switch (part) {
         case "schedule": return <SchedulePage key={id} id={id} />;
