@@ -39,6 +39,7 @@ const icons = {
   back: "M15 5l-7 7 7 7",
   next: "M9 5l7 7-7 7",
   plus: "M12 5v14M5 12h14",
+  tasks: "M4 7l2 2 4-4M4 16l2 2 4-4M13 7h7M13 16h7",
   close: "M6 6l12 12M18 6L6 18",
   phone: "M7 3h10v18H7zM11 18h2",
   screen: "M3 5h18v11H3zM8 20h8M12 16v4",

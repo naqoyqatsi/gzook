@@ -47,7 +47,7 @@ function TaskLink({ memberId }: { memberId: string }) {
 }
 
 /** The state of one phone. The panel is yellow when the phone is open. */
-export function Panel({ device: d, linked }: { device: Device; linked?: boolean }) {
+export function Panel({ device: d, linked, tasks: withTasks }: { device: Device; linked?: boolean; tasks?: boolean }) {
   const [adding, setAdding] = useState<"unlocked" | "locked">();
   const t = timelineOf(d);
   if (!t) return null;
@@ -66,7 +66,7 @@ export function Panel({ device: d, linked }: { device: Device; linked?: boolean 
         <Button action={() => setAdding("locked")}>Break time</Button>
         {t.active && <Button kind="plain" action={() => clearOverride(d.device_id)}>Back to schedule</Button>}
       </div>
-      {linked && <TaskLink memberId={d.member_id} />}
+      {withTasks && <TaskLink memberId={d.member_id} />}
       {adding && <AddTime device={d} mode={adding} close={() => setAdding(undefined)} />}
     </section>
   );
@@ -77,7 +77,12 @@ export function Home() {
     <>
       <Header title={family.value!.name} />
       <Requests />
-      <div class="panels">{childDevices.value.map((d) => <Panel key={d.device_id} device={d} linked />)}</div>
+      <div class="panels">
+        {childDevices.value.map((d, i, all) => (
+          // A child with more than one phone has the to-do list link on the first one only.
+          <Panel key={d.device_id} device={d} linked tasks={all.findIndex((x) => x.member_id === d.member_id) === i} />
+        ))}
+      </div>
       {!childDevices.value.length && (
         <div class="empty">
           <h2>No phones yet</h2>

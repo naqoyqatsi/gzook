@@ -138,7 +138,8 @@ a.block h2 .icon { color: var(--soft); }
   border: 0; border-radius: 0; background: none; color: var(--ink); font: inherit; font-weight: 500; text-align: left; justify-content: flex-start;
 }
 button.item { cursor: pointer; }
-button.item:active:not(:disabled) { background: var(--press); transform: none; box-shadow: none; }
+a.item { text-decoration: none; }
+a.item:active, button.item:active:not(:disabled) { background: var(--press); transform: none; box-shadow: none; }
 .item:focus-visible { outline-offset: -3px; }
 .item > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .item > .icon:first-child { color: var(--soft); }

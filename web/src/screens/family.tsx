@@ -49,6 +49,11 @@ export function FamilyPage() {
                     </li>
                   );
                 })}
+                {m.role === "child" && (
+                  <li>
+                    <a class="item" href={`#/tasks/${m.member_id}`}><Icon name="tasks" /><span>To-do list</span><Icon name="next" /></a>
+                  </li>
+                )}
                 {admin && (
                   <li>
                     <button type="button" class="item add" onClick={() => setOpen({ sheet: "connect", member: m })}>
