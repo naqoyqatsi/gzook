@@ -237,6 +237,7 @@ func (s *Store) DeleteOld(ctx context.Context) error {
 			{"DELETE FROM usage_counters WHERE day < ?", now.Add(-countersTTL).UTC().Format(dayFormat)},
 			{"DELETE FROM removed_devices WHERE removed_at < ?", now.Add(-removedTTL).Unix()},
 			{"DELETE FROM task_days WHERE day < ?", now.Add(-TaskDayTTL).UTC().Format(dayFormat)},
+			{"DELETE FROM tasks WHERE day < ?", now.Add(-TaskDayTTL).UTC().Format(dayFormat)},
 			{"DELETE FROM tasks WHERE deleted_at < ? AND NOT EXISTS (SELECT 1 FROM task_days d WHERE d.task_id = tasks.id)", now.Unix()},
 		} {
 			if _, err := tx.ExecContext(ctx, d.query, d.limit); err != nil {

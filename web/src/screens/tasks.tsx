@@ -32,28 +32,37 @@ export function TasksPage({ memberId }: { memberId: string }) {
   const today = childDay(memberId);
   const todays = list?.tasks.filter((t) => taskOn(t, today)) ?? [];
   const done = (t: Task) => !!list?.done.some((d) => d.task_id === t.task_id);
+  const past = (t: Task) => !!t.day && t.day < today;
+  const current = list?.tasks.filter((t) => !past(t)) ?? [];
+  const earlier = list?.tasks.filter(past).sort((a, b) => b.day!.localeCompare(a.day!)) ?? [];
+  const row = (t: Task) => (
+    <li key={t.task_id}>
+      <button type="button" class="task" onClick={() => setEditing(t)} aria-label={`Change ${t.title}`}>
+        <b>{t.title}</b>
+        <small>{showWhen(t)}</small>
+      </button>
+      {taskOn(t, today) && <span class={`task-state ${done(t) ? "done" : ""}`}>{done(t) ? "Done today" : "To do today"}</span>}
+    </li>
+  );
   return (
     <>
       <Header title={`${child.name}'s to-do list`} back="#/" />
       {list && (
         <p class="lead">
-          {!list.tasks.length ? `${child.name} has no tasks yet. ${child.name} sees them on the phone, with a small reminder on the home screen.`
+          {!current.length ? `${child.name} has no tasks yet. ${child.name} sees them on the phone, with a small reminder on the home screen.`
             : !todays.length ? "Nothing for today."
             : `Today: ${todays.filter(done).length} of ${todays.length} done.`}
         </p>
       )}
-      <ul class="tasks">
-        {list?.tasks.map((t) => (
-          <li key={t.task_id}>
-            <button type="button" class="task" onClick={() => setEditing(t)} aria-label={`Change ${t.title}`}>
-              <b>{t.title}</b>
-              <small>{showWhen(t)}</small>
-            </button>
-            {taskOn(t, today) && <span class={`task-state ${done(t) ? "done" : ""}`}>{done(t) ? "Done today" : "To do today"}</span>}
-          </li>
-        ))}
-      </ul>
-      {list && list.tasks.length < 100 && <Button kind="main" action={() => setEditing("new")}>Add a task</Button>}
+      <ul class="tasks">{current.map(row)}</ul>
+      {list && current.length < 100 && <Button kind="main" action={() => setEditing("new")}>Add a task</Button>}
+      {!!earlier.length && (
+        // One-day tasks whose day is over. The server deletes them 90 days after their day.
+        <details class="block earlier">
+          <summary><h2>Earlier</h2></summary>
+          <ul class="tasks">{earlier.map(row)}</ul>
+        </details>
+      )}
       {editing && <TaskSheet memberId={memberId} task={editing === "new" ? undefined : editing} close={() => setEditing(undefined)} />}
     </>
   );
@@ -66,7 +75,9 @@ function TaskSheet({ memberId, task, close }: { memberId: string; task?: Task; c
   const [day, setDay] = useState(task?.day ?? childDay(memberId));
   const [due, setDue] = useState(task?.due ?? "");
   const [deleting, setDeleting] = useState(false);
-  const valid = title.trim() && (repeats === "once" ? !!day : weekdays.length > 0);
+  const today = childDay(memberId);
+  // A task that is already in the past may keep its day, but can't be moved to another past day.
+  const valid = title.trim() && (repeats === "once" ? !!day && (day >= today || day === task?.day) : weekdays.length > 0);
   const save = async () => {
     await saveTask({
       task_id: task?.task_id ?? crypto.randomUUID(), member_id: memberId, title: title.trim(),
@@ -97,7 +108,8 @@ function TaskSheet({ memberId, task, close }: { memberId: string; task?: Task; c
         ) : (
           <div class="field">
             <label for="task-day">Day</label>
-            <input id="task-day" type="date" value={day} onInput={(e) => setDay(e.currentTarget.value)} />
+            <input id="task-day" type="date" value={day} min={task?.day && task.day < today ? task.day : today}
+              onInput={(e) => setDay(e.currentTarget.value)} />
           </div>
         )}
         <div class="field">

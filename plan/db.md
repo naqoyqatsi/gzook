@@ -362,7 +362,7 @@ Reports don't change `rules_version`.
 A daily job deletes `notifications` older than 7 days, `commands` that finished
 more than 7 days ago, `requests` made more than 7 days ago, and `app_usage` and
 `task_days` older than 90 days. It deletes a deleted task once it has no
-`task_days` left.
+`task_days` left, and a one-day task 90 days after its day.
 
 It also deletes `usage_counters` older than a year.
 

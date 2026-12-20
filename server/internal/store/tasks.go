@@ -9,10 +9,14 @@ import (
 )
 
 const (
-	// MaxTasks is how many tasks one child may have.
+	// MaxTasks is how many tasks one child may have. A one-day task stops
+	// counting once its day is over in every time zone.
 	MaxTasks = 100
-	// TaskDayTTL is how long a done day is kept.
+	// TaskDayTTL is how long a done day is kept, and a one-day task after its day.
 	TaskDayTTL = 90 * 24 * time.Hour
+	// pastTaskDays is how many days after the server's date a one-day task's
+	// day is over in every time zone.
+	pastTaskDays = 2
 )
 
 var (
@@ -79,8 +83,10 @@ func (s *Store) SaveTask(ctx context.Context, c *Caller, t Task) (Task, error) {
 			var count int
 			var used bool
 			if err := tx.QueryRowContext(ctx, `
-				SELECT (SELECT count(*) FROM tasks WHERE family_id = ?1 AND member_id = ?2 AND deleted_at IS NULL),
-					EXISTS (SELECT 1 FROM tasks WHERE id = ?3)`, c.FamilyID, t.MemberID, t.ID).Scan(&count, &used); err != nil {
+				SELECT (SELECT count(*) FROM tasks WHERE family_id = ?1 AND member_id = ?2 AND deleted_at IS NULL
+						AND (day IS NULL OR day >= ?4)),
+					EXISTS (SELECT 1 FROM tasks WHERE id = ?3)`,
+				c.FamilyID, t.MemberID, t.ID, s.Now().UTC().AddDate(0, 0, -pastTaskDays).Format(dayFormat)).Scan(&count, &used); err != nil {
 				return err
 			}
 			if used {

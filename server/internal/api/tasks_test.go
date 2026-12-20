@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -98,6 +99,34 @@ func TestTasks(t *testing.T) {
 
 	// Done days are deleted after 90 days, deleted tasks once they have none.
 	f.equal(f.server.store.DeleteOld(context.Background()), nil)
+}
+
+func TestPastTasks(t *testing.T) {
+	f := newFixture(t)
+	a := f.newFamily()
+	sam := a.addMember("Sam", "child")
+	today := time.Now().UTC().Format("2006-01-02")
+	task := func(i int) obj {
+		return obj{"task_id": fmt.Sprintf("task%012d", i), "member_id": sam, "title": "Read", "weekdays": nil, "day": today, "due": nil}
+	}
+	for i := range 100 {
+		a.ok("task.save", task(i))
+	}
+	a.fails("task.save", task(100), 400, "invalid_params")
+	// Changing a task is allowed at the limit.
+	a.ok("task.save", task(0))
+
+	// Once their day is over everywhere, one-day tasks don't count.
+	f.advance(3 * 24 * time.Hour)
+	weekly := task(100)
+	weekly["day"], weekly["weekdays"] = nil, []int{1, 2, 3, 4, 5, 6, 7}
+	a.login().ok("task.save", weekly)
+
+	// They are deleted 90 days after their day. Tasks on weekdays stay.
+	f.advance(88 * 24 * time.Hour)
+	f.equal(f.server.store.DeleteOld(context.Background()), nil)
+	list := a.login().ok("task.list", obj{"member_id": sam, "from_day": today, "to_day": today})
+	f.equal(len(list["tasks"].([]any)), 1)
 }
 
 func TestInvalidTasks(t *testing.T) {

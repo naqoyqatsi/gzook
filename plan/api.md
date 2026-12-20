@@ -265,7 +265,9 @@ checks them off on their phone. `../plan/child-features.md` explains why.
 - A task also has `start` and `minutes`, which are always null: child app 1.0.17
   can read a task only with them.
 - The parent app chooses `task_id`. `task.save` with the ID of an existing task
-  changes it, but not its child. A child has at most 100 tasks.
+  changes it, but not its child. A child has at most 100 tasks. A one-day task
+  stops counting two days after its day, when that day is over in every time
+  zone.
 - `task.list` gives the tasks, those with a deadline first, and the `days` from
   `from_day` to `to_day` (at most 62 days) on which a task was done. A child device
   gets its member's; a parent names the child with `member_id`.
