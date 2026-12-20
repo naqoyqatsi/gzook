@@ -234,7 +234,7 @@ test("a family from setup to removal", { timeout: 180_000 }, async () => {
 
   // Schedule: at night, and around the current time so the phone is locked now.
   await alex.getByRole("link", { name: "Phones" }).click();
-  await alex.getByRole("link", { name: "Sam, Sam's tablet" }).click();
+  await alex.getByRole("link", { name: "Sam", exact: true }).click();
   await alex.getByRole("link", { name: /^Schedule/ }).click();
   await button(alex, "Add a locked time").click();
   for (const d of ["Saturday", "Sunday"]) await alex.getByLabel(d, { exact: true }).check();

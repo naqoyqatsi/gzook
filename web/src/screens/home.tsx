@@ -28,7 +28,7 @@ function Status({ device: d, now }: { device: Device; now: number }) {
     d.last_seen_at ? `seen ${showAgo(d.last_seen_at, clock.value)}` : "never connected",
     Math.abs(here - now) > 1 && `${showClock(now)} there`,
   ].filter(Boolean);
-  return <p class="status">{parts.join(" · ")}</p>;
+  return <p class="panel-status">{parts.join(" · ")}</p>;
 }
 
 /** Links to a child's to-do list, with how much of today's list is done. */
@@ -52,15 +52,20 @@ export function Panel({ device: d, linked, tasks: withTasks }: { device: Device;
   const t = timelineOf(d);
   if (!t) return null;
   const today = Math.floor(t.now / 1440) * 1440;
-  const who = `${member(d.member_id)?.name}, ${d.name}`;
+  const name = member(d.member_id)?.name;
+  // The phone's name only tells phones apart, so it shows when the child has more than one.
+  const several = childDevices.value.filter((x) => x.member_id === d.member_id).length > 1;
+  const who = <>{name}{several && <small>{d.name}</small>}</>;
   return (
-    <section class={`panel ${t.mode()}`} aria-label={who}>
-      <p class="panel-who">{linked ? <a href={`#/device/${d.device_id}`}>{who}<Icon name="next" /></a> : who}</p>
+    <section class={`panel ${t.mode()}`} aria-label={several ? `${name}, ${d.name}` : name}>
+      <div class="panel-head">
+        <p class="panel-who">{linked ? <a href={`#/device/${d.device_id}`}>{who}<Icon name="next" /></a> : who}</p>
+        <Status device={d} now={t.now} />
+      </div>
       <h2>{sentence(t)}</h2>
       {t.active && <p class="status">{t.active.mode === "locked" ? "Break time" : "Bonus time"} until {showMoment(t.overrideEnd, t.now)}</p>}
       <Ribbon timeline={t} day={today} now={t.now} label="Today" />
       <Hours />
-      <Status device={d} now={t.now} />
       <div class="row">
         <Button action={() => setAdding("unlocked")}>Bonus time</Button>
         <Button action={() => setAdding("locked")}>Break time</Button>
