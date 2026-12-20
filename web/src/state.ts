@@ -14,7 +14,7 @@ export const commands = signal<Record<string, Command[]>>({});
 export const notifications = signal<Notification[] | undefined>(undefined);
 /** The family's requests of the last 7 days, oldest first. */
 export const requests = signal<Request[] | undefined>(undefined);
-/** Each child's tasks, and the tasks they did today, by member ID. */
+/** Each child's tasks, and the tasks they did in the last 7 days, by member ID. */
 export const tasks = signal<Record<string, { tasks: Task[]; done: TaskDay[] }>>({});
 /** A recovery code that the admin hasn't confirmed saving. */
 export const recoveryCode = signal<string | undefined>(undefined);
@@ -82,7 +82,9 @@ export function loadNotifications(): Promise<void> {
     for (;;) {
       const have = notifications.value ?? [];
       const { notifications: more } = await call("notifications.list", { after_id: have.at(-1)?.id ?? 0, limit: 500 });
-      notifications.value = [...have, ...more];
+      // The server keeps 7 days, and an app that stays open drops what is older too.
+      const since = Date.now() / 1000 - 7 * 86400;
+      notifications.value = [...have, ...more].filter((n) => n.posted_at >= since);
       if (more.length < 500) return;
     }
   })().finally(() => (loadingNotifications = undefined));
@@ -220,14 +222,16 @@ function answeredText(r: Request): string {
 }
 
 /** Today on the child's phone, or in the parent's browser before the phone has reported its time zone. */
-export function childDay(memberId: string): string {
-  const zone = family.value?.devices.find((d) => d.member_id === memberId && d.last_status?.time_zone)?.last_status?.time_zone;
-  return localDay(zone, clock.value);
+export function childDay(memberId: string, daysAgo = 0): string {
+  return localDay(childZone(memberId), clock.value, daysAgo);
 }
 
+/** The time zone of the child's phone, if one has reported it. */
+export const childZone = (memberId: string) =>
+  family.value?.devices.find((d) => d.member_id === memberId && d.last_status?.time_zone)?.last_status?.time_zone;
+
 export async function loadTasks(memberId: string): Promise<void> {
-  const today = childDay(memberId);
-  const r = await call("task.list", { member_id: memberId, from_day: today, to_day: today });
+  const r = await call("task.list", { member_id: memberId, from_day: childDay(memberId, 6), to_day: childDay(memberId) });
   tasks.value = { ...tasks.value, [memberId]: { tasks: r.tasks, done: r.days } };
 }
 
@@ -261,8 +265,10 @@ async function handle(e: ServerEvent): Promise<void> {
       await loadFamily();
       if (notifications.value) await loadNotifications();
       await loadRequests();
-      for (const id of Object.keys(tasks.value)) await loadTasks(id);
-      for (const id of Object.keys(apps.value)) await Promise.all([loadApps(id), loadCommands(id)]);
+      await Promise.all([
+        ...Object.keys(tasks.value).map(loadTasks),
+        ...Object.keys(apps.value).flatMap((id) => [loadApps(id), loadCommands(id)]),
+      ]);
       return;
     case "rules.changed":
       if ((rules.value[e.device_id]?.rules_version ?? 0) >= e.rules_version) return;
@@ -310,7 +316,7 @@ async function handle(e: ServerEvent): Promise<void> {
       }
       const after = tasks.value[e.member_id]!;
       for (const d of after.done) {
-        if (before.done.some((x) => x.task_id === d.task_id)) continue;
+        if (before.done.some((x) => x.task_id === d.task_id && x.day === d.day)) continue;
         const t = after.tasks.find((x) => x.task_id === d.task_id);
         if (t) toast(`${name(e.member_id)} did "${t.title}"`);
       }

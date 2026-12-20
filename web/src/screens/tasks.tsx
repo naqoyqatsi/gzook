@@ -1,8 +1,8 @@
 import { useState } from "preact/hooks";
 import type { Task } from "../contract";
-import { childDay, deleteTask, loadTasks, member, saveTask, taskOn, tasks } from "../state";
-import { clockMinutes, dayName, showClock } from "../time";
-import { Button, Choice, Confirm, Field, Header, Sheet } from "../ui";
+import { childDay, childZone, deleteTask, loadTasks, member, saveTask, taskOn, tasks } from "../state";
+import { clockMinutes, dayName, localDay, showClock } from "../time";
+import { Button, Choice, Confirm, Field, Form, Header, Sheet } from "../ui";
 import { useLoad } from "./device";
 
 /** The days of a task, such as "Weekdays" or "Mon, Wed". */
@@ -31,15 +31,18 @@ export function TasksPage({ memberId }: { memberId: string }) {
   const list = tasks.value[memberId];
   const today = childDay(memberId);
   const todays = list?.tasks.filter((t) => taskOn(t, today)) ?? [];
-  const done = (t: Task) => !!list?.done.some((d) => d.task_id === t.task_id);
+  const doneOn = (t: Task, day: string) => !!list?.done.some((d) => d.task_id === t.task_id && d.day === day);
+  const done = (t: Task) => doneOn(t, today);
+  const week = [6, 5, 4, 3, 2, 1, 0].map((ago) => childDay(memberId, ago));
   const past = (t: Task) => !!t.day && t.day < today;
   const current = list?.tasks.filter((t) => !past(t)) ?? [];
   const earlier = list?.tasks.filter(past).sort((a, b) => b.day!.localeCompare(a.day!)) ?? [];
   const row = (t: Task) => (
     <li key={t.task_id}>
-      <button type="button" class="task" onClick={() => setEditing(t)} aria-label={`Change ${t.title}`}>
+      <button type="button" class="task" onClick={() => setEditing(t)} aria-label={`Change ${t.title}`} aria-describedby={`week-${t.task_id}`}>
         <b>{t.title}</b>
         <small>{showWhen(t)}</small>
+        {t.weekdays && <TaskWeek task={t} memberId={memberId} days={week} doneOn={doneOn} />}
       </button>
       {taskOn(t, today) && <span class={`task-state ${done(t) ? "done" : ""}`}>{done(t) ? "Done today" : "To do today"}</span>}
     </li>
@@ -68,6 +71,27 @@ export function TasksPage({ memberId }: { memberId: string }) {
   );
 }
 
+/** The last 7 days of a task that repeats, today last: done, not done, or not a day of the task. */
+function TaskWeek({ task, memberId, days, doneOn }: {
+  task: Task; memberId: string; days: string[]; doneOn: (t: Task, day: string) => boolean;
+}) {
+  // Days before the task was made don't count.
+  const made = localDay(childZone(memberId), task.created_at * 1000);
+  const counted = days.filter((d) => taskOn(task, d) && d >= made);
+  if (!counted.length) return null;
+  const count = counted.filter((d) => doneOn(task, d)).length;
+  return (
+    <span id={`week-${task.task_id}`} class="task-week" role="img" aria-label={`Done on ${count} of ${counted.length} days in the last 7 days`}>
+      {days.map((d) => {
+        const state = !counted.includes(d) ? "off" : doneOn(task, d) ? "done" : "open";
+        return <i key={d} class={state} title={`${showDay(d)}: ${state === "done" ? "done" : state === "open" ? "not done" : "no task"}`} />;
+      })}
+    </span>
+  );
+}
+
+const showDay = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString([], { weekday: "long", timeZone: "UTC" });
+
 function TaskSheet({ memberId, task, close }: { memberId: string; task?: Task; close: () => void }) {
   const [title, setTitle] = useState(task?.title ?? "");
   const [repeats, setRepeats] = useState<"repeats" | "once">(task?.day ? "once" : "repeats");
@@ -92,33 +116,34 @@ function TaskSheet({ memberId, task, close }: { memberId: string; task?: Task; c
   }
   return (
     <Sheet title={task ? "Change the task" : "New task"} close={close}>
-      <form class="task-form" onSubmit={(e) => { e.preventDefault(); }}>
-        <Field label="What to do" value={title} set={setTitle} maxLength={100} required />
-        <Choice label="How often" options={[["repeats", "Every week"], ["once", "One day"]]} value={repeats} set={setRepeats} />
-        {repeats === "repeats" ? (
-          <div class="days">
-            {[1, 2, 3, 4, 5, 6, 7].map((d) => (
-              <label key={d}>
-                <input type="checkbox" aria-label={dayName(d)} checked={weekdays.includes(d)}
-                  onChange={(e) => setWeekdays(e.currentTarget.checked ? [...weekdays, d] : weekdays.filter((x) => x !== d))} />
-                <span aria-hidden="true">{dayName(d, "short")}</span>
-              </label>
-            ))}
-          </div>
-        ) : (
+      <Form label={task ? "Save" : "Add"} disabled={!valid} submit={save}>
+        <div class="task-form">
+          <Field label="What to do" value={title} set={setTitle} maxLength={100} required />
+          <Choice label="How often" options={[["repeats", "Every week"], ["once", "One day"]]} value={repeats} set={setRepeats} />
+          {repeats === "repeats" ? (
+            <div class="days">
+              {[1, 2, 3, 4, 5, 6, 7].map((d) => (
+                <label key={d}>
+                  <input type="checkbox" aria-label={dayName(d)} checked={weekdays.includes(d)}
+                    onChange={(e) => setWeekdays(e.currentTarget.checked ? [...weekdays, d] : weekdays.filter((x) => x !== d))} />
+                  <span aria-hidden="true">{dayName(d, "short")}</span>
+                </label>
+              ))}
+            </div>
+          ) : (
+            <div class="field">
+              <label for="task-day">Day</label>
+              <input id="task-day" type="date" value={day} min={task?.day && task.day < today ? task.day : today}
+                onInput={(e) => setDay(e.currentTarget.value)} />
+            </div>
+          )}
           <div class="field">
-            <label for="task-day">Day</label>
-            <input id="task-day" type="date" value={day} min={task?.day && task.day < today ? task.day : today}
-              onInput={(e) => setDay(e.currentTarget.value)} />
+            <label for="task-due">Done by</label>
+            <input id="task-due" type="time" class="time" value={due} onInput={(e) => setDue(e.currentTarget.value)} />
           </div>
-        )}
-        <div class="field">
-          <label for="task-due">Done by</label>
-          <input id="task-due" type="time" class="time" value={due} onInput={(e) => setDue(e.currentTarget.value)} />
+          <p class="hint">{due ? `${member(memberId)?.name} gets a reminder 30 minutes before.` : "Without a time, it can be done any time that day."}</p>
         </div>
-        <p class="hint">{due ? `${member(memberId)?.name} gets a reminder 30 minutes before.` : "Without a time, it can be done any time that day."}</p>
-      </form>
-      <Button kind="main" disabled={!valid} action={save}>{task ? "Save" : "Add"}</Button>
+      </Form>
       {task && <Button kind="plain" action={() => setDeleting(true)}>Delete this task</Button>}
     </Sheet>
   );

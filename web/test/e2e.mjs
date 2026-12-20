@@ -304,7 +304,7 @@ test("a family from setup to removal", { timeout: 180_000 }, async () => {
   for (const d of ["Saturday", "Sunday"]) await alex.getByLabel(d, { exact: true }).check();
   await alex.getByLabel("Done by").fill("17:00");
   await screenshot(alex, "task-new");
-  await button(alex, "Add").click();
+  await alex.getByLabel("What to do").press("Enter");
   await alex.getByText("To do today").waitFor();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Yerevan" }).format(Date.now());
   const list = await sam.rpc("task.list", { from_day: today, to_day: today });
@@ -315,6 +315,7 @@ test("a family from setup to removal", { timeout: 180_000 }, async () => {
   await sam.rpc("task.done", { task_id: list.tasks[0].task_id, day: today, done: true });
   await alex.getByText('Sam did "Homework"').waitFor();
   await kim.getByText("Done today").waitFor();
+  await kim.locator(".task-week[aria-label='Done on 1 of 1 days in the last 7 days']").waitFor();
   await screenshot(alex, "tasks");
   await kim.goto(`${url}/#/`);
   await kim.getByRole("link", { name: "To-do list: 1 of 1 done today" }).waitFor();
