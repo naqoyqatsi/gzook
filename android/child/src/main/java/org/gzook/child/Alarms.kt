@@ -71,6 +71,7 @@ class WakeReceiver : BroadcastReceiver() {
         Thread {
             try {
                 app.enforcer.apply()
+                app.tasks.setAlarm()
                 ConnectionService.start(app)
                 if (intent.action != MODE_CHANGE) app.connection.sync()
             } finally {

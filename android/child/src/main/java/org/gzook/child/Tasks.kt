@@ -80,7 +80,11 @@ class TaskBook(private val context: Context, private val store: Store) {
         setAlarm()
     }
 
-    private fun setAlarm() {
+    /**
+     * Sets the alarm for the next reminder. Android forgets alarms when the phone restarts, and an
+     * alarm keeps its instant when the time zone changes, so this also runs at those times.
+     */
+    fun setAlarm() {
         val next = nextReminder(_list.value, LocalDateTime.now())
         if (next == null) Alarms.cancelTaskReminder(context) else Alarms.setTaskReminder(context, next.atZone(ZoneId.systemDefault()).toInstant())
     }
