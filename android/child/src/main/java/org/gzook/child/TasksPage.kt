@@ -21,11 +21,12 @@ import org.gzook.design.Lead
 import org.gzook.design.ListRow
 import org.gzook.design.Note
 import org.gzook.design.Screen
+import org.gzook.design.Section
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
-/** Today's tasks, which the child checks off when they are done. */
+/** Today's tasks, which the child checks off when they are done, and tomorrow's, to see what comes. */
 @Composable
 fun TasksPage(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -63,6 +64,13 @@ fun TasksPage(onBack: () -> Unit) {
                         leading = { Checkbox(checked = done, onCheckedChange = { toggle() }) },
                     )
                 }
+            }
+        }
+        val tomorrow = list.on(today.plusDays(1))
+        if (tomorrow.isNotEmpty()) {
+            Section(stringResource(R.string.tasks_tomorrow))
+            Card {
+                for (task in tomorrow) ListRow(task.title, taskTime(context, task))
             }
         }
         Note(stringResource(R.string.tasks_note))

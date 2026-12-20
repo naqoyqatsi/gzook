@@ -214,6 +214,7 @@
     <string name="tasks">To-do list</string>
     <string name="tasks_none">Nothing to do today.</string>
     <string name="tasks_all_done">All done for today!</string>
+    <string name="tasks_tomorrow">Tomorrow</string>
     <plurals name="tasks_left">
         <item quantity="one">One thing to do today</item>
         <item quantity="other">%d things to do today</item>
