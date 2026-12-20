@@ -126,30 +126,21 @@ class Connection(
                     messages.onReceive { it }
                     syncs.onReceive { null }
                 }
-                when (text?.let { json.decodeFromString<Event>(it).event } ?: "sync") {
-                    "ready" -> {
-                        listening.reconnected(api)
+                when (val event = text?.let { json.decodeFromString<Event>(it).event } ?: "sync") {
+                    "ready", "sync" -> {
+                        if (event == "ready") listening.reconnected(api)
                         loadRules(api, identity)
-                        family.load(api)
-                        asks.load(api)
-                        tasks.load(api)
-                        report(api)
-                        installer.check(manual = false)
-                        onReady()
-                    }
-                    "sync" -> {
-                        loadRules(api, identity)
-                        family.load(api)
-                        asks.load(api)
-                        tasks.load(api)
-                        report(api)
+                        part("load the family") { family.load(api) }
+                        part("load the requests") { asks.load(api) }
+                        part("load the tasks") { tasks.load(api) }
+                        part("report") { report(api) }
                         installer.check(manual = false)
                         onReady()
                     }
                     "rules.changed" -> loadRules(api, identity)
-                    "request.changed" -> asks.load(api)
-                    "tasks.changed" -> tasks.load(api)
-                    "family.changed" -> family.load(api)
+                    "request.changed" -> part("load the requests") { asks.load(api) }
+                    "tasks.changed" -> part("load the tasks") { tasks.load(api) }
+                    "family.changed" -> part("load the family") { family.load(api) }
                     "listen.requested" -> listening.requested(json.decodeFromString(text!!), api)
                     "listen.signal" -> listening.signal(json.decodeFromString(text!!))
                     "listen.ended" -> listening.ended(json.decodeFromString(text!!))
@@ -158,6 +149,20 @@ class Connection(
         } finally {
             current = null
             socket.cancel()
+        }
+    }
+
+    /**
+     * Runs one part of a sync. If the server refuses it, such as a server older than this app that
+     * doesn't know the call, the rest goes on and the connection stays open. A failed login or a
+     * removed phone still ends the connection, and so does a network error.
+     */
+    private suspend fun part(what: String, block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: ApiException) {
+            if (e.code == UNAUTHENTICATED || e.code == REMOVED) throw e
+            Log.w(TAG, "Could not $what: ${e.message}")
         }
     }
 
